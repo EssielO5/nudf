@@ -96,7 +96,7 @@ Pour toute demande d'autorisation : **contact@nudutin.com**
 
 ```
 Version : 0.2.0 (cadrage métier)
-Auteur  : Claude (miniMax-M3)
+Auteur  : IA
 Date    : 2026-07-26
 Statut  : Cadrage métier
 ```

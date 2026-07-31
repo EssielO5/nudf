@@ -1,6 +1,6 @@
 ```
-Version      : 0.4.0
-Auteur       : Claude (miniMax-M3) + Propriétaire (décisions)
+Version      : 0.4.1
+Auteur       : IA + Propriétaire (décisions)
 Date         : 2026-07-30
 Dernière MÀJ : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
@@ -21,10 +21,10 @@ Statut       : Phase 2 — Implémentation prête
 | Phase actuelle | **2 — Implémentation prête** |
 | Code applicatif | Aucun |
 | Tests | Aucun |
-| Build / CI | Non démarré (en attente de T-019 init monorepo) |
-| Version courante | 0.4.0 |
+| Build / CI | Non démarré (en attente de T-020..T-027) |
+| Version courante | 0.4.1 |
 | Dernière mise à jour | 2026-07-30 |
-| Blocages actifs | **1 — dépôt Git non initialisé (T-019)** |
+| Blocages actifs | **0** (en attente du signal propriétaire pour démarrer T-020) |
 
 ---
 
@@ -41,10 +41,11 @@ Statut       : Phase 2 — Implémentation prête
 | F-005 | Formalisation du cycle de vie ADR + limite 3 pages (ADR-000c) | 2026-07-28 |
 | F-006 | Phase 1 — Fondation technique (ADR-003..007+007a+007b) — tous **Acceptés** | 2026-07-30 |
 | F-007 | Licence propriétaire P1 (`LICENSE` créé, © 2026 Nùdutin) | 2026-07-30 |
+| F-008 | Initialisation du monorepo Git (T-019) — branche `main`, 2 commits, sans remote, plateforme GitHub | 2026-07-30 |
 
 ### 1.2 En cours
 
-*Aucune — phase 1 (fondation technique) et F-007 (licence) closes. Phase 2 (implémentation) en attente de T-019.*
+*Aucune — phase 1 (fondation technique) et F-007 (licence) closes. F-008 (monorepo) close. Phase 2 (implémentation) en attente du signal propriétaire pour démarrer T-020 (Laravel init) puis T-021 (Next.js init).*
 
 ### 1.3 Prévues
 
@@ -65,13 +66,13 @@ Côté restaurateur :
 
 ---
 
-## 2. Phase en cours : Implémentation (en attente de T-019)
+## 2. Phase en cours : Implémentation (en attente de T-020)
 
 **Objectif :** passer de la documentation figée à la première ligne de code applicatif, en respectant strictement les ADR Acceptés.
 
 **Livrables de la phase précédente (tous Acceptés le 2026-07-30) :** `ADR-003` (stack), `ADR-004` (données), `ADR-005` (API), `ADR-006` (monorepo+CI/CD), `ADR-007` (sécurité, parent), `ADR-007a` (auth), `ADR-007b` (chiffrement, secrets, audit, backups). Licence propriétaire P1 (`LICENSE`). Annexes : `docs/annexes/{schema-v1.sql, endpoints-v1.md, error-codes.md, owasp-mitigations-v1.md}`.
 
-**Statut :** ✅ Phase 1 (fondation technique) fermée. ⏸️ Phase 2 (implémentation) en attente du signal propriétaire pour démarrer T-019 (initialisation du dépôt Git). Aucune ligne de code applicatif n'est encore écrite.
+**Statut :** ✅ Phase 1 (fondation technique) fermée. ✅ F-008 (monorepo Git, T-019) close le 2026-07-30 — branche `main`, 2 commits, sans remote. ⏸️ Phase 2 (implémentation) en attente du signal propriétaire pour démarrer **T-020** (initialisation Laravel 12 dans `apps/api`) puis **T-021** (Next.js 14 dans `apps/web`). Aucune ligne de code applicatif n'est encore écrite.
 
 ---
 
@@ -83,11 +84,9 @@ Côté restaurateur :
 
 ## 4. Blocages actifs
 
-| ID | Blocage | Origine | Levée attendue par |
-|---|---|---|---|
-| B-009 | Dépôt Git non initialisé — bloque le premier commit et donc tout code applicatif | Propriétaire | T-019 |
+*Aucun.* Tous les blocages structurels de la phase 1 sont levés.
 
-**Blocages levés** : B-001 (cadrage) par F-002 ; B-002 (stack) par F-006 (ADR-003 Accepté) ; B-003 (conventions) par F-006 (ADR-006 Accepté) ; B-004 (RGPD) par F-003 (ADR-002 Accepté) ; B-005 (gouvernance) par F-005 (ADR-000c Accepté) ; B-006 (licence) par F-007 (T-006 DONE) ; B-007 (ADR Phase 1) par F-006 (Acceptation des 7 ADR) ; B-008 (annexes) par T-017 (4 annexes livrées).
+**Blocages levés** : B-001 (cadrage) par F-002 ; B-002 (stack) par F-006 (ADR-003 Accepté) ; B-003 (conventions) par F-006 (ADR-006 Accepté) ; B-004 (RGPD) par F-003 (ADR-002 Accepté) ; B-005 (gouvernance) par F-005 (ADR-000c Accepté) ; B-006 (licence) par F-007 (T-006 DONE) ; B-007 (ADR Phase 1) par F-006 (Acceptation des 7 ADR) ; B-008 (annexes) par T-017 (4 annexes livrées) ; **B-009 (dépôt Git) par F-008 (T-019 DONE le 2026-07-30)**.
 
 ---
 
@@ -115,7 +114,7 @@ Placeholders `[À COMPLÉTER — blocant]` recalculés au 2026-07-30 :
 
 **Annexes livrées (T-017 DONE) :** `docs/annexes/{README.md, schema-v1.sql, endpoints-v1.md, error-codes.md, owasp-mitigations-v1.md}`.
 
-**Dette cachée : aucune.** Tout est tracé dans `TASKS.md` (T-006 fait, T-019 en attente).
+**Dette cachée : aucune.** Tout est tracé dans `TASKS.md` (T-006, T-019 faits). Divergences locales documentées dans `docs/annexes/adr-divergences-locales.md`.
 
 ---
 
@@ -132,6 +131,9 @@ Placeholders `[À COMPLÉTER — blocant]` recalculés au 2026-07-30 :
 
 ## 8. Prochaines actions recommandées
 
-1. **Propriétaire** : donner le signal pour démarrer **T-019** (initialisation du dépôt Git).
-2. **Claude (miniMax-M3)** : exécuter T-019 (cf. plan détaillé dans handover #5) — formation de la structure `apps/web` + `apps/api` + `packages/`, `pnpm-workspace.yaml`, `turbo.json`, `docker-compose.yml`, premier commit (sans code applicatif, juste le bootstrap + la documentation existante).
-3. Premier code applicatif selon l'ordre **Strate A (T-020..T-027, P0)** puis **Strate B (T-028..T-040, P1)**. Critères d'acceptation et estimations déjà fixés dans `TASKS.md`.
+1. **Propriétaire** : donner le signal pour démarrer **T-020** (initialisation Laravel 12 dans `apps/api`).
+2. **IA** : exécuter T-020 — `composer create-project laravel/laravel apps/api`, configuration PHP 8.3, install Sanctum/Spatie/MediaLibrary/QueryBuilder/Pusher PHP/FedaPay SDK. Suivi immédiatement de T-021 (Next.js 14 dans `apps/web`).
+3. Strate A (T-022..T-027, P0) : docker-compose CI, migrations + seeders, auth Sanctum+Spatie, Eloquent+Policies+Resources, Pusher+Cloudinary+Sentry.
+4. Strate B (T-028..T-040, P1) : accueil géolocalisé, liste/détail restaurants, plats, panier, checkout FedaPay, confirmation + push, dashboard restaurant, CRUD menu/commandes, messagerie, avis, favoris.
+
+> **Note :** l'ajout du remote GitHub (`git remote add origin https://github.com/<owner>/nudf.git` + `git push -u origin main`) reste à faire par le propriétaire (création préalable du dépôt privé GitHub). Cf. T-019 §Commentaires.

@@ -4,7 +4,7 @@
 -- Référencé par : DECISIONS/ADR-004-architecture-donnees.md
 -- Statut       : BROUILLON (en attente d'Acceptation ADR-004)
 -- Date         : 2026-07-28
--- Auteur       : Claude (miniMax-M3)
+-- Auteur       : IA
 -- =============================================================================
 -- Conventions :
 --   * Toutes les tables portent id BIGSERIAL PK, created_at, updated_at.

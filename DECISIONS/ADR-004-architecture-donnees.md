@@ -1,6 +1,6 @@
 ```
 Version      : 1.0
-Auteur       : Propriétaire (décision), Claude (miniMax-M3) (intégration)
+Auteur       : Propriétaire (décision), IA (intégration)
 Date         : 2026-07-30
 Statut       : Accepté
 Immuable     : Oui (cf. APC §15 + ADR-000c)

@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : Claude (miniMax-M3)
+Auteur       : IA
 Date         : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap — à compléter après T-002

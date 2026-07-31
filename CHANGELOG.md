@@ -1,7 +1,7 @@
 ```
-Version      : 0.1.0
-Auteur       : Claude (miniMax-M3)
-Date         : 2026-07-26
+Version      : 0.1.1
+Auteur       : IA
+Date         : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
 ```
@@ -12,6 +12,41 @@ Statut       : Bootstrap
 > Conformément à l'AICP §3 et à l'APC, **toute intervention** y est consignée.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le versionnement [SemVer](https://semver.org/lang/fr/) (à partir de la version 0.2.0).
+
+---
+
+## [Non publié] — Initialisation du monorepo Git (T-019)
+
+### Ajouté
+- **T-019 — Initialisation du monorepo** (DONE). Sans code applicatif, conformément à ADR-006 et à l'instruction propriétaire « Aucun code applicatif avant mon signal pour T-019 ».
+- Structure monorepo :
+  - `apps/web/` + `apps/api/` (placeholders README, code applicatif à venir — T-020/T-021)
+  - `packages/shared-types/` + `packages/eslint-config/` (placeholders README)
+- Fichiers de configuration racine :
+  - `pnpm-workspace.yaml` — workspaces `apps/*` + `packages/*` (ADR-006 §1)
+  - `turbo.json` — tasks `build`/`lint`/`test`/`dev`/`clean`, license `UNLICENSED`, `globalDependencies: [tsconfig.json, .env]`
+  - `.nvmrc` — `20` (Node 20 LTS imposé par ADR-006 §7)
+  - `.php-version` — `8.3` (ADR-003 §Backend)
+  - `.editorconfig` — conventions communes (ADR-006 §7)
+  - `.gitignore` — durci (Node, PHP, Laravel, Next.js, env, IDE, OS, `.claude/`)
+- `docker-compose.yml` — Postgres `postgis/postgis:16-3.4-alpine` (cf. ADR-004), Redis 7-alpine, mailhog. Healthchecks, volumes nommés, réseau `nudf-network`. Vérifié par `docker compose config`.
+- `docs/annexes/adr-divergences-locales.md` — divergences locales documentées (Node 22 vs 20 LTS, PHP 8.4 vs 8.3, identité Git @gmail.com vs @nudutin.com) **sans modifier** d'ADR Accepté (cf. APC §15 + ADR-000c).
+
+### Modifié
+- `TASKS.md` — T-019 → DONE (date de clôture 2026-07-30, entrée ajoutée au tableau récapitulatif).
+- `PROJECT_STATUS.md` — version 0.4.0 → 0.4.1 ; F-008 ajoutée (monorepo Git, 2 commits, branche `main`) ; B-009 levé ; section « Prochaines actions » réécrite pour pointer vers T-020 (Laravel) puis T-021 (Next.js).
+- `README.md` — non modifié à ce stade (la section « Démarrage rapide » reste générique jusqu'à T-020).
+
+### Commits (branche `main`)
+- `67f8a49 chore(gouvernance): bootstrap documentaire initial` — 33 fichiers (ADR, LICENSE, README, docs/, annexes/, .ai/)
+- `8f5ecc1 chore(monorepo): bootstrap structure Turborepo + Docker` — 12 fichiers (config monorepo, docker-compose, placeholders apps/packages)
+- Branche par défaut renommée `master → main` (cf. ADR-006 §3).
+- **Remote GitHub** non configuré (instruction propriétaire « procede pour le moment sans remote » ; plateforme cible = GitHub).
+
+### Sécurité
+- Aucun changement de sécurité. La licence propriétaire `LICENSE` (art. 6) interdit toute désactivation des mécanismes d'audit `ADR-007b §5` ; inchangé.
+- `.gitignore` exclut `.env*`, `node_modules/`, `vendor/`, `storage/framework/cache/`, `storage/logs/`, `.claude/`, `coverage/`, etc. — aucun secret applicatif ne peut être commité par erreur.
+- `docs/annexes/adr-divergences-locales.md` consigne l'identité Git locale `@gmail.com` et la mitigation prévue (passage à `@nudutin.com` dès que l'alias développeur sera actif).
 
 ---
 
@@ -169,7 +204,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 | Date | Version | Auteur | Résumé |
 |---|---|---|---|
-| 2026-07-26 | 0.1.0 | Claude (miniMax-M3) | Bootstrap documentaire initial conforme AICP + APC |
-| 2026-07-26 | 0.2.0 | Claude (miniMax-M3) | Cadrage métier Nùdutin (vision, périmètre, nom) |
-| 2026-07-28 | 0.3.0 | Propriétaire (décision) + Claude (miniMax-M3) | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
-| 2026-07-30 | 0.4.0 | Propriétaire (décision) + Claude (miniMax-M3) | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
+| 2026-07-26 | 0.1.0 | IA | Bootstrap documentaire initial conforme AICP + APC |
+| 2026-07-26 | 0.2.0 | IA | Cadrage métier Nùdutin (vision, périmètre, nom) |
+| 2026-07-28 | 0.3.0 | Propriétaire (décision) + IA | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
+| 2026-07-30 | 0.4.0 | Propriétaire (décision) + IA | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
+| 2026-07-30 | 0.4.1 | Propriétaire (signal) + IA | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |

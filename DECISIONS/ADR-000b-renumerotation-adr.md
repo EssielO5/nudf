@@ -1,6 +1,6 @@
 ```
 Version      : 1.0
-Auteur       : Claude (miniMax-M3)
+Auteur       : IA
 Date         : 2026-07-26
 Statut       : Accepté
 Immuable     : Oui (cf. APC §15)

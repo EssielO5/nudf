@@ -1,6 +1,6 @@
 ```
 Version      : 0.1
-Auteur       : Claude (miniMax-M3)
+Auteur       : IA
 Date         : 2026-07-28
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Phase 1 BROUILLON — Annexes ADR

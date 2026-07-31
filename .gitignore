@@ -103,8 +103,14 @@ ehthumbs.db
 [Dd]esktop.ini
 $RECYCLE.BIN/
 
-# ----- Outillage local (Claude Code, etc.) -----
+# ----- Outillage local (notes IA, outils dev) -----
 .claude/
+.ai/
+# Dossiers d'outillage tiers non versionnés
+.claude-code/
+.cursor/
+.copilot/
+
 
 # ----- Divers -----
 *.pid

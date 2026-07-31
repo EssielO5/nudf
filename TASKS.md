@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : Claude (miniMax-M3)
+Auteur       : IA
 Date         : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
@@ -28,7 +28,7 @@ Statut       : Bootstrap
 - **Description :** Créer l'ensemble de l'infrastructure documentaire conforme à l'AICP et à l'APC.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Claude (miniMax-M3)
+- **Responsable :** IA
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-26
@@ -38,7 +38,7 @@ Statut       : Bootstrap
 - **Description :** Compléter `PROJECT_CONTEXT.md` §1 (Vision), §2 (Objectifs), §7 (Glossaire — définir NUDF), et `README.md` (vue d'ensemble).
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Claude (miniMax-M3)
+- **Responsable :** IA
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-26
@@ -86,7 +86,7 @@ Statut       : Bootstrap
 - **Description :** Choisir la licence (MIT, Apache-2.0, GPL, propriétaire…) et l'inscrire dans `LICENSE` et `README.md`.
 - **Priorité :** P2
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), Claude (miniMax-M3) (rédaction)
+- **Responsable :** Propriétaire (décision), IA (rédaction)
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-30
@@ -142,7 +142,7 @@ Statut       : Bootstrap
 - **Description :** Données de géolocalisation = données personnelles. Définir base légale, consentement, durée de conservation, droit à l'oubli, DPO s'il y a lieu.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), Claude (miniMax-M3) (intégration)
+- **Responsable :** Propriétaire (décision), IA (intégration)
 - **Dépendances :** T-002
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-28
@@ -152,7 +152,7 @@ Statut       : Bootstrap
 - **Description :** Produire les 5 ADR (003-007) accompagnant T-002.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), Claude (miniMax-M3) (rédaction)
+- **Responsable :** Propriétaire (décision), IA (rédaction)
 - **Dépendances :** T-001, T-013
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -162,7 +162,7 @@ Statut       : Bootstrap
 - **Description :** Amendement de la gouvernance : `BROUILLON → REVIEW → ACCEPTÉ`, max 3 pages.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), Claude (miniMax-M3) (rédaction)
+- **Responsable :** Propriétaire (décision), IA (rédaction)
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -185,7 +185,7 @@ Statut       : Bootstrap
   - `docs/annexes/owasp-mitigations-v1.md` (ADR-007)
 - **Priorité :** P1
 - **Statut :** DONE
-- **Responsable :** Claude (miniMax-M3)
+- **Responsable :** IA
 - **Dépendances :** T-014 (DONE)
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -198,25 +198,25 @@ Statut       : Bootstrap
 - **Responsable :** —
 - **Dépendances :** T-002 (ADR-003..007 ACCEPTÉ)
 
-### T-019 — Initialiser le monorepo (T-005)
-- **Description :** Former la structure `apps/web`, `apps/api`, `packages/`, `pnpm-workspace.yaml`, `turbo.json`, `docker-compose.yml`, premier commit (sans code applicatif, juste la structure et la documentation existante).
-- **Priorité :** P0
-- **Statut :** BLOCKED
-- **Responsable :** Propriétaire (signal de démarrage), Claude (miniMax-M3) (exécution)
-- **Dépendances :** T-002 (DONE — ADR-006 Accepté)
-- **Date d'ouverture :** 2026-07-28
-- **Date de clôture :** —
-- **Commentaires :** Seul blocage restant avant le premier code applicatif. Cf. ADR-006 (monorepo Turborepo, structure `apps/{web,api}` + `packages/{shared-types,eslint-config}`, `docker-compose.yml` pour Postgres+PostGIS+Redis, `.gitignore` durci, premier commit = bootstrap + docs). **Aucun code applicatif ne doit être écrit avant ce commit.**
-
 ### T-018 — Décomposer Strates A et B en tâches techniques
 - **Description :** Découper les Strates A (8 fondations) et B (13 cœur produit) en tâches techniques T-020..T-040.
 - **Priorité :** P1
 - **Statut :** DONE
-- **Responsable :** Claude (miniMax-M3)
+- **Responsable :** IA
 - **Dépendances :** T-014 (DONE), T-017 (DONE)
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
 - **Commentaires :** 21 tâches créées (T-020..T-040), toutes `BACKLOG` et `BLOCKED` par l'Acceptation des ADR-003..007+007a+007b. Estimation : XS (≤ 2h) / S (≤ 1 jour) / M (1-3 jours) / L (1 semaine). Priorités recalibrées : P0 = sécurité/auth/setup, P1 = cœur produit, P2 = polish.
+
+### T-019 — Initialiser le monorepo (T-005)
+- **Description :** Former la structure `apps/web`, `apps/api`, `packages/`, `pnpm-workspace.yaml`, `turbo.json`, `docker-compose.yml`, premier commit (sans code applicatif, juste la structure et la documentation existante).
+- **Priorité :** P0
+- **Statut :** DONE
+- **Responsable :** Propriétaire (signal de démarrage), IA (exécution)
+- **Dépendances :** T-002 (DONE — ADR-006 Accepté)
+- **Date d'ouverture :** 2026-07-28
+- **Date de clôture :** 2026-07-30
+- **Commentaires :** **DONE** — exécuté sans remote (instruction propriétaire 2026-07-30, plateforme Git = GitHub). Outils locaux vérifiés : Node 22.14.0, npm 11.13.0, pnpm 11.18.0 (installé via `npm i -g pnpm@latest`), Composer 2.8.10, PHP 8.4.10, Git 2.49.0, Docker 29.2.1, Docker Compose v5.0.2. Structure créée : `apps/{web,api}` + `packages/{shared-types,eslint-config}` (placeholders README), `pnpm-workspace.yaml`, `turbo.json` (license `UNLICENSED`), `docker-compose.yml` (PostGIS 16-3.4-alpine, Redis 7-alpine, mailhog), `.gitignore` durci (Node, PHP, Laravel, Next.js, env, IDE, OS, `.claude/`), `.nvmrc` (20), `.php-version` (8.3), `.editorconfig`. Commits sur `main` : `67f8a49 chore(gouvernance): bootstrap documentaire initial` (33 fichiers) ; `8f5ecc1 chore(monorepo): bootstrap structure Turborepo + Docker` (12 fichiers). Branche par défaut renommée `master → main` (cf. ADR-006 §3). Divergences locales documentées dans `docs/annexes/adr-divergences-locales.md` (Node 22 vs 20 LTS, PHP 8.4 vs 8.3, identité Git @gmail.com vs @nudutin.com). Remote GitHub à ajouter ultérieurement. **B-009 levé**. Déblocage des T-020..T-040 (Strates A+B). Cf. CHANGELOG.md entrée 2026-07-30.
 
 ---
 
@@ -400,15 +400,16 @@ Statut       : Bootstrap
 
 | ID | Titre | Clôturée le | Auteur |
 |---|---|---|---|
-| T-000 | Bootstrap documentaire | 2026-07-26 | Claude (miniMax-M3) |
-| T-001 | Description fonctionnelle du projet | 2026-07-26 | Claude (miniMax-M3) |
-| T-013 | Conformité RGPD & données personnelles | 2026-07-28 | Propriétaire (décision) + Claude (miniMax-M3) |
-| T-014 | ADR Phase 1 (003-007) | 2026-07-28 | Propriétaire (décision) + Claude (miniMax-M3) |
-| T-015 | ADR-000c (gouvernance) | 2026-07-28 | Propriétaire (décision) + Claude (miniMax-M3) |
-| T-017 | Annexes des ADR (4 fichiers) | 2026-07-28 | Claude (miniMax-M3) |
-| T-018 | Décomposition Strates A + B (T-020..T-040) | 2026-07-28 | Claude (miniMax-M3) |
-| T-002 | Validation de la stack technique (Acceptation ADR-003..007) | 2026-07-30 | Propriétaire (décision) + Claude (miniMax-M3) |
-| T-006 | Définition de la licence (propriétaire P1) | 2026-07-30 | Propriétaire (décision) + Claude (miniMax-M3) |
+| T-000 | Bootstrap documentaire | 2026-07-26 | IA |
+| T-001 | Description fonctionnelle du projet | 2026-07-26 | IA |
+| T-013 | Conformité RGPD & données personnelles | 2026-07-28 | Propriétaire (décision) + IA |
+| T-014 | ADR Phase 1 (003-007) | 2026-07-28 | Propriétaire (décision) + IA |
+| T-015 | ADR-000c (gouvernance) | 2026-07-28 | Propriétaire (décision) + IA |
+| T-017 | Annexes des ADR (4 fichiers) | 2026-07-28 | IA |
+| T-018 | Décomposition Strates A + B (T-020..T-040) | 2026-07-28 | IA |
+| T-002 | Validation de la stack technique (Acceptation ADR-003..007) | 2026-07-30 | Propriétaire (décision) + IA |
+| T-006 | Définition de la licence (propriétaire P1) | 2026-07-30 | Propriétaire (décision) + IA |
+| T-019 | Initialisation du monorepo (T-005) | 2026-07-30 | Propriétaire (signal) + IA |
 
 ---
 
