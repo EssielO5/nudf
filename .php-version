@@ -1,0 +1,9 @@
+# =============================================================================
+# .php-version — version PHP requise
+# Source : ADR-003 §Backend (Laravel 12 + PHP 8.3) + ADR-006 §7
+# Note : ADR-003 demande PHP 8.3 minimum. L'environnement local peut
+# diverger (cf. docs/annexes/adr-divergences-locales.md) mais la CI Render
+# imposera cette version.
+# =============================================================================
+
+8.3

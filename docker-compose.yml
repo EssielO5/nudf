@@ -1,0 +1,61 @@
+# =============================================================================
+# docker-compose.yml — Environnement de développement local
+# Source : ADR-006 §4 + ADR-003 §Données + ADR-004 §Géolocalisation
+# =============================================================================
+# Usage : docker compose up -d
+# Arrêt : docker compose down
+# Reset volumes : docker compose down -v
+# =============================================================================
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: nudf-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nudutin
+      POSTGRES_USER: nudutin
+      POSTGRES_PASSWORD: nudutin_dev_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docs/annexes/schema-v1.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nudutin -d nudutin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nudf-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: nudf-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+
+volumes:
+  postgres_data:
+    name: nudf_postgres_data
+  redis_data:
+    name: nudf_redis_data
+
+networks:
+  default:
+    name: nudf-network

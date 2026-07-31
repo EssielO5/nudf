@@ -1,0 +1,9 @@
+# =============================================================================
+# .nvmrc — version Node.js requise
+# Source : ADR-006 §7 (conventions)
+# Note : ADR-006 demande Node 20 LTS. L'environnement local peut diverger
+# (cf. docs/annexes/adr-divergences-locales.md) mais la CI Render+Vercel
+# imposera cette version.
+# =============================================================================
+
+20
