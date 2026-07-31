@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-26
 Dernière MÀJ : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
@@ -126,7 +126,7 @@ Tant que les ADR 003-007 ne sont pas `ACCEPTÉ`, les choix ci-dessus sont **non 
 
 | Terme | Définition |
 |---|---|
-| APC | AI Project Constitution — Constitution de gouvernance des agents IA |
+| APC | AI Project Constitution — Constitution de gouvernance des agents Joker |
 | AICP | AI Collaboration Protocol — Spécification de continuité de contexte |
 | ADR | Architecture Decision Record — décision architecturale immuable |
 | NUDF | Nom de code / slug technique du projet Nùdutin. Utilisé dans les chemins, identifiants techniques, DNS internes, et toute référence machine. |

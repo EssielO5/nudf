@@ -61,9 +61,9 @@ La documentation suit la **AI Collaboration Protocol (AICP)** et l'**AI Project 
 | [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) | Règles de conduite de la communauté |
 | [docs/](./docs/) | Documentation détaillée |
 | [DECISIONS/](./DECISIONS/) | Architecture Decision Records (ADR) |
-| [.ai/](./.ai/) | Espace de travail des agents IA |
+| [.ai/](./.ai/) | Espace de travail des agents Joker |
 
-### Pour les agents IA — procédure obligatoire
+### Pour les agents Joker — procédure obligatoire
 
 Avant toute intervention, lire dans l'ordre :
 
@@ -96,7 +96,7 @@ Pour toute demande d'autorisation : **contact@nudutin.com**
 
 ```
 Version : 0.2.0 (cadrage métier)
-Auteur  : IA
+Auteur  : Joker
 Date    : 2026-07-26
 Statut  : Cadrage métier
 ```

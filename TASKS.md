@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
@@ -28,7 +28,7 @@ Statut       : Bootstrap
 - **Description :** Créer l'ensemble de l'infrastructure documentaire conforme à l'AICP et à l'APC.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** IA
+- **Responsable :** Joker
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-26
@@ -38,7 +38,7 @@ Statut       : Bootstrap
 - **Description :** Compléter `PROJECT_CONTEXT.md` §1 (Vision), §2 (Objectifs), §7 (Glossaire — définir NUDF), et `README.md` (vue d'ensemble).
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** IA
+- **Responsable :** Joker
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-26
@@ -86,7 +86,7 @@ Statut       : Bootstrap
 - **Description :** Choisir la licence (MIT, Apache-2.0, GPL, propriétaire…) et l'inscrire dans `LICENSE` et `README.md`.
 - **Priorité :** P2
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), IA (rédaction)
+- **Responsable :** Propriétaire (décision), Joker (rédaction)
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-30
@@ -142,7 +142,7 @@ Statut       : Bootstrap
 - **Description :** Données de géolocalisation = données personnelles. Définir base légale, consentement, durée de conservation, droit à l'oubli, DPO s'il y a lieu.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), IA (intégration)
+- **Responsable :** Propriétaire (décision), Joker (intégration)
 - **Dépendances :** T-002
 - **Date d'ouverture :** 2026-07-26
 - **Date de clôture :** 2026-07-28
@@ -152,7 +152,7 @@ Statut       : Bootstrap
 - **Description :** Produire les 5 ADR (003-007) accompagnant T-002.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), IA (rédaction)
+- **Responsable :** Propriétaire (décision), Joker (rédaction)
 - **Dépendances :** T-001, T-013
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -162,7 +162,7 @@ Statut       : Bootstrap
 - **Description :** Amendement de la gouvernance : `BROUILLON → REVIEW → ACCEPTÉ`, max 3 pages.
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (décision), IA (rédaction)
+- **Responsable :** Propriétaire (décision), Joker (rédaction)
 - **Dépendances :** aucune
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -185,7 +185,7 @@ Statut       : Bootstrap
   - `docs/annexes/owasp-mitigations-v1.md` (ADR-007)
 - **Priorité :** P1
 - **Statut :** DONE
-- **Responsable :** IA
+- **Responsable :** Joker
 - **Dépendances :** T-014 (DONE)
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -202,7 +202,7 @@ Statut       : Bootstrap
 - **Description :** Découper les Strates A (8 fondations) et B (13 cœur produit) en tâches techniques T-020..T-040.
 - **Priorité :** P1
 - **Statut :** DONE
-- **Responsable :** IA
+- **Responsable :** Joker
 - **Dépendances :** T-014 (DONE), T-017 (DONE)
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-28
@@ -212,7 +212,7 @@ Statut       : Bootstrap
 - **Description :** Former la structure `apps/web`, `apps/api`, `packages/`, `pnpm-workspace.yaml`, `turbo.json`, `docker-compose.yml`, premier commit (sans code applicatif, juste la structure et la documentation existante).
 - **Priorité :** P0
 - **Statut :** DONE
-- **Responsable :** Propriétaire (signal de démarrage), IA (exécution)
+- **Responsable :** Propriétaire (signal de démarrage), Joker (exécution)
 - **Dépendances :** T-002 (DONE — ADR-006 Accepté)
 - **Date d'ouverture :** 2026-07-28
 - **Date de clôture :** 2026-07-30
@@ -400,16 +400,16 @@ Statut       : Bootstrap
 
 | ID | Titre | Clôturée le | Auteur |
 |---|---|---|---|
-| T-000 | Bootstrap documentaire | 2026-07-26 | IA |
-| T-001 | Description fonctionnelle du projet | 2026-07-26 | IA |
-| T-013 | Conformité RGPD & données personnelles | 2026-07-28 | Propriétaire (décision) + IA |
-| T-014 | ADR Phase 1 (003-007) | 2026-07-28 | Propriétaire (décision) + IA |
-| T-015 | ADR-000c (gouvernance) | 2026-07-28 | Propriétaire (décision) + IA |
-| T-017 | Annexes des ADR (4 fichiers) | 2026-07-28 | IA |
-| T-018 | Décomposition Strates A + B (T-020..T-040) | 2026-07-28 | IA |
-| T-002 | Validation de la stack technique (Acceptation ADR-003..007) | 2026-07-30 | Propriétaire (décision) + IA |
-| T-006 | Définition de la licence (propriétaire P1) | 2026-07-30 | Propriétaire (décision) + IA |
-| T-019 | Initialisation du monorepo (T-005) | 2026-07-30 | Propriétaire (signal) + IA |
+| T-000 | Bootstrap documentaire | 2026-07-26 | Joker |
+| T-001 | Description fonctionnelle du projet | 2026-07-26 | Joker |
+| T-013 | Conformité RGPD & données personnelles | 2026-07-28 | Propriétaire (décision) + Joker |
+| T-014 | ADR Phase 1 (003-007) | 2026-07-28 | Propriétaire (décision) + Joker |
+| T-015 | ADR-000c (gouvernance) | 2026-07-28 | Propriétaire (décision) + Joker |
+| T-017 | Annexes des ADR (4 fichiers) | 2026-07-28 | Joker |
+| T-018 | Décomposition Strates A + B (T-020..T-040) | 2026-07-28 | Joker |
+| T-002 | Validation de la stack technique (Acceptation ADR-003..007) | 2026-07-30 | Propriétaire (décision) + Joker |
+| T-006 | Définition de la licence (propriétaire P1) | 2026-07-30 | Propriétaire (décision) + Joker |
+| T-019 | Initialisation du monorepo (T-005) | 2026-07-30 | Propriétaire (signal) + Joker |
 
 ---
 

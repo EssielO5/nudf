@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
@@ -9,7 +9,7 @@ Statut       : Bootstrap
 # CONTRIBUTING
 
 > Guide de contribution au projet `nudf`.
-> Ce guide s'applique à **tous** les contributeurs, humains et agents IA.
+> Ce guide s'applique à **tous** les contributeurs, humains et agents Joker.
 
 ---
 
@@ -80,7 +80,7 @@ Une PR qui modifie du comportement sans mettre à jour la documentation associé
 
 ---
 
-## 7. Pour les agents IA
+## 7. Pour les agents Joker
 
 Voir [`.ai/AGENT_RULES.md`](./.ai/AGENT_RULES.md) — règles détaillées.
 

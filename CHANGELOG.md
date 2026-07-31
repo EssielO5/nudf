@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.1
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
@@ -204,8 +204,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 | Date | Version | Auteur | Résumé |
 |---|---|---|---|
-| 2026-07-26 | 0.1.0 | IA | Bootstrap documentaire initial conforme AICP + APC |
-| 2026-07-26 | 0.2.0 | IA | Cadrage métier Nùdutin (vision, périmètre, nom) |
-| 2026-07-28 | 0.3.0 | Propriétaire (décision) + IA | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
-| 2026-07-30 | 0.4.0 | Propriétaire (décision) + IA | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
-| 2026-07-30 | 0.4.1 | Propriétaire (signal) + IA | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |
+| 2026-07-26 | 0.1.0 | Joker | Bootstrap documentaire initial conforme AICP + APC |
+| 2026-07-26 | 0.2.0 | Joker | Cadrage métier Nùdutin (vision, périmètre, nom) |
+| 2026-07-28 | 0.3.0 | Propriétaire (décision) + Joker | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
+| 2026-07-30 | 0.4.0 | Propriétaire (décision) + Joker | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
+| 2026-07-30 | 0.4.1 | Propriétaire (signal) + Joker | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |

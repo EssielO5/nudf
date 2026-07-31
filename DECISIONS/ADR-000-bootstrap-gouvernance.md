@@ -1,6 +1,6 @@
 ```
 Version      : 1.0
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-26
 Statut       : Accepté
 Immuable     : Oui (cf. APC §15)
@@ -12,12 +12,12 @@ Immuable     : Oui (cf. APC §15)
 **Adoption de l'AICP et de l'APC comme gouvernance documentaire officielle du projet `nudf`.**
 
 ## Contexte
-Le projet `nudf` est créé sur un répertoire vide, sans code, sans documentation. Le propriétaire souhaite qu'il soit immédiatement reprenable par n'importe quel agent IA ou développeur humain, sans transmission orale du contexte.
+Le projet `nudf` est créé sur un répertoire vide, sans code, sans documentation. Le propriétaire souhaite qu'il soit immédiatement reprenable par n'importe quel agent Joker ou développeur humain, sans transmission orale du contexte.
 
 Deux documents de gouvernance sont fournis par le propriétaire :
 
 - **AICP** — AI Collaboration Protocol : définit les documents obligatoires et la procédure d'intervention.
-- **APC** — AI Project Constitution : définit la hiérarchie documentaire, le cycle READ→HANDOVER, et les règles normatives (MUST / SHOULD / MAY) qui s'imposent à toute IA.
+- **APC** — AI Project Constitution : définit la hiérarchie documentaire, le cycle READ→HANDOVER, et les règles normatives (MUST / SHOULD / MAY) qui s'imposent à tout agent Joker.
 
 ## Problème
 Sans source unique de vérité, chaque session repart de zéro, les décisions se perdent, et le projet accumule une dette de contexte invisible.
@@ -28,10 +28,10 @@ Sans source unique de vérité, chaque session repart de zéro, les décisions s
 |---|---|---|---|
 | Documentation informelle dans le README | Simple | Ne passe pas l'échelle, pas de traçabilité | Rejetée |
 | Wiki externe | Interface riche | Sort de la source unique de vérité, pas versionné avec le code | Rejetée |
-| **Adoption intégrale de l'AICP + APC** | Standardisé, normatif, interopérable entre IA | Demande une discipline de mise à jour | **Retenue** |
+| **Adoption intégrale de l'AICP + APC** | Standardisé, normatif, interopérable entre agents Joker | Demande une discipline de mise à jour | **Retenue** |
 
 ## Décision
-Le projet `nudf` adopte **intégralement** l'AICP et l'APC comme gouvernance documentaire. Cette adoption est non négociable pour tout agent IA intervenant sur le projet.
+Le projet `nudf` adopte **intégralement** l'AICP et l'APC comme gouvernance documentaire. Cette adoption est non négociable pour tout agent Joker intervenant sur le projet.
 
 L'arborescence suivante est créée :
 
@@ -53,7 +53,7 @@ L'arborescence suivante est créée :
 ## Conséquences
 
 **Positives**
-- Tout agent IA peut reprendre le projet sans transmission orale.
+- Tout agent Joker peut reprendre le projet sans transmission orale.
 - Les décisions sont immuables (ADR) — traçabilité complète.
 - Les phases READ→HANDOVER réduisent le risque d'erreur contextuelle.
 

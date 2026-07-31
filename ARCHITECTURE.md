@@ -1,6 +1,6 @@
 ```
 Version      : 0.1.0
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-26
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap — à compléter après T-002
@@ -61,8 +61,8 @@ Ces contraintes sont **non négociables** et s'appliquent à toute technologie r
 - Toute décision d'architecture (langage, framework, base de données, protocole, modèle de déploiement, sécurité, performance) crée un **ADR** dans `DECISIONS/`.
 - Les ADR sont **immuables** ; tout revirement crée un nouvel ADR qui annule le précédent (APC §15).
 
-### 2.3 Interopérabilité IA
-- La documentation ne doit dépendre d'aucun outil, format ou jargon propriétaire d'une IA particulière (APC §23).
+### 2.3 Interopérabilité Joker
+- La documentation ne doit dépendre d'aucun outil, format ou jargon propriétaire d'un agent Joker particulier (APC §23).
 - Le Markdown brut, les diagrammes en texte, et les formats ouverts sont privilégiés.
 
 ### 2.4 Reproductibilité

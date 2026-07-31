@@ -1,6 +1,6 @@
 ```
 Version      : 0.1
-Auteur       : IA
+Auteur       : Joker
 Date         : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Documenté en phase Bootstrap

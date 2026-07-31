@@ -1,6 +1,6 @@
 ```
 Version      : 0.4.1
-Auteur       : IA + Propriétaire (décisions)
+Auteur       : Joker + Propriétaire (décisions)
 Date         : 2026-07-30
 Dernière MÀJ : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
@@ -132,7 +132,7 @@ Placeholders `[À COMPLÉTER — blocant]` recalculés au 2026-07-30 :
 ## 8. Prochaines actions recommandées
 
 1. **Propriétaire** : donner le signal pour démarrer **T-020** (initialisation Laravel 12 dans `apps/api`).
-2. **IA** : exécuter T-020 — `composer create-project laravel/laravel apps/api`, configuration PHP 8.3, install Sanctum/Spatie/MediaLibrary/QueryBuilder/Pusher PHP/FedaPay SDK. Suivi immédiatement de T-021 (Next.js 14 dans `apps/web`).
+2. **Joker** : exécuter T-020 — `composer create-project laravel/laravel apps/api`, configuration PHP 8.3, install Sanctum/Spatie/MediaLibrary/QueryBuilder/Pusher PHP/FedaPay SDK. Suivi immédiatement de T-021 (Next.js 14 dans `apps/web`).
 3. Strate A (T-022..T-027, P0) : docker-compose CI, migrations + seeders, auth Sanctum+Spatie, Eloquent+Policies+Resources, Pusher+Cloudinary+Sentry.
 4. Strate B (T-028..T-040, P1) : accueil géolocalisé, liste/détail restaurants, plats, panier, checkout FedaPay, confirmation + push, dashboard restaurant, CRUD menu/commandes, messagerie, avis, favoris.
 
