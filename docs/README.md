@@ -16,13 +16,23 @@ Ce dossier accueille la documentation **non couverte** par les fichiers racine d
 
 ```
 docs/
-├── README.md          ← ce fichier
-├── getting-started.md ← guide de démarrage (à créer)
-├── usage.md           ← manuel utilisateur (à créer)
-├── api.md             ← référence API (à créer, si applicable)
-├── operations.md      ← exploitation, déploiement, monitoring (à créer)
-└── adr/               ← copie miroir des ADR pour le site statique (optionnel)
+├── README.md                                ← ce fichier
+├── standards/
+│   └── software-engineering-principles.md   ← doctrine d'ingénierie (✓ créé 2026-07-30, brouillon)
+├── getting-started.md                       ← guide de démarrage (à créer)
+├── usage.md                                 ← manuel utilisateur (à créer)
+├── api.md                                   ← référence API (à créer, si applicable)
+├── operations.md                            ← exploitation, déploiement, monitoring (à créer)
+└── adr/                                     ← copie miroir des ADR pour le site statique (optionnel)
 ```
+
+---
+
+## Documents existants
+
+| ID | Document | Statut | Date |
+|---|---|---|---|
+| D-000 | `standards/software-engineering-principles.md` | Brouillon | 2026-07-30 |
 
 ---
 
