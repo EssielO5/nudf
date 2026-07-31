@@ -1,0 +1,230 @@
+```
+Version      : 0.1
+Auteur       : Claude (miniMax-M3)
+Date         : 2026-07-28
+Compatibilité: AICP 1.x · APC 1.x
+Statut       : Phase 1 BROUILLON — Annexes ADR
+Parent       : DECISIONS/ADR-005-strategie-api.md
+```
+
+# Annexe 3 — Catalogue des codes d'erreur applicatifs (v1)
+
+> Référencé par **ADR-005 §6**. Format d'erreur uniforme :
+> ```json
+> { "error": { "code": "string_snake_case", "message": "Lisible humain", "details": { } } }
+> ```
+
+## Règles
+
+1. **snake_case** + préfixe par domaine (`AUTH_*`, `RESTAURANT_*`, etc.).
+2. Code **stable** une fois publié. Tout renommage = nouvel ADR.
+3. `message` localisable (français par défaut, anglais possible). `details` est libre (champs, IDs, etc.).
+4. Les codes HTTP standards restent prioritaires (400, 401, 403, 404, 409, 422, 429, 500, 503).
+5. **422** réservé aux erreurs de validation (`details` contient alors un objet `errors` par champ).
+
+---
+
+## AUTH_* — Authentification
+
+| Code | HTTP | Message (FR) | Notes |
+|---|---|---|---|
+| `AUTH_INVALID_CREDENTIALS` | 401 | Identifiants incorrects. | Login |
+| `AUTH_EMAIL_NOT_VERIFIED` | 403 | Adresse e-mail non vérifiée. | Endpoints protégés |
+| `AUTH_TOKEN_INVALID` | 401 | Token d'authentification invalide ou expiré. | |
+| `AUTH_TOKEN_MISSING` | 401 | Token d'authentification manquant. | |
+| `AUTH_EMAIL_ALREADY_USED` | 409 | Cette adresse e-mail est déjà utilisée. | Register |
+| `AUTH_PHONE_ALREADY_USED` | 409 | Ce numéro de téléphone est déjà utilisé. | |
+| `AUTH_PASSWORD_TOO_WEAK` | 422 | Le mot de passe doit comporter au moins 10 caractères. | cf. ADR-007a §1 |
+| `AUTH_PASSWORD_MISMATCH` | 422 | Les mots de passe ne correspondent pas. | `password_confirmation` |
+| `AUTH_RESET_TOKEN_INVALID` | 400 | Lien de réinitialisation invalide ou expiré. | |
+| `AUTH_LOGIN_RATE_LIMITED` | 429 | Trop de tentatives. Réessayez dans une minute. | 10 req/min (cf. ADR-007a §1) |
+| `AUTH_FORBIDDEN_ROLE` | 403 | Votre rôle ne vous autorise pas cette action. | |
+| `AUTH_ACCOUNT_BANNED` | 403 | Compte désactivé. Contactez le support. | |
+
+---
+
+## USER_* — Utilisateurs
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `USER_NOT_FOUND` | 404 | Utilisateur introuvable. | |
+| `USER_ALREADY_DELETED` | 410 | Ce compte a été supprimé. | Anonymisation (cf. ADR-002) |
+| `USER_DELETE_PASSWORD_INVALID` | 422 | Mot de passe incorrect. | Suppression de compte |
+| `USER_PROFILE_UPDATE_INVALID` | 422 | Données de profil invalides. | |
+
+---
+
+## RESTAURANT_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `RESTAURANT_NOT_FOUND` | 404 | Restaurant introuvable. | |
+| `RESTAURANT_INACTIVE` | 403 | Ce restaurant n'accepte pas de commandes actuellement. | `is_active = false` |
+| `RESTAURANT_UNVERIFIED` | 403 | Ce restaurant n'a pas encore été vérifié. | `is_verified = false` (consultation publique OK, commande bloquée) |
+| `RESTAURANT_NOT_OWNER` | 403 | Vous n'êtes pas le propriétaire de ce restaurant. | |
+| `RESTAURANT_GEO_OUT_OF_RANGE` | 422 | Aucun restaurant à proximité pour ces coordonnées. | |
+| `RESTAURANT_OPENING_HOURS_INVALID` | 422 | Plages d'horaires invalides. | Format `opening_hours` (cf. ADR-004 §4) |
+
+---
+
+## DISH_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `DISH_NOT_FOUND` | 404 | Plat introuvable. | |
+| `DISH_UNAVAILABLE` | 409 | Ce plat n'est plus disponible. | `is_available = false` |
+| `DISH_PRICE_INVALID` | 422 | Prix invalide. | Doit être ≥ 0 |
+| `DISH_ALLERGEN_INVALID` | 422 | Code allergène inconnu. | Liste standardisée |
+| `DISH_NOT_OWNED_BY_RESTAURANT` | 422 | Ce plat n'appartient pas à ce restaurant. | |
+
+---
+
+## CATEGORY_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `CATEGORY_NOT_FOUND` | 404 | Catégorie introuvable. | |
+| `CATEGORY_DUPLICATE_NAME` | 409 | Une catégorie porte déjà ce nom dans ce restaurant. | UNIQUE (restaurant_id, name) |
+| `CATEGORY_HAS_DISHES` | 409 | Cette catégorie contient encore des plats. | Suppression refusée |
+
+---
+
+## ORDER_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `ORDER_NOT_FOUND` | 404 | Commande introuvable. | |
+| `ORDER_EMPTY` | 422 | La commande doit contenir au moins un plat. | |
+| `ORDER_INVALID_TRANSITION` | 409 | Transition de statut non autorisée. | `pending → confirmed → preparing → ready → delivered` |
+| `ORDER_CANCEL_TOO_LATE` | 409 | Cette commande ne peut plus être annulée. | statut ≥ `preparing` |
+| `ORDER_DISH_PRICE_CHANGED` | 409 | Le prix d'un plat a changé. Veuillez reconfirmer. | Snapshot prix au checkout |
+| `ORDER_RESTAURANT_MISMATCH` | 422 | Tous les plats doivent provenir du même restaurant. | |
+| `ORDER_ALREADY_REVIEWED` | 409 | Vous avez déjà noté cette commande. | UNIQUE (order_id) sur reviews |
+| `ORDER_NOT_DELIVERED` | 422 | Vous ne pouvez noter qu'une commande livrée. | |
+
+---
+
+## REVIEW_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `REVIEW_NOT_FOUND` | 404 | Avis introuvable. | |
+| `REVIEW_RATING_INVALID` | 422 | La note doit être comprise entre 1 et 5. | |
+| `REVIEW_ALREADY_RESPONDED` | 409 | Vous avez déjà répondu à cet avis. | 1 seule réponse |
+
+---
+
+## FAVORITE_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `FAVORITE_ALREADY_EXISTS` | 409 | Ce restaurant est déjà dans vos favoris. | |
+| `FAVORITE_NOT_FOUND` | 404 | Ce favori n'existe pas. | |
+
+---
+
+## CONVERSATION_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `CONVERSATION_NOT_FOUND` | 404 | Conversation introuvable. | |
+| `CONVERSATION_NOT_PARTICIPANT` | 403 | Vous n'êtes pas participant de cette conversation. | |
+| `CONVERSATION_MESSAGE_EMPTY` | 422 | Le message ne peut pas être vide. | |
+
+---
+
+## PAYMENT_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `PAYMENT_INIT_FAILED` | 502 | Échec de l'initialisation du paiement. Réessayez. | FedaPay |
+| `PAYMENT_INVALID_AMOUNT` | 422 | Montant invalide. | |
+| `PAYMENT_GATEWAY_NOT_CONFIGURED` | 422 | Ce restaurant n'a pas configuré sa passerelle de paiement. | |
+| `PAYMENT_GATEWAY_INVALID_MODE` | 422 | Mode de passerelle invalide. | sandbox/live |
+| `PAYMENT_WEBHOOK_SIGNATURE_INVALID` | 401 | Signature du webhook invalide. | FedaPay |
+| `PAYMENT_WEBHOOK_ALREADY_PROCESSED` | 409 | Cette notification a déjà été traitée. | Idempotence |
+| `PAYMENT_STATUS_FETCH_FAILED` | 502 | Échec de récupération du statut. Réessayez. | |
+| `PAYMENT_REFUND_FORBIDDEN` | 403 | Cette commande ne peut pas être remboursée. | |
+
+---
+
+## GEO_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `GEO_PERMISSION_DENIED` | 403 | Autorisation de géolocalisation refusée. | cf. ADR-002 §2.1 |
+| `GEO_POSITION_UNAVAILABLE` | 503 | Position indisponible. | |
+| `GEO_TIMEOUT` | 504 | La récupération de la position a expiré. | |
+| `GEO_INVALID_COORDINATES` | 422 | Coordonnées GPS invalides. | lat ∈ [-90, 90], lng ∈ [-180, 180] |
+| `GEO_RADIUS_INVALID` | 422 | Rayon de recherche invalide. | 1..50000 m |
+
+---
+
+## UPLOAD_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `UPLOAD_FILE_TOO_LARGE` | 413 | Fichier trop volumineux. | Max 5 Mo images, 25 Mo logo/cover |
+| `UPLOAD_INVALID_MIME` | 415 | Type de fichier non supporté. | jpg, png, webp, avif |
+| `UPLOAD_FAILED` | 502 | Échec de l'upload. Réessayez. | Cloudinary |
+
+---
+
+## SUBSCRIPTION_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `SUBSCRIPTION_NOT_FOUND` | 404 | Aucun abonnement actif. | |
+| `SUBSCRIPTION_PLAN_INVALID` | 422 | Plan d'abonnement invalide. | essentiel/pro/elite |
+| `SUBSCRIPTION_ALREADY_ACTIVE` | 409 | Un abonnement est déjà actif. | |
+
+---
+
+## ADMIN_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `ADMIN_ALREADY_VERIFIED` | 409 | Ce restaurant est déjà vérifié. | |
+| `ADMIN_NOT_VERIFIED` | 409 | Ce restaurant n'est pas vérifié. | |
+| `ADMIN_BAN_REASON_REQUIRED` | 422 | La raison du bannissement est requise. | |
+
+---
+
+## RATE_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `RATE_LIMITED` | 429 | Trop de requêtes. Réessayez plus tard. | `Retry-After` header |
+| `RATE_LIMITED_LOGIN` | 429 | Trop de tentatives de connexion. | |
+
+---
+
+## VALIDATION_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `VALIDATION_FAILED` | 422 | Données de requête invalides. | `details.errors` par champ |
+| `VALIDATION_FIELD_REQUIRED` | 422 | Champ requis manquant. | |
+| `VALIDATION_FIELD_TYPE` | 422 | Type de champ invalide. | |
+| `VALIDATION_FIELD_VALUE` | 422 | Valeur de champ hors plage. | |
+
+---
+
+## SYSTEM_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `INTERNAL_ERROR` | 500 | Erreur interne. Réessayez. | **Masqué en prod** ; Sentry alerté (cf. ADR-007 §4) |
+| `SERVICE_UNAVAILABLE` | 503 | Service temporairement indisponible. | |
+| `MAINTENANCE_MODE` | 503 | Maintenance en cours. | |
+| `ROUTE_NOT_FOUND` | 404 | Ressource introuvable. | |
+| `METHOD_NOT_ALLOWED` | 405 | Méthode non autorisée. | |
+
+---
+
+## Notes d'implémentation
+
+- **i18n** : la table `message` ci-dessus est la valeur par défaut FR. Le champ `details.locale` indique la langue de la réponse (`fr` par défaut, `en` si header `Accept-Language: en`).
+- **Tests** : un test Feature par code d'erreur doit exister (`tests/Feature/Errors/*.php`).
+- **Sentry** : tout `5xx` envoie un événement à Sentry (cf. ADR-007 §4) ; `4xx` n'envoie pas.
+- **Évolution** : un nouveau code = ajout à cette annexe + commit avec le code en clair. Pas de code « non documenté ».

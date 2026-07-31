@@ -1,0 +1,132 @@
+================================================================================
+LICENCE PROPRIÉTAIRE — TOUS DROITS RÉSERVÉS
+================================================================================
+
+Copyright © 2026 Nùdutin. Tous droits réservés.
+
+La présente licence régit l'utilisation, la copie, la modification, la
+distribution et tout autre acte portant sur le code source, les binaires, la
+documentation, les ressources visuelles et l'ensemble des livrables du projet
+« Nùdutin » (slug technique : `nudf`), y compris, sans s'y limiter, le code
+des applications `apps/web` (Next.js 14) et `apps/api` (Laravel 12), les
+fichiers partagés `packages/*`, les schémas de base de données, les scripts
+de configuration, les artefacts CI/CD, les annexes documentaires et tout
+matériel connexe (ci-après « l'Œuvre »).
+
+--------------------------------------------------------------------------------
+1. RÉSERVATION EXCLUSIVE
+--------------------------------------------------------------------------------
+
+L'Œuvre est la propriété exclusive de Nùdutin. Aucune licence implicite n'est
+accordée par la présente.
+
+2. UTILISATIONS AUTORISÉES SANS ACCORD PRÉALABLE
+--------------------------------------------------------------------------------
+
+Les actes suivants sont autorisés sans autorisation écrite préalable, dans
+la stricte mesure nécessaire à l'usage interne du projet par Nùdutin ou par
+des prestataires agissant sous contrat écrit avec Nùdutin :
+
+  a) exécution de l'Œuvre en environnement de développement, de test,
+     de préproduction ou de production exploité par ou pour Nùdutin ;
+  b) lecture du code source à des fins d'audit interne, de revue de code,
+     de débogage ou d'investigation de sécurité ;
+  c) modification du code source par les contributeurs internes de Nùdutin
+     (employés, freelances ou prestataires sous contrat).
+
+3. UTILISATIONS INTERDITES SANS ACCORD ÉCRIT PRÉALABLE
+--------------------------------------------------------------------------------
+
+Toute utilisation sortant du cadre de l'article 2 est **interdite** sauf
+autorisation écrite préalable de Nùdutin, et notamment :
+
+  a) la redistribution du code source, en tout ou en partie, sous toute
+     forme (publique ou privée), y compris au sein d'organisations tierces ;
+  b) la redistribution des binaires, images Docker, builds ou tout autre
+     artefact produit à partir de l'Œuvre ;
+  c) la modification de l'Œuvre par des tiers n'agissant pas sous contrat
+     avec Nùdutin ;
+  d) l'ingénierie inverse (reverse engineering), la décompilation ou la
+     désassemblage de l'Œuvre, au-delà des droits accordés par la loi
+     applicable (interopérabilité) ;
+  e) l'utilisation de l'Œuvre, en tout ou en partie, pour le développement
+     ou l'exploitation d'un produit ou service concurrent de Nùdutin ;
+  f) la création d'œuvres dérivées destinées à un usage public ou tiers ;
+  g) la sous-licenciation, le prêt, la location ou le transfert de tout ou
+     partie de l'Œuvre à un tiers.
+
+4. PROPRIÉTÉ INTELLECTUELLE
+--------------------------------------------------------------------------------
+
+Nùdutin conserve l'entière propriété intellectuelle de l'Œuvre, y compris
+tous les droits d'auteur, marques, brevets, secrets d'affaires et autres
+droits de propriété intellectuelle, enregistrés ou non.
+
+Les marques, logos et noms commerciaux « Nùdutin » et « nudf » sont la
+propriété exclusive de Nùdutin. Aucune utilisation n'en est permise sans
+autorisation écrite préalable.
+
+5. DONNÉES PERSONNELLES
+--------------------------------------------------------------------------------
+
+Nonobstant toute autre disposition, l'Œuvre traite des données personnelles
+conformément à la politique « Privacy by design » définie dans
+`DECISIONS/ADR-002-rgpd-geolocalisation.md` et aux engagements opérationnels
+de `DECISIONS/ADR-007-architecture-securite.md` et de ses enfants
+`ADR-007a` et `ADR-007b`. Toute utilisation non conforme à ces engagements
+est strictement interdite.
+
+6. AUDIT ET OBSERVABILITÉ
+--------------------------------------------------------------------------------
+
+L'Œuvre intègre des mécanismes d'audit et de journalisation (cf.
+`ADR-007b §5`). Toute tentative de désactivation, de contournement ou
+d'altération de ces mécanismes sans autorisation écrite préalable constitue
+une violation de la présente licence.
+
+7. ABSENCE DE GARANTIE
+--------------------------------------------------------------------------------
+
+L'Œuvre est fournie « EN L'ÉTAT », sans garantie d'aucune sorte, expresse
+ou implicite, y compris, sans s'y limiter, les garanties de qualité
+marchande, d'adéquation à un usage particulier et d'absence de
+contrefaçon. Nùdutin ne garantit en aucun cas l'absence d'erreur, de
+vulnérabilité de sécurité ou de perte de données.
+
+L'entière responsabilité de l'utilisation de l'Œuvre incombe à l'utilisateur
+autorisé.
+
+8. LIMITATION DE RESPONSABILITÉ
+--------------------------------------------------------------------------------
+
+En aucun cas Nùdutin ne pourra être tenu responsable de tout dommage
+direct, indirect, accessoire, spécial, consécutif ou punitif résultant de
+l'utilisation ou de l'impossibilité d'utiliser l'Œuvre, même si Nùdutin a
+été informé de la possibilité de tels dommages.
+
+9. RÉSILIATION
+--------------------------------------------------------------------------------
+
+Tout manquement aux termes de la présente licence entraîne la résiliation
+automatique des droits accordés, sans préavis. À la résiliation, l'utilisateur
+autorisé doit cesser toute utilisation de l'Œuvre et détruire toute copie
+en sa possession.
+
+10. LOI APPLICABLE ET JURIDICTION
+--------------------------------------------------------------------------------
+
+La présente licence est régie par le droit béninois. Tout litige relatif à
+son interprétation ou à son exécution relève de la compétence exclusive des
+tribunaux du Bénin.
+
+11. CONTACT
+--------------------------------------------------------------------------------
+
+Toute demande d'autorisation, question ou notification au titre de la
+présente licence doit être adressée à :
+
+    Nùdutin — contact@nudutin.com
+
+--------------------------------------------------------------------------------
+FIN DE LA LICENCE
+--------------------------------------------------------------------------------
