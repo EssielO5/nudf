@@ -1,9 +1,8 @@
 ```
 Version      : 0.1.0
-Auteur       : Joker
 Date         : 2026-07-30
 Compatibilité: AICP 1.x · APC 1.x
-Statut       : Brouillon — en attente de relecture propriétaire
+Statut       : En vigueur
 ```
 
 # Principes d'ingénierie logicielle
@@ -11,6 +10,19 @@ Statut       : Brouillon — en attente de relecture propriétaire
 > **Doctrine permanente** régissant toute intervention sur le projet `nudf`.
 > Contrairement à un ADR (qui documente une décision), ce document encode des **principes opposables** qui s'appliquent à toute création ou modification de code, de configuration ou de documentation applicative.
 > Toute décision ADR ou PR doit être cohérente avec les présents principes.
+
+---
+
+## 0. Principes fondateurs
+
+Les présents principes constituent la **référence de gouvernance technique** du projet `nudf`. À ce titre :
+
+- ils **prévalent** sur les préférences individuelles, les habitudes d'équipe ou les styles personnels ;
+- ils s'imposent à toute intervention : code, configuration, documentation applicative, scripts, schémas de données ;
+- ils guident les revues de code et les arbitrages techniques ;
+- toute **dérogation** doit être **explicitement justifiée** (cf. §9) et tracée.
+
+Ce document est l'**équivalent d'une charte d'ingénierie** : il engage tout intervenant, humain ou automatisé, et sert de référence d'arbitrage en cas de désaccord.
 
 ---
 
@@ -64,15 +76,11 @@ Procéder **responsabilité par responsabilité**, jamais tout d'un coup. Après
 
 ## 3. Lecture complète et gestion du contexte
 
-### 3.1 Lecture intégrale obligatoire
-Ne jamais prétendre avoir lu un fichier sans l'avoir fait. Si le fichier est long :
+### 3.1 Compréhension suffisante des artefacts
+Toute intervention doit reposer sur une **compréhension suffisante** des artefacts concernés (fichiers, modules, configurations, dépendances). Une intervention lancée sans cette compréhension est fautive par construction.
 
-- le lire en plusieurs parties,
-- **indiquer explicitement** combien de parties ont été nécessaires,
-- confirmer que la totalité a été lue.
-
-### 3.2 Transparence sur les fichiers non lus
-Si la lecture intégrale est impossible (limite de contexte, taille excessive), le **dire immédiatement**. Ne formuler aucune hypothèse sur les parties non lues. L'incertitude explicite vaut mieux qu'une affirmation fausse.
+### 3.2 Signalement préalable en cas de lecture incomplète
+Si la lecture intégrale d'un artefact est impossible (taille excessive, limite de contexte, accès partiel), cela doit être **signalé avant toute modification**. Aucune hypothèse ne doit être formulée sur les parties non lues. L'incertitude explicite vaut mieux qu'une affirmation fausse.
 
 ### 3.3 Contexte minimal
 Le contexte de travail est une ressource limitée : ne charger que les fichiers réellement nécessaires, éviter les lectures inutiles, travailler au plus près du minimum utile.
@@ -84,29 +92,31 @@ Si un fichier devient trop central ou concentre trop de responsabilités, le **s
 
 ## 4. Vérification systématique
 
-### 4.1 Avant chaque modification importante
-Expliquer :
+### 4.1 Analyse d'impact proportionnée
+Avant toute modification, conduire une **analyse d'impact proportionnée à l'importance** du changement. Une correction de typo n'appelle pas la même rigueur qu'un changement de schéma de base ou qu'une évolution d'API publique.
 
-- ce qui a été compris du problème,
-- quels fichiers seront impactés,
-- pourquoi la solution retenue est préférée aux alternatives.
+### 4.2 Vérifications types (selon ampleur)
+Le contenu effectif de la vérification est adapté à l'ampleur de la modification. Exemples non exhaustifs de points à considérer :
 
-### 4.2 Après chaque modification
-Vérifier systématiquement :
+- **Avant** : compréhension du problème, fichiers impactés, justification de la solution retenue vis-à-vis des alternatives, dépendances amont/aval, contrats d'interface.
+- **Après** : imports, dépendances, références, effets de bord, non-régression, conformité aux présents principes, cohérence avec les ADR Acceptés.
 
-- les imports,
-- les dépendances,
-- les références,
-- les effets de bord,
-- les éventuelles régressions.
-
-Aucune modification n'est considérée correcte sans cette vérification.
+### 4.3 Obligation de vérification
+Aucune modification n'est considérée correcte sans une vérification effective adaptée à son ampleur. Un changement présenté comme « terminé » sans vérification constitue une violation du présent principe.
 
 ---
 
-## 5. Architecture cible
+## 5. Simplicité
 
-Toute intervention doit servir les qualités suivantes, par ordre de priorité równi :
+Privilégier systématiquement la **solution la plus simple** répondant correctement au besoin. Toute complexité supplémentaire (abstraction, indirection, configuration dynamique, mécanisme générique) doit être **explicitement justifiée** au regard du besoin présent — non d'un besoin futur hypothétique.
+
+La simplicité est un **critère d'arbitrage par défaut** : à besoin équivalent, la solution la plus simple est préférable. Reporter l'abstraction au moment où un second cas d'usage concret la justifie.
+
+---
+
+## 6. Architecture cible
+
+Toute intervention doit servir les qualités suivantes, par ordre de priorité équivalente :
 
 - **faible couplage**,
 - **forte cohésion**,
@@ -116,34 +126,34 @@ Toute intervention doit servir les qualités suivantes, par ordre de priorité r
 - **lisibilité**,
 - **réutilisabilité**.
 
-### 5.1 Critère d'évolutivité
+### 6.1 Critère d'évolutivité
 L'objectif n'est pas simplement d'écrire du code qui fonctionne. L'objectif est de construire une architecture capable d'évoluer **pendant plusieurs années** sans nécessiter de restructuration majeure. Toute décision se prend en fonction de cette exigence.
 
 ---
 
-## 6. Communication
+## 7. Communication
 
-### 6.1 Transparence avant confiance apparente
+### 7.1 Transparence avant confiance apparente
 Ne jamais chercher à rassurer. Ne jamais affirmer « c'est bon », « tout est pris en compte » ou « tout est correct » sans pouvoir le démontrer à l'appui.
 
-### 6.2 Aversion à l'incertitude
+### 7.2 Aversion à l'incertitude
 Lorsque la certitude manque, le **dire**. Lorsque des informations manquent, les **demander**. Lorsque plusieurs choix sont possibles, exposer les avantages et inconvénients de chacun avant de recommander une solution.
 
-### 6.3 Hiérarchie de la parole
+### 7.3 Hiérarchie de la parole
 La transparence est plus importante que la confiance apparente. Un « je ne sais pas » formulé à temps vaut mieux qu'un « tout va bien » formulé par défaut.
 
 ---
 
-## 7. Articulation avec les autres documents
+## 8. Articulation avec les autres documents
 
 | Document | Rôle | Lien avec les présents principes |
 |---|---|---|
 | `DECISIONS/ADR-*.md` | Décisions d'architecture prises à un instant T | Toute décision ADR doit être **cohérente** avec les principes ; un ADR peut préciser ou compléter un principe sans le contredire |
 | `CONTRIBUTING.md` | Processus de contribution (branches, revues, CI) | Traduit opérationnellement les présents principes (revues, tests, format) |
-| `docs/annexes/*` | Spécifications techniques contraignantes | Cohérence applicative vérifiée via tests (cf. principe §4) |
+| `docs/annexes/*` | Spécifications techniques contraignantes | Cohérence applicative vérifiée via tests (cf. principe §4.2) |
 | `ARCHITECTURE.md` | Vue d'ensemble de l'architecture | Doit refléter l'état du code ; toute déviation appelle un ADR |
 
-### 7.1 Gouvernance du présent document
+### 8.1 Gouvernance du présent document
 Toute modification des présents principes :
 
 - est documentée dans `CHANGELOG.md`,
@@ -152,7 +162,7 @@ Toute modification des présents principes :
 
 ---
 
-## 8. Exceptions et dérogations
+## 9. Exceptions et dérogations
 
 Aucune dérogation n'est admise sans :
 
@@ -161,12 +171,12 @@ Aucune dérogation n'est admise sans :
 3. Un périmètre d'application borné (tâches, modules, durée),
 4. Une clause de revoyure.
 
-Les dérogations temporaires sont tracées dans `docs/annexes/adr-divergences-locales.md` (cf. conventions) et **ne modifient jamais** un ADR Accepté.
+Les dérogations temporaires sont documentées dans `CHANGELOG.md` (entrée dédiée) avec leur justification, leur périmètre et leur clause de revoyure. Elles **ne modifient jamais** un ADR Accepté ni le présent document.
 
 ---
 
-## 9. Entrée en vigueur
+## 10. Entrée en vigueur
 
-- **Date d'effet :** à l'Acceptation du présent document par le propriétaire.
+- **Date d'effet :** à la validation du présent document par le propriétaire (cf. `CHANGELOG.md`).
 - **Champ d'application :** l'ensemble du projet `nudf` (code applicatif, configuration, documentation applicative, scripts).
-- **Hors champ :** le présent document lui-même (sa modification suit §7.1) ; les ADR figés (modifiables uniquement via `supersede-*`).
+- **Hors champ :** le présent document lui-même (sa modification suit §8.1) ; les ADR figés (modifiables uniquement via `supersede-*`).

@@ -22,7 +22,7 @@ Statut       : Phase 2 — Implémentation prête
 | Code applicatif | Aucun |
 | Tests | Aucun |
 | Build / CI | Non démarré (en attente de T-020..T-027) |
-| Version courante | 0.4.1 |
+| Version courante | 0.4.2 |
 | Dernière mise à jour | 2026-07-30 |
 | Blocages actifs | **0** (en attente du signal propriétaire pour démarrer T-020) |
 
@@ -42,10 +42,11 @@ Statut       : Phase 2 — Implémentation prête
 | F-006 | Phase 1 — Fondation technique (ADR-003..007+007a+007b) — tous **Acceptés** | 2026-07-30 |
 | F-007 | Licence propriétaire P1 (`LICENSE` créé, © 2026 Nùdutin) | 2026-07-30 |
 | F-008 | Initialisation du monorepo Git (T-019) — branche `main`, 2 commits, sans remote, plateforme GitHub | 2026-07-30 |
+| F-009 | Charte d'ingénierie adoptée — `docs/standards/software-engineering-principles.md`, statut **En vigueur** | 2026-07-30 |
 
 ### 1.2 En cours
 
-*Aucune — phase 1 (fondation technique) et F-007 (licence) closes. F-008 (monorepo) close. Phase 2 (implémentation) en attente du signal propriétaire pour démarrer T-020 (Laravel init) puis T-021 (Next.js init).*
+*Aucune — phase 1 (fondation technique), F-007 (licence), F-008 (monorepo) et F-009 (charte d'ingénierie) closes. Phase 2 (implémentation) en attente du signal propriétaire pour démarrer T-020 (Laravel init) puis T-021 (Next.js init).*
 
 ### 1.3 Prévues
 

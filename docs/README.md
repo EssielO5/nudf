@@ -32,7 +32,7 @@ docs/
 
 | ID | Document | Statut | Date |
 |---|---|---|---|
-| D-000 | `standards/software-engineering-principles.md` | Brouillon | 2026-07-30 |
+| D-000 | `standards/software-engineering-principles.md` | **En vigueur** | 2026-07-30 |
 
 ---
 

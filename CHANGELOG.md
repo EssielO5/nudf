@@ -15,6 +15,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Charte d'ingénierie adoptée (En vigueur)
+
+### Ajouté
+- **`docs/standards/software-engineering-principles.md`** — Charte d'ingénierie logicielle du projet `nudf`, statut **En vigueur**. Document distinct des ADR : il encode une **doctrine permanente** (principes opposables) là où les ADR figent des décisions ponctuelles.
+- 10 sections, principes couverts : principes fondateurs, modularité/SRP, procédure de refactorisation, lecture complète et gestion du contexte, vérification systématique, simplicité, architecture cible, communication, articulation avec les autres documents, exceptions et dérogations, entrée en vigueur.
+- Ajustements intégrés suite à revue propriétaire : suppression de la mention « Auteur : Joker », ajout d'une section « Principes fondateurs » (prévalence sur préférences individuelles), reformulation des §3 (compréhension suffisante) et §4 (analyse d'impact proportionnée), ajout d'un §5 « Simplicité », correction de la coquille « priorité równi ».
+
+### Modifié
+- `docs/README.md` — D-000 passe de **Brouillon** à **En vigueur**.
+- `docs/standards/software-engineering-principles.md` — bloc d'en-tête simplifié (Auteur retiré), renumérotation des sections, références croisées internes corrigées (§8.1 au lieu de §7.1, §4.2 au lieu de §4), références à `docs/annexes/adr-divergences-locales.md` remplacées par « entrée dédiée dans CHANGELOG.md ».
+
+### Sécurité
+- Aucune modification de sécurité. Les principes adoptés incluent ceux déjà couverts par ADR-007 et 007a/007b (séparation des responsabilités, vérification systématique), sans les contredire.
+
+---
+
 ## [Non publié] — Initialisation du monorepo Git (T-019)
 
 ### Ajouté
@@ -209,3 +225,4 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 | 2026-07-28 | 0.3.0 | Propriétaire (décision) + Joker | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
 | 2026-07-30 | 0.4.0 | Propriétaire (décision) + Joker | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
 | 2026-07-30 | 0.4.1 | Propriétaire (signal) + Joker | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |
+| 2026-07-30 | 0.4.2 | Propriétaire (validation) + Joker | Charte d'ingénierie adoptée (`docs/standards/software-engineering-principles.md`, En vigueur) |
