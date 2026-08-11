@@ -1,11 +1,90 @@
-# apps/api — Backend (à créer en T-020)
+# apps/api — Backend Nùdutin
 
-Ce répertoire accueillera l'application Laravel 12.
+Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-**Stack :** Laravel 12 + PHP 8.3 + Sanctum + Spatie Permission/MediaLibrary/QueryBuilder + Pusher PHP + FedaPay SDK.
+**Stack :** Laravel 12 · PHP 8.3 · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · Pusher Channels · Cloudinary · FedaPay · Sentry.
 
-**Source :** [ADR-003 §Backend](../../DECISIONS/ADR-003-stack-technique.md)
+## Pré-requis
 
-**Tâche de création :** T-020 (Strate A, P0, BACKLOG).
+| Outil | Version | Vérification |
+|---|---|---|
+| PHP | 8.3+ (cible 8.3) | `php -v` |
+| Composer | 2.x | `composer --version` |
+| PostgreSQL | 16 + extension PostGIS | `psql -c "SELECT postgis_version();"` |
+| Redis | 7+ | `redis-cli ping` |
+| Node | 20+ (build Vite) | `node -v` |
 
-> En attente d'initialisation. Aucun fichier applicatif ne doit apparaître avant T-020.
+L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compose.yml` à la racine du monorepo.
+
+## Démarrage rapide
+
+```bash
+# 1. Variables d'environnement
+cp .env.example .env
+php artisan key:generate
+
+# 2. Démarrer la stack locale (PostGIS + Redis + mailhog)
+docker compose up -d
+
+# 3. Dépendances PHP
+composer install
+
+# 4. Base de données
+php artisan migrate --seed
+
+# 5. Serveur de dev
+php artisan serve
+```
+
+L'API est alors servie sur `http://localhost:8000`.
+
+## Architecture interne
+
+| Couche | Rôle | Référence |
+|---|---|---|
+| `app/Http/Controllers/Api/V1/` | Endpoints REST versionnés | ADR-005 §3, `docs/annexes/endpoints-v1.md` |
+| `app/Http/Requests/` | Validation Form Request (entrée) | — |
+| `app/Http/Resources/` | Sérialisation JSON (sortie) | — |
+| `app/Models/` | 12 modèles Eloquent | ADR-004, `docs/annexes/schema-v1.sql` |
+| `app/Policies/` | Autorisation par ressource | ADR-007a §3 |
+| `app/Events/` + `app/Listeners/` | Broadcast Pusher | ADR-005 §6 |
+| `routes/api.php` | Routes `/api/v1/*` | ADR-005 §3 |
+| `database/migrations/` | Schéma DB (réplique exacte de `docs/annexes/schema-v1.sql`) | ADR-004 |
+| `config/` | Configuration par environnement | — |
+| `tests/Feature/` + `tests/Unit/` | Tests PHPUnit (≥ 80 % couverture cible) | ADR-007 §2 |
+
+## Conventions
+
+- **Code style :** `vendor/bin/pint` (PSR-12).
+- **Tests :** `php artisan test` (PHPUnit 11).
+- **Pas de Blade, pas de Livewire** : API pure retournant du JSON (ADR-003).
+- **Pas de table de tracking géoloc** : `?lat=&lng=` uniquement (ADR-002, privacy by design).
+- **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*`, masquage PII Sentry (ADR-007, ADR-007a, ADR-007b).
+- **RGPD :** mécanisme d'anonymisation via `php artisan db:seed --class=AnonymizeCommand` (cf. ADR-002 §3, ADR-004 §5).
+
+## Variables d'environnement
+
+Toutes les variables sont documentées dans `.env.example`, regroupées par section :
+- App (locale, debug, clé)
+- Base de données (Postgres + PostGIS)
+- Redis
+- Mail (mailhog en local)
+- Pusher (broadcasting temps réel)
+- Cloudinary (stockage images)
+- Sentry (PII masquée)
+- FedaPay (paiement, sandbox par défaut)
+
+## Liens projet
+
+- Cadrage métier : [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md)
+- Statut courant : [`PROJECT_STATUS.md`](../../PROJECT_STATUS.md)
+- Tâches : [`TASKS.md`](../../TASKS.md) — T-020 (cette tâche) à T-040
+- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) — ADR-003 à ADR-007b
+- Annexes techniques : [`docs/annexes/`](../../docs/annexes/) — schéma SQL, endpoints, codes d'erreur, mitigations OWASP
+- Charte d'ingénierie : [`docs/standards/software-engineering-principles.md`](../../docs/standards/software-engineering-principles.md)
+- Convention de contribution : [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
+- Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte — © 2026 Nùdutin)
+
+## Licence
+
+© 2026 Nùdutin — Tous droits réservés. Licence propriétaire stricte. Voir [`LICENSE`](../../LICENSE).
