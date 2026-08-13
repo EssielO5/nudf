@@ -1,9 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Exceptions\UnauthorizedException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
+/**
+ * Bootstrap Laravel 12.
+ * Source : ADR-007a (auth stateful pour SPA) · ADR-005 (format d'erreur uniforme)
+ *         · Charte §3 (lisibilité, séparation des responsabilités).
+ */
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
@@ -11,9 +23,99 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) {
-        //
+    ->withMiddleware(function (Middleware $middleware): void {
+        // ─────────────────────────────────────────────────────────────
+        // Sanctum stateful — active la session cookie + CSRF pour SPA.
+        // Sans cela, GET /api/v1/* perd la session et les requêtes auth
+        // mobiles (Authorization: Bearer) restent OK ; le web non.
+        // Cf. ADR-007a §Authentification SPA.
+        // ─────────────────────────────────────────────────────────────
+        $middleware->statefulApi();
+
+        // ─────────────────────────────────────────────────────────────
+        // CORS — origines autorisées par défaut (Next.js local).
+        // Les origins sont définies dans config/cors.php (lu depuis CORS_ALLOWED_ORIGINS).
+        // ─────────────────────────────────────────────────────────────
+        $middleware->validateCsrfTokens(except: [
+            // FedaPay webhook — appelé serveur-à-serveur, pas de cookie
+            // (la signature est vérifiée en amont, cf. ADR-007b).
+            'api/v1/payment/webhook',
+        ]);
+
+        // ─────────────────────────────────────────────────────────────
+        // Alias middleware (utilisables dans routes/api.php).
+        // ─────────────────────────────────────────────────────────────
+        $middleware->alias([
+            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
+            'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+        ]);
     })
-    ->withExceptions(function (Exceptions $exceptions) {
-        //
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions): void {
+        // ─────────────────────────────────────────────────────────────
+        // Format d'erreur uniforme (cf. ADR-005 §Modèle d'erreur —
+        // docs/annexes/error-codes.md).
+        // Toute réponse d'erreur API renvoie :
+        //   { "error": { "code": "...", "message": "...", "details": {} } }
+        // ─────────────────────────────────────────────────────────────
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            if (! $request->expectsJson() && ! $request->is('api/*')) {
+                return null;
+            }
+            return response()->json([
+                'error' => [
+                    'code' => 'VALIDATION_FAILED',
+                    'message' => $e->getMessage(),
+                    'details' => $e->errors(),
+                ],
+            ], 422);
+        });
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if (! $request->expectsJson() && ! $request->is('api/*')) {
+                return null;
+            }
+            return response()->json([
+                'error' => [
+                    'code' => 'AUTH_UNAUTHENTICATED',
+                    'message' => 'Authentification requise.',
+                    'details' => [],
+                ],
+            ], 401);
+        });
+
+        $exceptions->render(function (UnauthorizedException $e, Request $request) {
+            if (! $request->expectsJson() && ! $request->is('api/*')) {
+                return null;
+            }
+            return response()->json([
+                'error' => [
+                    'code' => 'AUTH_FORBIDDEN',
+                    'message' => 'Vous n\'avez pas les droits requis pour cette action.',
+                    'details' => [],
+                ],
+            ], 403);
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! $request->expectsJson() && ! $request->is('api/*')) {
+                return null;
+            }
+            $status = $e->getStatusCode();
+            $code = match ($status) {
+                403 => 'AUTH_FORBIDDEN',
+                404 => 'RESOURCE_NOT_FOUND',
+                405 => 'METHOD_NOT_ALLOWED',
+                429 => 'RATE_LIMITED',
+                default => 'HTTP_ERROR',
+            };
+            return response()->json([
+                'error' => [
+                    'code' => $code,
+                    'message' => $e->getMessage() ?: 'Erreur HTTP.',
+                    'details' => [],
+                ],
+            ], $status);
+        });
+    })
+    ->create();
