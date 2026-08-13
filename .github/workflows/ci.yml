@@ -1,0 +1,281 @@
+# =============================================================================
+# CI — Nùdutin
+# Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · Charte §5
+# Trigger : pull_request + push sur main/develop
+# =============================================================================
+
+name: ci
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# Annulation auto des exécutions antérieures sur la même PR
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────
+  # 1. Lint — Apps + packages
+  #    Web : ESLint + Prettier (via eslint-config-next)
+  #    API : Laravel Pint (dry-run)
+  #    Bloqueur : warnings interdits (--max-warnings 0 côté ESLint)
+  # ─────────────────────────────────────────────────────────────────────────
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: nudutin_test
+          POSTGRES_USER: nudutin
+          POSTGRES_PASSWORD: nudutin_dev_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudutin -d nudutin_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          extensions: pgsql, redis
+          coverage: none
+          tools: composer
+
+      - name: Install dependencies (pnpm)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies (composer)
+        working-directory: apps/api
+        run: composer install --no-interaction --prefer-dist
+
+      - name: ESLint (apps/web)
+        run: pnpm --filter web lint --max-warnings=0
+
+      - name: TypeScript (apps/web)
+        run: pnpm --filter web typecheck
+
+      - name: Laravel Pint — dry-run (apps/api)
+        working-directory: apps/api
+        run: vendor/bin/pint --test
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 2. Test — Migrations + seeders + tests Feature/Unit
+  #    PG + PostGIS + Redis en service containers (cf. ADR-006 §6)
+  # ─────────────────────────────────────────────────────────────────────────
+  test-api:
+    name: test-api
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: nudutin_test
+          POSTGRES_USER: nudutin
+          POSTGRES_PASSWORD: nudutin_dev_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudutin -d nudutin_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: nudutin_test
+      DB_USERNAME: nudutin
+      DB_PASSWORD: nudutin_dev_only
+      REDIS_CLIENT: predis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          extensions: pgsql, redis
+          coverage: none
+          tools: composer
+
+      - name: Install dependencies
+        working-directory: apps/api
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate APP_KEY
+        working-directory: apps/api
+        run: php artisan key:generate --force
+
+      - name: Run migrations
+        working-directory: apps/api
+        run: php artisan migrate --force
+
+      - name: PHPUnit
+        working-directory: apps/api
+        run: vendor/bin/phpunit --testdox
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 3. Build — Turbo + composer install + tsc
+  #    Bloqueur : tout warning considéré échec (chaîne §6)
+  # ─────────────────────────────────────────────────────────────────────────
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: nudutin
+          POSTGRES_USER: nudutin
+          POSTGRES_PASSWORD: nudutin_dev_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudutin -d nudutin"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          extensions: pgsql, redis
+          coverage: none
+          tools: composer
+
+      - name: Install dependencies (pnpm)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies (composer)
+        working-directory: apps/api
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate APP_KEY
+        working-directory: apps/api
+        run: php artisan key:generate --force
+
+      - name: Turbo build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          NEXT_PUBLIC_DEFAULT_LOCALE: fr
+        run: pnpm turbo run build
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 4. Audit — Vulnérabilités connues (Dependabot / OSV)
+  #    Bloqueur : critical/high non résolu (ADR-003 §Sécurité)
+  # ─────────────────────────────────────────────────────────────────────────
+  audit:
+    name: security-audit
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          extensions: pgsql, redis
+          coverage: none
+          tools: composer
+
+      - name: Install dependencies (pnpm)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies (composer)
+        working-directory: apps/api
+        run: composer install --no-interaction --prefer-dist
+
+      - name: pnpm audit (prod only)
+        run: pnpm audit --prod --audit-level=high
+
+      - name: composer audit
+        working-directory: apps/api
+        run: composer audit --abandoned=ignore
+
+      # - name: Trivy filesystem scan
+      #   uses: aquasecurity/trivy-action@0.24.0
+      #   with:
+      #     scan-type: fs
+      #     scan-ref: .
+      #     severity: HIGH,CRITICAL
+      #     exit-code: "1"
+      #     ignore-unfixed: true
