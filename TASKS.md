@@ -235,16 +235,17 @@ Statut       : Bootstrap
 - **Critères d'acceptation :** `pnpm dev` démarre ; `tsc --noEmit` passe sans erreur ; `tailwind.config.ts` configuré ; `next.config.js` avec PWA + i18n.
 - **Estimation :** S
 - **Priorité :** P0
-- **Statut :** BACKLOG
+- **Statut :** DONE (2026-08-11)
 - **Dépendances :** ADR-003 Accepté, T-019
+- **Clôturée par :** Joker — see CHANGELOG entry « Bootstrap Next.js 14 (T-021) ». Stack applicative complète installée (TanStack Query 5, Zustand 5, Zod 3, next-intl 3, `@ducanh2912/next-pwa`, shadcn/ui), `noUncheckedIndexedAccess: true`, middleware i18n, manifest PWA. Icônes PWA `icon-192.png` / `icon-512.png` à fournir par le design.
 
 ### T-022 — Setup environnement local (docker-compose)
-- **Description :** `docker-compose.yml` avec services Postgres 16 (extension PostGIS activée au démarrage via `initdb.d/`), Redis 7, mailhog. Ports et volumes documentés.
-- **Critères d'acceptation :** `docker compose up -d` démarre les 3 services ; `psql -c 'SELECT postgis_version();'` répond ; `redis-cli ping` répond PONG.
+- **Description :** `docker-compose.yml` avec services Postgres 16 (extensions PostGIS/uuid-ossp/pgcrypto activées par la migration Laravel 000001 — l'auto-chargement `initdb.d/` est **désactivé** depuis F-012 du 2026-08-13), Redis 7, mailhog. Ports et volumes documentés.
+- **Critères d'acceptation :** `docker compose up -d` démarre les 3 services ; après `php artisan migrate` (côté API), `psql -c 'SELECT postgis_version();'` répond ; `redis-cli ping` répond PONG.
 - **Estimation :** S
 - **Priorité :** P0
 - **Statut :** BACKLOG
-- **Dépendances :** ADR-003 Accepté, T-019
+- **Dépendances :** ADR-003 Accepté, T-019, F-012 (convergence schéma)
 
 ### T-023 — Configurer le pipeline CI (GitHub Actions)
 - **Description :** `.github/workflows/ci.yml` avec 3 jobs : `lint` (ESLint + Prettier + Pint), `test` (Jest + PHPUnit avec Postgres+PostGIS en service), `build` (`turbo run build`, `composer install`, `tsc --noEmit`). Bloqueur si vulnérabilité Dependabot critical/high non résolue.
@@ -255,12 +256,12 @@ Statut       : Bootstrap
 - **Dépendances :** T-020, T-021, T-022
 
 ### T-024 — Implémenter la base de données (migrations + seeders)
-- **Description :** Migrations Laravel reflétant **EXACTEMENT** `docs/annexes/schema-v1.sql` (cf. ADR-004), dans le même ordre. Seeders : 1 admin, 3 restaurants de test, 1 client, 8 plats, 2 catégories par restaurant.
-- **Critères d'acceptation :** `php artisan migrate:fresh --seed` réussit ; diff structurel avec `schema-v1.sql` = 0 ; tests d'intégrité passent.
+- **Description :** Migrations Laravel — source de vérité applicative unique depuis F-012 (2026-08-13). 13 fichiers déjà en place (cf. `apps/api/database/migrations/2026_08_11_000001..000013`) — diff structurel avec `schema-v1.sql` = 0 (validé). Reste à écrire les **seeders** : 1 admin, 3 restaurants de test, 1 client, 8 plats, 2 catégories par restaurant.
+- **Critères d'acceptation :** `php artisan migrate` (sans `fresh`) crée toutes les tables sur volume vierge ; `php artisan db:seed` peuple les données de test ; tests d'intégrité passent.
 - **Estimation :** M
 - **Priorité :** P0
 - **Statut :** BACKLOG
-- **Dépendances :** T-020, ADR-004 Accepté
+- **Dépendances :** T-020, F-012, ADR-004 Accepté
 
 ### T-025 — Authentification multi-rôle (Sanctum + Spatie)
 - **Description :** Endpoints `/api/v1/auth/{register,login,logout,forgot-password,reset-password,me}` avec validation Form Request, hashing Argon2id (≥ 10 chars), rate limiting `/auth/*` 10 req/min, émet token Sanctum, vérifie e-mail obligatoire pour endpoints protégés.
@@ -410,6 +411,9 @@ Statut       : Bootstrap
 | T-002 | Validation de la stack technique (Acceptation ADR-003..007) | 2026-07-30 | Propriétaire (décision) + Joker |
 | T-006 | Définition de la licence (propriétaire P1) | 2026-07-30 | Propriétaire (décision) + Joker |
 | T-019 | Initialisation du monorepo (T-005) | 2026-07-30 | Propriétaire (signal) + Joker |
+| T-020 | Initialiser le projet Laravel 12 (`apps/api`) | 2026-08-11 | Joker |
+| T-021 | Initialiser le projet Next.js 14 (`apps/web`) | 2026-08-11 | Joker |
+| F-012 | Convergence `schema-v1.sql` → migrations Laravel | 2026-08-13 | Joker |
 
 ---
 

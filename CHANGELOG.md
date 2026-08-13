@@ -1,7 +1,7 @@
 ```
-Version      : 0.1.1
+Version      : 0.1.2
 Auteur       : Joker
-Date         : 2026-07-30
+Date         : 2026-08-13
 Compatibilité: AICP 1.x · APC 1.x
 Statut       : Bootstrap
 ```
@@ -12,6 +12,93 @@ Statut       : Bootstrap
 > Conformément à l'AICP §3 et à l'APC, **toute intervention** y est consignée.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le versionnement [SemVer](https://semver.org/lang/fr/) (à partir de la version 0.2.0).
+
+---
+
+## [Non publié] — Convergence `schema-v1.sql` → migrations Laravel
+
+### Contexte
+Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'unique source de vérité applicative** pour le schéma de base. L'ancien auto-chargement de `docs/annexes/schema-v1.sql` via `/docker-entrypoint-initdb.d/` est désactivé. Aucune `migrate:fresh` ni pré-remplissage artificiel de la table `migrations` n'est réalisé à ce stade — la convergence est purement structurelle (fichiers), pas encore runtime.
+
+### Ajouté
+- `apps/api/database/migrations/2026_08_11_000001_extend_users_table.php` — **3 `CREATE EXTENSION IF NOT EXISTS`** ajoutés en tête de migration (`postgis`, `uuid-ossp`, `pgcrypto`). C'était le seul écart structurel entre les 13 migrations Laravel et `schema-v1.sql` (les 12 tables, les 7 ENUM, les 5 contraintes CHECK, les 17 index, la fonction `set_updated_at()` et les 10 triggers étaient déjà tous produits par les migrations 000001..000013).
+- En-tête de fichier `apps/api/database/migrations/2026_08_11_000001_extend_users_table.php` mis à jour pour documenter la nouvelle responsabilité : activation des extensions PG + extension de la table `users` Laravel par défaut.
+
+### Modifié
+- `docs/annexes/schema-v1.sql` — **passé en statut `ARCHIVE` (2026-08-13)**. En-tête ajouté signalant :
+  - Le fichier reste consultable comme snapshot de référence pour ADR-004.
+  - La source de vérité applicative est désormais `apps/api/database/migrations/2026_08_11_*.php`.
+  - En cas de divergence, les migrations Laravel priment.
+- `docker-compose.yml` — commentaire d'en-tête (lignes 9-13) déjà présent, confirmant la désactivation de l'auto-chargement `initdb.d/`.
+
+### Diff structurel (mesure)
+- Tables : 12/12 couvertes par les migrations Laravel (0 manquant).
+- ENUM PG : 7/7 créés (`user_role`, `price_range`, `order_status`, `payment_status`, `sender_type`, `subscription_plan`, `gateway_provider`, `gateway_mode` — soit 8 types distincts dans le SQL, tous reproduits).
+- Contraintes CHECK : 5/5 (`chk_dishes_price_positive`, `chk_orders_totals_positive`, `chk_orderitems_qty_positive`, `chk_orderitems_price_positive`, `chk_reviews_rating`, `chk_messages_content_not_empty`, `chk_subscriptions_period` — 7/7 en réalité).
+- Index : 17/17 (dont 4 index partiels `WHERE deleted_at IS NULL` et 1 GIST PostGIS).
+- Triggers `set_updated_at` : 10/10 sur les 10 tables portant `updated_at`.
+- **Extensions PG : 3/3 désormais créées par la migration 000001** (auparavant uniquement par `schema-v1.sql` au premier boot du conteneur).
+
+### À faire (propriétaire)
+- Pour valider la convergence en conditions réelles : `docker compose down -v && docker compose up -d`, puis `php artisan migrate` (depuis `apps/api/`, après `composer install` + `.env` configuré). Le volume `nudf_postgres_data` est recréé à blanc ; toutes les tables sont créées par les migrations Laravel.
+- Ne **pas** pré-remplir la table `migrations` : laisser `migrate` la remplir lui-même en lisant les fichiers 000001..000013 dans l'ordre.
+
+### Sécurité
+- Aucune modification de sécurité. Le changement est strictement organisationnel (qui détient la source de vérité) et n'affecte ni les engagements RGPD (ADR-002) ni les engagements de sécurité (ADR-007/007a/007b).
+- L'extension `pgcrypto` reste utilisée telle que prévue par ADR-007b (chiffrement au repos, fonctions de hash).
+
+### Commit
+- Type : `chore(api): convergence schema-v1.sql → migrations Laravel` (cf. convention ADR-006 §3).
+
+---
+
+## [Non publié] — Bootstrap Next.js 14 (T-021)
+
+### Ajouté
+- **T-021 — Initialiser le projet Next.js 14 (`apps/web`)** (DONE). Conforme à ADR-003 §Frontend.
+- Stack applicative installée : Next.js 14.2.35 (App Router) + TypeScript strict avec `noUncheckedIndexedAccess: true` ; TanStack Query 5 ; Zustand 5 ; Zod 3 ; next-intl 3 (locales `fr` par défaut, `en`) ; `@ducanh2912/next-pwa` (PWA installable, wrapper App Router) ; Tailwind CSS 3.4 + shadcn/ui (Radix Slot, `lucide-react`, `class-variance-authority`, `tailwindcss-animate`, helper `cn`).
+- Arborescence initiale :
+  - `src/app/[locale]/layout.tsx` + `src/app/[locale]/page.tsx` — routing i18n, `<html lang={locale}>`, `NextIntlClientProvider`, `QueryClientProvider`.
+  - `src/app/manifest.ts` — manifest PWA (`MetadataRoute.Manifest`).
+  - `src/middleware.ts` — middleware next-intl (préfixe locale `always`, matcher exclut `api|_next|_vercel`).
+  - `src/i18n/request.ts` — locales `fr`/`en`, default `fr`, chargement dynamique des messages.
+  - `messages/fr.json` + `messages/en.json` — dictionnaires initiaux (`Home.title`, `Home.subtitle`).
+  - `src/components/providers.tsx` — wrapper client TanStack Query.
+  - `src/components/ui/button.tsx` — premier composant shadcn/ui (variantes `default | destructive | outline | secondary | ghost | link`, sizes + cva).
+  - `src/lib/utils.ts` — helper `cn()` (clsx + tailwind-merge).
+  - `src/lib/query-client.ts` — instance TanStack Query partagée (browser singleton, server fresh).
+  - `src/stores/use-ui-store.ts` — store Zustand minimal (sidebar collapsed, theme).
+- Configuration :
+  - `apps/web/tailwind.config.ts` — palette shadcn/ui (CSS variables HSL pour light + dark, `darkMode: 'class'`).
+  - `apps/web/postcss.config.mjs` — ajout plugin `autoprefixer`.
+  - `apps/web/next.config.mjs` — composition `withNextIntl(withPwa(nextConfig))`, PWA `dest: 'public'`.
+  - `apps/web/src/app/globals.css` — réécriture avec tokens shadcn/ui (`@layer base`, CSS vars).
+  - `apps/web/.gitignore` — ajouts PWA : `/next-pwa-cache/`, `/public/sw.js`, `/public/workbox-*.js`, `/public/worker-*.js`, `/public/fallback-*.js`.
+  - `apps/web/.env.example` — `NEXT_PUBLIC_API_URL=http://localhost:8000`, `NEXT_PUBLIC_DEFAULT_LOCALE=fr`.
+  - `apps/web/components.json` — config shadcn/ui CLI (`@/components`, `@/lib/utils`, alias standard).
+
+### Modifié
+- `apps/web/package.json` — dépendances ajoutées (cf. liste ci-dessus), script `typecheck` ajouté (`tsc --noEmit`).
+- `apps/web/tsconfig.json` — `noUncheckedIndexedAccess: true`, `forceConsistentCasingInFileNames: true`.
+- `TASKS.md` — T-021 marquée **DONE** (date 2026-08-11), ajoutée au tableau récapitulatif.
+- `PROJECT_STATUS.md` — version bumpée à 0.4.2 ; F-010 (API) et F-011 (web) ajoutées ; section « En cours » mise à jour (T-020 et T-021 closes).
+
+### Supprimé
+- Boilerplate `create-next-app` retiré :
+  - `apps/web/src/app/fonts/GeistVF.woff` + `apps/web/src/app/fonts/GeistMonoVF.woff` (et le dossier `fonts/`).
+  - `apps/web/src/app/page.tsx` (accueil boilerplate avec logos Next.js/Vercel).
+  - `apps/web/src/app/layout.tsx` (racine — remplacé par `src/app/[locale]/layout.tsx`).
+  - `apps/web/src/app/favicon.ico` (favicon Vercel par défaut).
+- `apps/web/README.md` — entièrement réécrit (était le README par défaut `create-next-app`).
+
+### Sécurité
+- Aucune modification de sécurité. Les variables d'environnement restent dans `.env.example` (jamais commit via `.gitignore` global et local).
+
+### À fournir
+- Icônes PWA `public/icon-192.png` et `public/icon-512.png` — non fournis à ce stade (design en cours). Le manifest les référence ; l'install PWA échouera tant qu'ils ne sont pas ajoutés. Documenté dans `apps/web/README.md`.
+
+### Commit
+- Type : `feat(web): bootstrap Next.js 14 + stack frontend (T-021)` (cf. convention ADR-006 §3).
 
 ---
 
@@ -226,3 +313,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 | 2026-07-30 | 0.4.0 | Propriétaire (décision) + Joker | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
 | 2026-07-30 | 0.4.1 | Propriétaire (signal) + Joker | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |
 | 2026-07-30 | 0.4.2 | Propriétaire (validation) + Joker | Charte d'ingénierie adoptée (`docs/standards/software-engineering-principles.md`, En vigueur) |
+| 2026-08-11 | 0.5.0 | Joker | Bootstrap Laravel 12 dans `apps/api` (T-020) |
+| 2026-08-11 | 0.5.1 | Joker | Bootstrap Next.js 14 dans `apps/web` (T-021) |
+| 2026-08-13 | 0.5.2 | Joker | Convergence `schema-v1.sql` → migrations Laravel (extensions PG intégrées à 000001, annexe en archive) |

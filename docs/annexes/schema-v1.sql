@@ -2,9 +2,33 @@
 -- Annexe 1 — schema-v1.sql
 -- Schéma relationnel de Nùdutin v1 — 12 tables + PostGIS
 -- Référencé par : DECISIONS/ADR-004-architecture-donnees.md
--- Statut       : BROUILLON (en attente d'Acceptation ADR-004)
--- Date         : 2026-07-28
+-- Statut       : ARCHIVE (2026-08-13) — voir note ci-dessous
+-- Date         : 2026-07-28 (création) · 2026-08-13 (passage en archive)
 -- Auteur       : Joker
+-- =============================================================================
+-- >>> STATUT : ARCHIVE (2026-08-13) <<<
+-- Ce fichier est conservé comme SNAPSHOT DE RÉFÉRENCE pour ADR-004.
+-- Il n'est PLUS exécuté automatiquement (l'auto-chargement via
+-- /docker-entrypoint-initdb.d/ est désactivé dans docker-compose.yml).
+--
+-- SOURCE DE VÉRITÉ APPLICATIVE :
+--   apps/api/database/migrations/2026_08_11_000001_extend_users_table.php
+--   apps/api/database/migrations/2026_08_11_000002_create_restaurants_table.php
+--   apps/api/database/migrations/2026_08_11_000003_create_categories_table.php
+--   apps/api/database/migrations/2026_08_11_000004_create_dishes_table.php
+--   apps/api/database/migrations/2026_08_11_000005_create_orders_table.php
+--   apps/api/database/migrations/2026_08_11_000006_create_order_items_table.php
+--   apps/api/database/migrations/2026_08_11_000007_create_reviews_table.php
+--   apps/api/database/migrations/2026_08_11_000008_create_favorites_table.php
+--   apps/api/database/migrations/2026_08_11_000009_create_conversations_table.php
+--   apps/api/database/migrations/2026_08_11_000010_create_messages_table.php
+--   apps/api/database/migrations/2026_08_11_000011_create_subscriptions_table.php
+--   apps/api/database/migrations/2026_08_11_000012_create_payment_gateways_table.php
+--   apps/api/database/migrations/2026_08_11_000013_create_updated_at_trigger.php
+--
+-- En cas de divergence, les migrations Laravel priment (elles sont
+-- testées au boot de l'application, contrairement à ce fichier).
+-- Toute modification du schéma DOIT passer par une nouvelle migration.
 -- =============================================================================
 -- Conventions :
 --   * Toutes les tables portent id BIGSERIAL PK, created_at, updated_at.

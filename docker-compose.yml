@@ -6,6 +6,11 @@
 # Arrêt : docker compose down
 # Reset volumes : docker compose down -v
 # =============================================================================
+# Note 2026-08-13 : l'auto-chargement de docs/annexes/schema-v1.sql via
+# `initdb.d/` est DÉSACTIVÉ. Les migrations Laravel (apps/api/database/
+# migrations/) deviennent la source de vérité applicative. Pour repartir
+# d'un état vierge : `docker compose down -v && docker compose up -d`.
+# =============================================================================
 
 services:
   postgres:
@@ -20,7 +25,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docs/annexes/schema-v1.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      # Auto-init SQL désactivé — voir commentaire d'en-tête.
+      # - ./docs/annexes/schema-v1.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nudutin -d nudutin"]
       interval: 10s
@@ -49,6 +55,25 @@ services:
     ports:
       - "1025:1025"   # SMTP
       - "8025:8025"   # Web UI
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: nudf-api
+    restart: unless-stopped
+    working_dir: /var/www/html
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
 
 volumes:
   postgres_data:
