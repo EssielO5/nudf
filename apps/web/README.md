@@ -1,11 +1,135 @@
-# apps/web — Frontend (à créer en T-021)
+# apps/web — Frontend Nùdutin
 
-Ce répertoire accueillera l'application Next.js 14.
+Frontend Next.js 14 (App Router) de la plateforme **Nùdutin** (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-**Stack :** Next.js 14 (App Router) + TypeScript strict + Tailwind CSS + shadcn/ui + TanStack Query + Zustand + Zod + next-intl + next-pwa.
+> **Source de vérité :** [ADR-003 §Frontend](../../DECISIONS/ADR-003-stack-technique.md) — Next.js 14 + TypeScript strict + Tailwind + shadcn/ui + TanStack Query + Zustand + Zod + next-intl + next-pwa.
 
-**Source :** [ADR-003 §Frontend](../../DECISIONS/ADR-003-stack-technique.md)
+---
 
-**Tâche de création :** T-021 (Strate A, P0, BACKLOG).
+## Pré-requis
 
-> En attente d'initialisation. Aucun fichier applicatif ne doit apparaître avant T-021.
+| Outil | Version | Vérification |
+|---|---|---|
+| Node | 20+ (cible 20 LTS, imposé par ADR-006 §7) | `node -v` |
+| pnpm | 9+ | `pnpm -v` |
+| Docker / Compose | dernière | `docker compose version` |
+
+L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compose.yml` à la racine du monorepo.
+
+---
+
+## Stack
+
+- **Next.js 14.2** (App Router, RSC)
+- **TypeScript** strict + `noUncheckedIndexedAccess`
+- **Tailwind CSS 3.4** + **shadcn/ui** (composants Radix + cva)
+- **TanStack Query 5** (fetching / cache serveur)
+- **Zustand 5** (state global léger)
+- **Zod 3** (validation runtime, schémas partagés côté client)
+- **next-intl 3** (i18n — français par défaut, anglais)
+- **next-pwa** (PWA installable — `@ducanh2912/next-pwa`)
+
+---
+
+## Démarrage rapide
+
+```bash
+# 1. Depuis la racine du monorepo : installer toutes les dépendances
+pnpm install
+
+# 2. Variables d'environnement
+cp apps/web/.env.example apps/web/.env.local
+
+# 3. Démarrer le serveur de dev (http://localhost:3000)
+pnpm --filter web dev
+```
+
+L'application est servie avec routing i18n :
+- `http://localhost:3000/` → redirection vers la locale par défaut (`/fr`)
+- `http://localhost:3000/fr` → français
+- `http://localhost:3000/en` → anglais
+
+---
+
+## Scripts
+
+| Script | Effet |
+|---|---|
+| `pnpm --filter web dev` | Démarre le serveur de développement Next.js (port 3000) |
+| `pnpm --filter web build` | Build de production (`.next/`) |
+| `pnpm --filter web start` | Sert le build de production |
+| `pnpm --filter web lint` | ESLint (config `next/core-web-vitals` + `next/typescript`) |
+| `pnpm --filter web typecheck` | `tsc --noEmit` |
+
+Via Turborepo (depuis la racine) :
+```bash
+pnpm turbo run build --filter=web
+pnpm turbo run lint --filter=web
+pnpm turbo run typecheck --filter=web
+```
+
+---
+
+## Arborescence
+
+```
+apps/web/
+├── src/
+│   ├── app/
+│   │   └── [locale]/           # routing next-intl (locale segment)
+│   │       ├── layout.tsx      # layout racine (html lang, providers, metadata)
+│   │       └── page.tsx        # home
+│   ├── components/
+│   │   ├── ui/
+│   │   │   └── button.tsx      # premier composant shadcn/ui
+│   │   └── providers.tsx       # wrapper client (TanStack Query)
+│   ├── i18n/
+│   │   └── request.ts          # config next-intl (locales fr/en, default fr)
+│   ├── lib/
+│   │   ├── utils.ts            # cn() — clsx + tailwind-merge
+│   │   └── query-client.ts     # instance TanStack Query partagée
+│   ├── stores/
+│   │   └── use-ui-store.ts     # store Zustand minimal (sidebar, theme)
+│   └── middleware.ts           # middleware next-intl (détection locale)
+├── messages/
+│   ├── fr.json                 # traductions françaises
+│   └── en.json                 # traductions anglaises
+├── public/
+│   └── (icônes PWA à fournir : icon-192.png, icon-512.png)
+├── components.json             # config shadcn/ui CLI
+├── next.config.mjs             # PWA + i18n wiring
+├── tailwind.config.ts          # palette shadcn/ui (CSS vars HSL)
+├── postcss.config.mjs
+├── tsconfig.json
+└── .env.example
+```
+
+---
+
+## PWA
+
+La PWA est gérée par `@ducanh2912/next-pwa` (wrapper App Router du projet original). En build de production :
+- `public/sw.js` est généré automatiquement (ignoré par `.gitignore`)
+- `manifest.webmanifest` est servi depuis `src/app/manifest.ts`
+- **Icônes manquantes :** `icon-192.png` et `icon-512.png` ne sont pas encore fournis (design en cours). Le manifest les référence ; l'install PWA échouera tant qu'ils ne sont pas ajoutés dans `public/`.
+
+---
+
+## Conventions
+
+- **TypeScript strict** : `noUncheckedIndexedAccess` activé — accès à un index d'array retourne `T | undefined` et doit être narrowé.
+- **Composants** : préfixer les composants shadcn/ui par `ui/` (`@/components/ui/button`), les composants applicatifs directement dans `@/components/`.
+- **i18n** : tout texte visible **doit** passer par `useTranslations` / `getTranslations`. Aucune string en dur dans le JSX.
+- **State global** : Zustand pour le state transverse (UI, session). TanStack Query pour le state serveur (cache, fetching). Ne pas dupliquer.
+- **Validation** : Zod pour les payloads API et les formulaires. Schémas exportés depuis `@/lib/schemas/`.
+
+---
+
+## Liens utiles
+
+- [ARCHITECTURE.md](../../ARCHITECTURE.md) — Vue d'ensemble
+- [ADR-003 — Stack technique](../../DECISIONS/ADR-003-stack-technique.md)
+- [ADR-006 — Monorepo & CI/CD](../../DECISIONS/ADR-006-monorepo-cicd.md)
+- [Next.js App Router](https://nextjs.org/docs/app)
+- [next-intl docs](https://next-intl-docs.vercel.app/)
+- [shadcn/ui](https://ui.shadcn.com/)
