@@ -30,7 +30,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('conversation_id')->constrained('conversations')->cascadeOnDelete();
             $table->foreignId('sender_id')->constrained('users')->restrictOnDelete();
-            // sender_type = ENUM (cast SQL).
+            // sender_type = ENUM sender_type (créé en string ici, casté en ENUM juste après).
+            $table->string('sender_type');
             $table->text('content');
             $table->boolean('is_read')->default(false);
             $table->timestamp('read_at')->nullable();
@@ -38,6 +39,7 @@ return new class extends Migration
         });
 
         DB::statement("ALTER TABLE messages ALTER COLUMN sender_type TYPE sender_type USING sender_type::sender_type");
+        DB::statement("ALTER TABLE messages ALTER COLUMN sender_type SET NOT NULL");
         DB::statement('ALTER TABLE messages ADD CONSTRAINT chk_messages_content_not_empty CHECK (length(content) > 0)');
         DB::statement('CREATE INDEX idx_messages_conversation ON messages(conversation_id, created_at DESC)');
         DB::statement('CREATE INDEX idx_messages_unread       ON messages(conversation_id, is_read) WHERE is_read = FALSE');

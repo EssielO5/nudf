@@ -44,13 +44,15 @@ return new class extends Migration
             $table->string('reference', 40)->unique();
             $table->foreignId('client_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('restaurant_id')->constrained('restaurants')->restrictOnDelete();
-            // status = ENUM order_status (cast SQL).
+            // status = ENUM order_status (créé en string ici, casté en ENUM juste après).
+            $table->string('status')->default('pending');
             $table->integer('subtotal');
             $table->integer('delivery_fee')->default(0);
             $table->integer('total');
             $table->char('currency', 3)->default('XOF');
             $table->string('payment_method', 40)->nullable();
-            // payment_status = ENUM payment_status (cast SQL).
+            // payment_status = ENUM payment_status (idem).
+            $table->string('payment_status')->default('pending');
             $table->string('payment_id', 120)->nullable();
             $table->string('delivery_address', 255);
             $table->string('delivery_phone', 20);
@@ -63,8 +65,17 @@ return new class extends Migration
             $table->timestamp('deleted_at')->nullable();
         });
 
-        DB::statement("ALTER TABLE orders ALTER COLUMN status TYPE order_status USING status::order_status");
+        // Conversion status : varchar + DEFAULT 'pending' → enum order_status.
+        // Le DEFAULT textuel ne peut être casté automatiquement vers order_status
+        // par Postgres, d'où la séquence DROP DEFAULT → CAST → SET DEFAULT avec
+        // cast explicite (cf. Postgres error 42804).
+        // Idem pour payment_status (même cause).
+        DB::statement("ALTER TABLE orders ALTER COLUMN status        DROP DEFAULT");
+        DB::statement("ALTER TABLE orders ALTER COLUMN status        TYPE order_status   USING status::order_status");
+        DB::statement("ALTER TABLE orders ALTER COLUMN status        SET DEFAULT 'pending'::order_status");
+        DB::statement("ALTER TABLE orders ALTER COLUMN payment_status DROP DEFAULT");
         DB::statement("ALTER TABLE orders ALTER COLUMN payment_status TYPE payment_status USING payment_status::payment_status");
+        DB::statement("ALTER TABLE orders ALTER COLUMN payment_status SET DEFAULT 'pending'::payment_status");
         DB::statement('ALTER TABLE orders ADD CONSTRAINT chk_orders_totals_positive CHECK (subtotal >= 0 AND total >= 0)');
         DB::statement('CREATE INDEX idx_orders_client     ON orders(client_id, created_at DESC)     WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_orders_restaurant ON orders(restaurant_id, created_at DESC) WHERE deleted_at IS NULL');

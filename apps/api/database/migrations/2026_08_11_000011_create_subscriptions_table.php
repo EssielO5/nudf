@@ -33,7 +33,8 @@ return new class extends Migration
         Schema::create('subscriptions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('restaurant_id')->constrained('restaurants')->cascadeOnDelete();
-            // plan = ENUM (cast SQL).
+            // plan = ENUM subscription_plan (créé en string ici, casté en ENUM juste après).
+            $table->string('plan');
             $table->timestamp('starts_at');
             $table->timestamp('ends_at');
             $table->boolean('is_active')->default(true);
@@ -43,6 +44,7 @@ return new class extends Migration
         });
 
         DB::statement("ALTER TABLE subscriptions ALTER COLUMN plan TYPE subscription_plan USING plan::subscription_plan");
+        DB::statement("ALTER TABLE subscriptions ALTER COLUMN plan SET NOT NULL");
         DB::statement('ALTER TABLE subscriptions ADD CONSTRAINT chk_subscriptions_period CHECK (ends_at > starts_at)');
         DB::statement('CREATE INDEX idx_subscriptions_restaurant ON subscriptions(restaurant_id, is_active) WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_subscriptions_period     ON subscriptions(ends_at)                  WHERE is_active = TRUE AND deleted_at IS NULL');

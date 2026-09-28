@@ -36,7 +36,9 @@ return new class extends Migration
         Schema::create('payment_gateways', function (Blueprint $table) {
             $table->id();
             $table->foreignId('restaurant_id')->constrained('restaurants')->cascadeOnDelete();
-            // provider + mode = ENUM (cast SQL).
+            // provider + mode = ENUM (créés en string ici, castés en ENUM juste après).
+            $table->string('provider')->default('fedapay');
+            $table->string('mode')->default('sandbox');
             $table->string('public_key', 255);
             $table->string('secret_key', 255);
             $table->boolean('is_active')->default(true);
