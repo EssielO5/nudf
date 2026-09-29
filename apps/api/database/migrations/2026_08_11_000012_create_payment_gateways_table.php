@@ -36,20 +36,27 @@ return new class extends Migration
         Schema::create('payment_gateways', function (Blueprint $table) {
             $table->id();
             $table->foreignId('restaurant_id')->constrained('restaurants')->cascadeOnDelete();
-            // provider + mode = ENUM (créés en string ici, castés en ENUM juste après).
+            // On utilise DB::statement pour insérer les types ENUM directement dans la création
+            // car Blueprint ne supporte pas nativement les ENUM Postgres de façon flexible
             $table->string('provider')->default('fedapay');
             $table->string('mode')->default('sandbox');
             $table->string('public_key', 255);
             $table->string('secret_key', 255);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            // UNIQUE(restaurant_id, provider) — 1 seule config FedaPay par resto.
             $table->unique(['restaurant_id', 'provider']);
         });
 
+        // Correction : on supprime d'abord la valeur par défaut avant de changer le type
+        // pour éviter l'erreur de cast automatique de Postgres.
+        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider DROP DEFAULT");
         DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider TYPE gateway_provider USING provider::gateway_provider");
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode     TYPE gateway_mode     USING mode::gateway_mode");
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode     SET DEFAULT 'sandbox'");
+        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider SET DEFAULT 'fedapay'::gateway_provider");
+
+        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode DROP DEFAULT");
+        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode TYPE gateway_mode USING mode::gateway_mode");
+        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode SET DEFAULT 'sandbox'::gateway_mode");
+
         DB::statement('CREATE INDEX idx_payment_gateways_restaurant ON payment_gateways(restaurant_id, is_active) WHERE is_active = TRUE');
     }
 
