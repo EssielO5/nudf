@@ -9,6 +9,9 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Exceptions\UnauthorizedException;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
@@ -46,9 +49,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Alias middleware (utilisables dans routes/api.php).
         // ─────────────────────────────────────────────────────────────
         $middleware->alias([
-            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
-            'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+            'role' => RoleMiddleware::class,
+            'permission' => PermissionMiddleware::class,
+            'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -62,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->expectsJson() && ! $request->is('api/*')) {
                 return null;
             }
+
             return response()->json([
                 'error' => [
                     'code' => 'VALIDATION_FAILED',
@@ -75,6 +79,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->expectsJson() && ! $request->is('api/*')) {
                 return null;
             }
+
             return response()->json([
                 'error' => [
                     'code' => 'AUTH_UNAUTHENTICATED',
@@ -88,6 +93,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->expectsJson() && ! $request->is('api/*')) {
                 return null;
             }
+
             return response()->json([
                 'error' => [
                     'code' => 'AUTH_FORBIDDEN',
@@ -109,6 +115,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 429 => 'RATE_LIMITED',
                 default => 'HTTP_ERROR',
             };
+
             return response()->json([
                 'error' => [
                     'code' => $code,

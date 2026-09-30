@@ -48,7 +48,7 @@ pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexed
 pnpm --filter web build
 ```
 
-Scripts racine `pnpm build|lint|test|dev` (turbo) : **à partir du lot 0-B** (pas encore créés).
+Scripts racine `pnpm build|lint|test|dev` (turbo, installé au lot 0-B).
 Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) — lot 0-E.
 
 ## 3. Conventions
@@ -97,8 +97,8 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - Migration restos en `geometry` au lieu de `geography(Point,4326)` → distances en degrés (lot 0-C).
 - `Hash::make` sans config = bcrypt, ADR-007a exige argon2id (lot 0-D).
-- `pnpm-workspace.yaml` : champ `allowBuilds` invalide (lot 0-B) ; `turbo.json` sans `turbo` installé — `pnpm turbo …` ne fonctionne pas avant le lot 0-B.
-- `apps/api/package.json` + Vite = reliquat à supprimer, API pure (lot 0-B).
+- `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).
+- `apps/api/package.json` + Vite supprimés au lot 0-B (API pure).
 - `Node 24 local` vs `Node 20 (.nvmrc/CI)` — ne pas « corriger » localement, alignement lot 0-D.
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 

@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class RestaurantSeeder extends Seeder
@@ -12,6 +12,10 @@ class RestaurantSeeder extends Seeder
     {
         $owners = User::where('role', 'restaurant')->get();
 
+        // Coordonnées : lon/lat Cotonou (WGS84). Stockées en geography(Point,4326)
+        // via ST_GeogFromText — distances en mètres (ADR-004, lot 0-C).
+        // Note : pas de subscription_plan ici (colonne supprimée — la donnée vit
+        // en `subscriptions.plan`, cf. PaymentSeeder).
         $restaurants = [
             [
                 'name' => 'Le Palais Béninois',
@@ -19,7 +23,6 @@ class RestaurantSeeder extends Seeder
                 'owner_id' => $owners->first()->id,
                 'cuisine_type' => 'Béninoise',
                 'price_range' => '3',
-                'subscription_plan' => 'pro',
                 'location' => 'POINT(2.4357 6.3654)',
             ],
             [
@@ -28,7 +31,6 @@ class RestaurantSeeder extends Seeder
                 'owner_id' => $owners->get(1)->id,
                 'cuisine_type' => 'Italienne',
                 'price_range' => '2',
-                'subscription_plan' => 'essentiel',
                 'location' => 'POINT(2.4450 6.3700)',
             ],
             [
@@ -37,7 +39,6 @@ class RestaurantSeeder extends Seeder
                 'owner_id' => $owners->get(2)->id,
                 'cuisine_type' => 'Japonaise',
                 'price_range' => '4',
-                'subscription_plan' => 'elite',
                 'location' => 'POINT(2.4200 6.3500)',
             ],
             [
@@ -46,7 +47,6 @@ class RestaurantSeeder extends Seeder
                 'owner_id' => $owners->get(3)->id,
                 'cuisine_type' => 'Fast-food',
                 'price_range' => '1',
-                'subscription_plan' => 'essentiel',
                 'location' => 'POINT(2.4600 6.3800)',
             ],
             [
@@ -55,7 +55,6 @@ class RestaurantSeeder extends Seeder
                 'owner_id' => $owners->get(4)->id,
                 'cuisine_type' => 'Française',
                 'price_range' => '3',
-                'subscription_plan' => 'pro',
                 'location' => 'POINT(2.4100 6.3400)',
             ],
         ];
@@ -68,7 +67,6 @@ class RestaurantSeeder extends Seeder
                 'country' => 'BJ',
                 'cuisine_type' => $data['cuisine_type'],
                 'price_range' => $data['price_range'],
-                'subscription_plan' => $data['subscription_plan'],
                 'opening_hours' => '{"mon": "08:00-22:00", "tue": "08:00-22:00", "wed": "08:00-22:00", "thu": "08:00-22:00", "fri": "08:00-22:00", "sat": "08:00-22:00", "sun": "closed"}',
                 'is_verified' => true,
                 'is_active' => true,
@@ -79,7 +77,7 @@ class RestaurantSeeder extends Seeder
             ]);
 
             $restaurantId = DB::getPdo()->lastInsertId();
-            DB::statement("UPDATE restaurants SET location = ST_GeomFromText(?, 4326) WHERE id = ?", [$data['location'], $restaurantId]);
+            DB::statement('UPDATE restaurants SET location = ST_GeogFromText(?) WHERE id = ?', [$data['location'], $restaurantId]);
         }
     }
 }

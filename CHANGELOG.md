@@ -15,6 +15,42 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-C : base de données exécutable (PostGIS)
+
+### Contexte
+Migrations/seeders jamais exécutés (audit §1.12) ; `geometry` au lieu de `geography`
+(§1.4) ; doublon `restaurants.subscription_plan` (§1.8). Acceptation : `migrate --seed`
+vert sur volume vierge + test vert — obtenu (20/20 migrations, 5 seeders).
+
+### Modifié
+- Migration restos : `AddGeometryColumn` (geometry/degrés) → `geography(Point,4326)`
+  + index GiST conservé ; colonne `subscription_plan` + TYPE associé supprimés
+  (doublon de `subscriptions.plan`, ADR-004) ; `opening_hours` `json` → `jsonb`.
+- Migration plats : `ingredients`/`allergens` `json` → `jsonb` (schema-v1 §168-169).
+- `RestaurantSeeder` : `ST_GeomFromText` → `ST_GeogFromText`, sans `subscription_plan`.
+- `PaymentSeeder` : `subscriptions.plan` en cycle déterministe (essentiel/pro/elite).
+- `RestaurantFactory` : sans `subscription_plan`.
+- `routes/web.php` : `/` rend du JSON (la vue `welcome` supprimée au 0-B faisait 500).
+- `.env.example` : ligne `VITE_APP_NAME` retirée (reliquat) ; `phpunit.xml` : base de
+  test dédiée `nudutin_test` (les env CI priment).
+- Normalisation Pint repo-wide (dette pré-existante, `pint --test` vert).
+
+### Ajouté
+- `tests/Feature/PostgisProximityTest.php` : extension PostGIS, colonne `geography`,
+  `ST_DWithin` 5 km + distances en mètres (garde-fou anti-degrés).
+
+### Supprimé
+- `docs/annexes/schema-v1.sql` (migrations = source unique, cf. lot 0-C).
+  `adr-divergences-locales.md` conservé jusqu'au lot 0-D (écart Node/PHP à arbitrer).
+
+### Vérifié (volume vierge, fichiers finaux)
+- `migrate` 20/20 + `seed` 5/5 ; `location=geography`, `opening_hours=jsonb`,
+  GiST présent, `opening_hours` objet, plans 2/2/1, 26 users / 5 restos,
+  `ST_DWithin` 5 km = 5 (0 → 3997 m) ; `phpunit` 5/5 ; `pint --test` vert.
+- `down()` présentes sur 18/20 migrations (les 2 Spatie vendor n'en ont pas, amont).
+
+---
+
 ## [Non publié] — Lot 0-B : build & CI (package.json racine, Turbo, API pure)
 
 ### Contexte

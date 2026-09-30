@@ -61,7 +61,7 @@ L'application est servie avec routing i18n :
 | `pnpm --filter web lint` | ESLint (config `next/core-web-vitals` + `next/typescript`) |
 | `pnpm --filter web typecheck` | `tsc --noEmit` |
 
-Via Turborepo depuis la racine (**à partir du lot 0-B** — `turbo` pas encore installé) :
+Via Turborepo depuis la racine (`turbo` installé au lot 0-B) :
 ```bash
 pnpm build --filter=web
 ```

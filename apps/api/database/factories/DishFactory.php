@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Category;
+use App\Models\Restaurant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class DishFactory extends Factory
@@ -9,8 +11,8 @@ class DishFactory extends Factory
     public function definition(): array
     {
         return [
-            'restaurant_id' => \App\Models\Restaurant::factory(),
-            'category_id' => \App\Models\Category::factory(),
+            'restaurant_id' => Restaurant::factory(),
+            'category_id' => Category::factory(),
             'name' => fake()->words(3, true),
             'description' => fake()->sentence(),
             'price' => fake()->numberBetween(1000, 15000),

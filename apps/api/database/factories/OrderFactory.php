@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Restaurant;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class OrderFactory extends Factory
@@ -9,9 +11,9 @@ class OrderFactory extends Factory
     public function definition(): array
     {
         return [
-            'reference' => 'ORD-' . strtoupper(fake()->bothify('??######')),
-            'client_id' => \App\Models\User::factory(),
-            'restaurant_id' => \App\Models\Restaurant::factory(),
+            'reference' => 'ORD-'.strtoupper(fake()->bothify('??######')),
+            'client_id' => User::factory(),
+            'restaurant_id' => Restaurant::factory(),
             'status' => fake()->randomElement(['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled']),
             'subtotal' => fake()->numberBetween(2000, 50000),
             'delivery_fee' => 500,

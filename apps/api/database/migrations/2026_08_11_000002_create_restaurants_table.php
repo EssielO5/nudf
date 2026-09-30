@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\Schema;
  * Dépendances : users (FK owner_id)
  * Particularité : geography(Point, 4326) — colonne créée via SQL brut
  * car le Schema Builder Laravel ne supporte pas PostGIS nativement.
+ *
+ * Note (lot 0-C) : `restaurants.subscription_plan` SUPPRIMÉ — doublon de
+ * `subscriptions.plan`, seule source prévue par ADR-004. Le TYPE
+ * `subscription_plan` est donc créé dans 000011 (subscriptions), pas ici.
  */
 return new class extends Migration
 {
@@ -24,15 +28,6 @@ return new class extends Migration
             DO $$
             BEGIN
                 CREATE TYPE price_range AS ENUM ('1','2','3','4');
-            EXCEPTION WHEN duplicate_object THEN NULL;
-            END $$;
-        ");
-
-        // ENUM subscription_plan — DOIT être créé AVANT la colonne FK.
-        DB::statement("
-            DO $$
-            BEGIN
-                CREATE TYPE subscription_plan AS ENUM ('essentiel', 'pro', 'elite');
             EXCEPTION WHEN duplicate_object THEN NULL;
             END $$;
         ");
@@ -53,11 +48,9 @@ return new class extends Migration
             $table->string('price_range')->nullable(); // casté en ENUM via SQL.
             $table->string('cover_image', 500)->nullable();
             $table->string('logo', 500)->nullable();
-            $table->json('opening_hours')->default('{}');
+            $table->jsonb('opening_hours')->default('{}'); // JSONB (ADR-004) — pas json.
             $table->boolean('is_verified')->default(false);
             $table->boolean('is_active')->default(true);
-            // subscription_plan = ENUM subscription_plan (créé ci-dessus).
-            $table->string('subscription_plan')->nullable(); // casté en ENUM via SQL.
             $table->decimal('rating_average', 3, 2)->default(0.00);
             $table->integer('rating_count')->default(0);
             $table->timestamps();
@@ -65,9 +58,10 @@ return new class extends Migration
         });
 
         // Conversion en ENUM + PostGIS.
-        DB::statement("ALTER TABLE restaurants ALTER COLUMN price_range TYPE price_range USING price_range::price_range");
-        DB::statement("ALTER TABLE restaurants ALTER COLUMN subscription_plan TYPE subscription_plan USING subscription_plan::subscription_plan");
-        DB::statement("SELECT AddGeometryColumn('restaurants', 'location', 4326, 'POINT', 2, true)");
+        DB::statement('ALTER TABLE restaurants ALTER COLUMN price_range TYPE price_range USING price_range::price_range');
+        // geography(Point,4326) : distances en mètres avec ST_DWithin (ADR-004).
+        // AddGeometryColumn() est banni ici : il crée geometry (degrés).
+        DB::statement('ALTER TABLE restaurants ADD COLUMN location geography(Point,4326)');
         DB::statement('CREATE INDEX idx_restaurants_owner    ON restaurants(owner_id)        WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_restaurants_city     ON restaurants(city)            WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_restaurants_active   ON restaurants(is_active, is_verified) WHERE deleted_at IS NULL');
@@ -82,9 +76,8 @@ return new class extends Migration
         DB::statement('DROP INDEX IF EXISTS idx_restaurants_active');
         DB::statement('DROP INDEX IF EXISTS idx_restaurants_city');
         DB::statement('DROP INDEX IF EXISTS idx_restaurants_owner');
-        DB::statement("SELECT DropGeometryColumn('restaurants', 'location')");
+        DB::statement('ALTER TABLE restaurants DROP COLUMN IF EXISTS location');
         Schema::dropIfExists('restaurants');
-        DB::statement('DROP TYPE IF EXISTS subscription_plan');
         DB::statement('DROP TYPE IF EXISTS price_range');
     }
 };

@@ -38,8 +38,8 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
         });
 
-        DB::statement("ALTER TABLE messages ALTER COLUMN sender_type TYPE sender_type USING sender_type::sender_type");
-        DB::statement("ALTER TABLE messages ALTER COLUMN sender_type SET NOT NULL");
+        DB::statement('ALTER TABLE messages ALTER COLUMN sender_type TYPE sender_type USING sender_type::sender_type');
+        DB::statement('ALTER TABLE messages ALTER COLUMN sender_type SET NOT NULL');
         DB::statement('ALTER TABLE messages ADD CONSTRAINT chk_messages_content_not_empty CHECK (length(content) > 0)');
         DB::statement('CREATE INDEX idx_messages_conversation ON messages(conversation_id, created_at DESC)');
         DB::statement('CREATE INDEX idx_messages_unread       ON messages(conversation_id, is_read) WHERE is_read = FALSE');

@@ -70,11 +70,11 @@ return new class extends Migration
         // par Postgres, d'où la séquence DROP DEFAULT → CAST → SET DEFAULT avec
         // cast explicite (cf. Postgres error 42804).
         // Idem pour payment_status (même cause).
-        DB::statement("ALTER TABLE orders ALTER COLUMN status        DROP DEFAULT");
-        DB::statement("ALTER TABLE orders ALTER COLUMN status        TYPE order_status   USING status::order_status");
+        DB::statement('ALTER TABLE orders ALTER COLUMN status        DROP DEFAULT');
+        DB::statement('ALTER TABLE orders ALTER COLUMN status        TYPE order_status   USING status::order_status');
         DB::statement("ALTER TABLE orders ALTER COLUMN status        SET DEFAULT 'pending'::order_status");
-        DB::statement("ALTER TABLE orders ALTER COLUMN payment_status DROP DEFAULT");
-        DB::statement("ALTER TABLE orders ALTER COLUMN payment_status TYPE payment_status USING payment_status::payment_status");
+        DB::statement('ALTER TABLE orders ALTER COLUMN payment_status DROP DEFAULT');
+        DB::statement('ALTER TABLE orders ALTER COLUMN payment_status TYPE payment_status USING payment_status::payment_status');
         DB::statement("ALTER TABLE orders ALTER COLUMN payment_status SET DEFAULT 'pending'::payment_status");
         DB::statement('ALTER TABLE orders ADD CONSTRAINT chk_orders_totals_positive CHECK (subtotal >= 0 AND total >= 0)');
         DB::statement('CREATE INDEX idx_orders_client     ON orders(client_id, created_at DESC)     WHERE deleted_at IS NULL');

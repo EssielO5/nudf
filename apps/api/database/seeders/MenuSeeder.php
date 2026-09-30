@@ -15,7 +15,7 @@ class MenuSeeder extends Seeder
             $categories_to_create = ['Entrées', 'Plats Principaux', 'Desserts', 'Boissons', 'Cocktails', 'Spécialités'];
             $selected_categories = array_rand(array_flip($categories_to_create), rand(2, 3));
 
-            if (!is_array($selected_categories)) {
+            if (! is_array($selected_categories)) {
                 $selected_categories = [$selected_categories];
             }
 
@@ -23,7 +23,7 @@ class MenuSeeder extends Seeder
                 $categoryId = DB::table('categories')->insertGetId([
                     'restaurant_id' => $restaurant->id,
                     'name' => $cat_name,
-                    'description' => 'Description de la catégorie ' . ($index + 1),
+                    'description' => 'Description de la catégorie '.($index + 1),
                     'display_order' => $index,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -33,8 +33,8 @@ class MenuSeeder extends Seeder
                     DB::table('dishes')->insert([
                         'restaurant_id' => $restaurant->id,
                         'category_id' => $categoryId,
-                        'name' => 'Plat ' . ($j + 1) . ' de ' . $restaurant->name,
-                        'description' => 'Description gourmande du plat ' . ($j + 1),
+                        'name' => 'Plat '.($j + 1).' de '.$restaurant->name,
+                        'description' => 'Description gourmande du plat '.($j + 1),
                         'price' => rand(1500, 8000),
                         'ingredients' => json_encode(['Ingrédient A', 'Ingrédient B']),
                         'allergens' => json_encode([]),
@@ -52,6 +52,7 @@ class MenuSeeder extends Seeder
     private function getRandomCategoryName(int $index): string
     {
         $names = ['Entrées', 'Plats Principaux', 'Desserts', 'Boissons', 'Cocktails', 'Spécialités'];
+
         return $names[array_rand($names)];
     }
 }

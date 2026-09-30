@@ -17,10 +17,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // ENUM subscription_plan — déjà créé dans `create_restaurants_table`
-        // (cf. cohérence : référencé par restaurants.subscription_plan).
-        // Si on arrête à partir de zéro (migrate:fresh), il faut le recréer
-        // ici APRÈS la suppression par `down()`.
+        // ENUM subscription_plan — créé ici (seule table qui l'utilise :
+        // subscriptions.plan ; restaurants.subscription_plan supprimé au lot 0-C,
+        // cf. ADR-004). IF NOT EXISTS : rejouable après un down().
         DB::statement("
             DO $$
             BEGIN
@@ -43,8 +42,8 @@ return new class extends Migration
             $table->timestamp('deleted_at')->nullable();
         });
 
-        DB::statement("ALTER TABLE subscriptions ALTER COLUMN plan TYPE subscription_plan USING plan::subscription_plan");
-        DB::statement("ALTER TABLE subscriptions ALTER COLUMN plan SET NOT NULL");
+        DB::statement('ALTER TABLE subscriptions ALTER COLUMN plan TYPE subscription_plan USING plan::subscription_plan');
+        DB::statement('ALTER TABLE subscriptions ALTER COLUMN plan SET NOT NULL');
         DB::statement('ALTER TABLE subscriptions ADD CONSTRAINT chk_subscriptions_period CHECK (ends_at > starts_at)');
         DB::statement('CREATE INDEX idx_subscriptions_restaurant ON subscriptions(restaurant_id, is_active) WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_subscriptions_period     ON subscriptions(ends_at)                  WHERE is_active = TRUE AND deleted_at IS NULL');

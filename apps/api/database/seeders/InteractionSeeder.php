@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use App\Models\User;
 
 class InteractionSeeder extends Seeder
 {
@@ -13,7 +13,9 @@ class InteractionSeeder extends Seeder
         $clients = User::where('role', 'client')->get();
         $restaurants = DB::table('restaurants')->get();
 
-        if ($clients->isEmpty() || $restaurants->isEmpty()) return;
+        if ($clients->isEmpty() || $restaurants->isEmpty()) {
+            return;
+        }
 
         foreach ($clients->random(10) as $client) {
             $favRestaurants = $restaurants->random(rand(1, 3));
@@ -29,8 +31,10 @@ class InteractionSeeder extends Seeder
         foreach ($clients->random(5) as $client) {
             $res = $restaurants->random();
             $owner = User::where('id', $res->owner_id)->first();
-            
-            if (!$owner) continue;
+
+            if (! $owner) {
+                continue;
+            }
 
             $convId = DB::table('conversations')->insertGetId([
                 'client_id' => $client->id,

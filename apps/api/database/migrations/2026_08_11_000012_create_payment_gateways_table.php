@@ -49,12 +49,12 @@ return new class extends Migration
 
         // Correction : on supprime d'abord la valeur par défaut avant de changer le type
         // pour éviter l'erreur de cast automatique de Postgres.
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider DROP DEFAULT");
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider TYPE gateway_provider USING provider::gateway_provider");
+        DB::statement('ALTER TABLE payment_gateways ALTER COLUMN provider DROP DEFAULT');
+        DB::statement('ALTER TABLE payment_gateways ALTER COLUMN provider TYPE gateway_provider USING provider::gateway_provider');
         DB::statement("ALTER TABLE payment_gateways ALTER COLUMN provider SET DEFAULT 'fedapay'::gateway_provider");
 
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode DROP DEFAULT");
-        DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode TYPE gateway_mode USING mode::gateway_mode");
+        DB::statement('ALTER TABLE payment_gateways ALTER COLUMN mode DROP DEFAULT');
+        DB::statement('ALTER TABLE payment_gateways ALTER COLUMN mode TYPE gateway_mode USING mode::gateway_mode');
         DB::statement("ALTER TABLE payment_gateways ALTER COLUMN mode SET DEFAULT 'sandbox'::gateway_mode");
 
         DB::statement('CREATE INDEX idx_payment_gateways_restaurant ON payment_gateways(restaurant_id, is_active) WHERE is_active = TRUE');

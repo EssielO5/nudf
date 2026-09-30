@@ -11,13 +11,17 @@ class PaymentSeeder extends Seeder
     {
         $restaurants = DB::table('restaurants')->get();
 
-        foreach ($restaurants as $restaurant) {
+        // Les plans vivent en `subscriptions.plan` (restaurants.subscription_plan
+        // supprimé au lot 0-C, cf. ADR-004). Distribution cyclique déterministe.
+        $plans = ['essentiel', 'pro', 'elite'];
+
+        foreach ($restaurants as $index => $restaurant) {
             DB::table('payment_gateways')->insert([
                 'restaurant_id' => $restaurant->id,
                 'provider' => 'fedapay',
                 'mode' => 'sandbox',
-                'public_key' => 'pk_sandbox_' . bin2hex(random_bytes(16)),
-                'secret_key' => 'sk_sandbox_' . bin2hex(random_bytes(16)),
+                'public_key' => 'pk_sandbox_'.bin2hex(random_bytes(16)),
+                'secret_key' => 'sk_sandbox_'.bin2hex(random_bytes(16)),
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -25,11 +29,11 @@ class PaymentSeeder extends Seeder
 
             DB::table('subscriptions')->insert([
                 'restaurant_id' => $restaurant->id,
-                'plan' => $restaurant->subscription_plan,
+                'plan' => $plans[$index % count($plans)],
                 'starts_at' => now(),
                 'ends_at' => now()->addYear(),
                 'is_active' => true,
-                'payment_id' => 'sub_' . bin2hex(random_bytes(8)),
+                'payment_id' => 'sub_'.bin2hex(random_bytes(8)),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
