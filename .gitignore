@@ -111,6 +111,12 @@ $RECYCLE.BIN/
 .cursor/
 .copilot/
 
+# ----- Dépôts d'étude (non versionnés) -----
+# Clones de référence (coopcycle-web, openorder, restaurants, TastyIgniter),
+# chacun avec son .git imbriqué — sans cet ignore, git les traiterait
+# comme des sous-modules. Source : plan_test.md §0.2.
+examples/
+
 
 # ----- Divers -----
 *.pid

@@ -1,0 +1,103 @@
+# AGENTS.md — Point d'entrée des agents (humains et IA)
+
+> Source : ADR-009. Ce fichier remplace `CONTRIBUTING.md`, `.ai/AGENT_RULES.md`
+> et `docs/standards/software-engineering-principles.md` (fusionnés ici le 2026-09-30, lot 0-A).
+> En cas de conflit avec un ADR Accepté, **l'ADR prime**.
+
+## 1. Carte du repo
+
+```
+nudf/                          Monorepo Turborepo + pnpm (ADR-006)
+├── apps/web/                  Next.js 14 (App Router) + PWA — discovery + menus
+├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) — ADR-003
+├── packages/shared-types/     Types TS partagés (générés depuis l'API, cf. plan Phase 1)
+├── docs/annexes/              Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1
+├── DECISIONS/                 ADR immuables (ne jamais éditer ; nouvel ADR en cas de revirement)
+├── docker-compose.yml         Postgres 16 + PostGIS, Redis 7, mailhog (dev local)
+├── plan_test.md               Plan d'exécution par lots (0-Z → 0-A → … → 2)
+└── analyse_russ_v1.md         Audit + pièges connus (§1) — à archiver une fois soldé
+```
+
+`examples/` (clones d'étude : CoopCycle, OpenOrder, restaurants, TastyIgniter) est
+**non versionné** (cf. `.gitignore`) — s'en inspirer, ne jamais en importer tel quel
+(licences tierces).
+
+## 2. Commandes exactes
+
+Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 · pnpm 12.8 · Node 24
+(écart connu : `.nvmrc` et CI imposent Node 20 LTS — alignement lot 0.8).
+
+```powershell
+docker compose up -d                 # postgres:5432, redis:6379, mailhog:1025/8025
+pnpm install                         # dépendances workspaces (depuis la racine)
+
+cd apps/api
+cp .env.example .env
+composer install
+php artisan key:generate
+php artisan migrate                  # SANS fresh (consigne projet)
+php artisan db:seed
+vendor/bin/phpunit                   # ou : php artisan test
+vendor/bin/pint                      # CI : vendor/bin/pint --test (dry-run)
+```
+
+```powershell
+pnpm --filter web dev                # Next.js :3000
+pnpm --filter web lint               # ESLint, warnings interdits en CI
+pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexedAccess)
+pnpm --filter web build
+```
+
+Scripts racine `pnpm build|lint|test|dev` (turbo) : **à partir du lot 0-B** (pas encore créés).
+Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) — lot 0-E.
+
+## 3. Conventions
+
+- **Stack** : PHP 8.4 + Laravel Pint (PSR-12) · TypeScript strict · ESLint · Conventional Commits.
+- **Branches** : `feat|fix|docs|chore/<ticket>-<slug>` (ex. `feat/P1-12-menu-groupe`).
+  Commits : `<type>(<scope>): <sujet>` + body si besoin.
+- **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
+- **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
+  1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
+     (restaurants, commandes…), pas par couche technique ; ajouter plutôt que déformer l'existant.
+  2. **Comprendre avant d'agir** : lire les artefacts concernés ; signaler toute lecture
+     incomplète au lieu de supposer ; ne jamais inventer de contexte.
+  3. **Vérifier, proportionné à l'ampleur** : impact avant, non-régression + conformité ADR après.
+     Rien n'est « terminé » sans vérification effective.
+  4. **Simplicité par défaut** : la solution la plus simple qui répond au besoin ; toute
+     complexité supplémentaire doit être justifiée par un besoin présent.
+  5. **Transparence** : dire « je ne sais pas » plutôt que rassurer sans preuve.
+- **Cycle d'intervention** : READ → UNDERSTAND → VALIDATE → PLAN → EXECUTE → VERIFY → DOCUMENT.
+  Une PR qui change un comportement sans mettre à jour la doc associée est incomplète.
+- **Données** : montants en centimes · `timestamps` + soft delete partout · index sur chaque FK ·
+  migrations **additives uniquement** (jamais modifier une migration appliquée) ·
+  géoloc utilisateur **jamais persistée** (ADR-002) · PostGIS : `ST_DWithin` + GiST + `geography`, tri KNN `<->`.
+- **Secrets** : aucun `.env` commité (cf. `.gitignore`, ADR-007b).
+
+## 4. Où vivent les décisions et les tâches
+
+| Quoi | Où | Règle |
+|---|---|---|
+| Décisions d'architecture | `DECISIONS/ADR-*.md` | Immuables ; revirement = nouvel ADR (`*-supersede-*`) ; ≤ 3 pages (ADR-000c) |
+| Contrat API / sécu | `docs/annexes/` (endpoints, error-codes, owasp) | Toute déviation du code appelle un ADR |
+| Tâches | GitHub Issues/Projects (lot 0.9) ; en attendant : `TASKS.md` (gelé, sera supprimé après import) | Plus de statuts dupliqués dans le CHANGELOG |
+| Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
+| Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | — |
+
+## 5. Definition of Done (par lot)
+
+1. Tests ajoutés ou mis à jour, verts en local (`vendor/bin/phpunit`, `pnpm --filter web …`).
+2. CI verte sur le périmètre du lot (déclencheurs resserrés PR + `workflow_dispatch` au lot 0-B).
+3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
+4. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
+5. Commit unique du lot + rapport **fait / bloqué / reste**.
+
+## 6. Pièges connus
+
+Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
+- Migration restos en `geometry` au lieu de `geography(Point,4326)` → distances en degrés (lot 0-C).
+- `Hash::make` sans config = bcrypt, ADR-007a exige argon2id (lot 0-D).
+- `pnpm-workspace.yaml` : champ `allowBuilds` invalide (lot 0-B) ; `turbo.json` sans `turbo` installé — `pnpm turbo …` ne fonctionne pas avant le lot 0-B.
+- `apps/api/package.json` + Vite = reliquat à supprimer, API pure (lot 0-B).
+- `Node 24 local` vs `Node 20 (.nvmrc/CI)` — ne pas « corriger » localement, alignement lot 0-D.
+- Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).

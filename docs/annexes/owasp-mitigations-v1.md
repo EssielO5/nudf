@@ -67,7 +67,7 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 - **Privacy by design** dès la phase de cadrage (ADR-002) : géoloc jamais persistée, `users.email` anonymisé sur suppression de compte.
 - **Revue ADR obligatoire** avant tout ajout de fonctionnalité touchant les données personnelles.
 - **ADR immuables** une fois Acceptés — toute dérive crée un nouvel ADR.
-- **Dette technique documentée** (`PROJECT_STATUS.md §6`) — pas de raccourci silencieux.
+- **Dette technique documentée** (suivi GitHub Issues, cf. ADR-009) — pas de raccourci silencieux.
 
 **Statut :** ✅ Processus en place. Risque résiduel = revue humaine, à durcir par checklist de revue.
 
@@ -176,7 +176,7 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 | A01 | 007 | 007a, 007b | error-codes (FORBIDDEN_*) |
 | A02 | 007 | 007a, 007b | — |
 | A03 | 007 | 007a | — |
-| A04 | 007 (process) | — | PROJECT_STATUS, ADR-002 |
+| A04 | 007 (process) | — | GitHub Issues, ADR-002 |
 | A05 | 007 | 007a | — |
 | A06 | 007 | — | — |
 | A07 | 007 | 007a | error-codes (AUTH_*, RATE_*) |

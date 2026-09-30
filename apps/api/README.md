@@ -2,17 +2,19 @@
 
 Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-**Stack :** Laravel 12 · PHP 8.3 · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · Pusher Channels · Cloudinary · FedaPay · Sentry.
+**Stack :** Laravel 12 · PHP 8.4 (ADR-008) · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · Pusher Channels · Cloudinary · FedaPay · Sentry.
 
 ## Pré-requis
 
 | Outil | Version | Vérification |
 |---|---|---|
-| PHP | 8.3+ (cible 8.3) | `php -v` |
+| PHP | 8.4 (ADR-008 ; 8.4.25 vérifié en local) | `php -v` |
 | Composer | 2.x | `composer --version` |
 | PostgreSQL | 16 + extension PostGIS | `psql -c "SELECT postgis_version();"` |
 | Redis | 7+ | `redis-cli ping` |
-| Node | 20+ (build Vite) | `node -v` |
+
+Node n'est **pas** requis pour l'API (pure JSON — le reliquat `package.json`/Vite du
+squelette Laravel est supprimé au lot 0-B, cf. ADR-003).
 
 L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compose.yml` à la racine du monorepo.
 
@@ -29,8 +31,9 @@ docker compose up -d
 # 3. Dépendances PHP
 composer install
 
-# 4. Base de données
-php artisan migrate --seed
+# 4. Base de données (validation runtime lot 0-C)
+php artisan migrate                # SANS fresh
+php artisan db:seed
 
 # 5. Serveur de dev
 php artisan serve
@@ -76,13 +79,11 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 
 ## Liens projet
 
-- Cadrage métier : [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md)
-- Statut courant : [`PROJECT_STATUS.md`](../../PROJECT_STATUS.md)
-- Tâches : [`TASKS.md`](../../TASKS.md) — T-020 (cette tâche) à T-040
-- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) — ADR-003 à ADR-007b
-- Annexes techniques : [`docs/annexes/`](../../docs/annexes/) — schéma SQL, endpoints, codes d'erreur, mitigations OWASP
-- Charte d'ingénierie : [`docs/standards/software-engineering-principles.md`](../../docs/standards/software-engineering-principles.md)
-- Convention de contribution : [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
+- Vision produit : [`README.md`](../../README.md) + [`ADR-001`](../../DECISIONS/ADR-001-nudf-cadrage.md)
+- Suivi : GitHub Issues/Projects (lot 0-E ; `TASKS.md` gelé en attendant)
+- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) — ADR-003 à ADR-009
+- Annexes techniques : [`docs/annexes/`](../../docs/annexes/) — endpoints, codes d'erreur, mitigations OWASP
+- Conventions agents : [`AGENTS.md`](../../AGENTS.md) (remplace `CONTRIBUTING.md` et la charte, cf. ADR-009)
 - Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte — © 2026 Nùdutin)
 
 ## Licence

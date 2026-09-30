@@ -10,7 +10,7 @@ Frontend Next.js 14 (App Router) de la plateforme **Nùdutin** (découverte géo
 
 | Outil | Version | Vérification |
 |---|---|---|
-| Node | 20+ (cible 20 LTS, imposé par ADR-006 §7) | `node -v` |
+| Node | 20+ (cible 20 LTS, imposé par ADR-006 §7 ; écart local 24.18.0 — alignement lot 0-D) | `node -v` |
 | pnpm | 9+ | `pnpm -v` |
 | Docker / Compose | dernière | `docker compose version` |
 
@@ -61,11 +61,9 @@ L'application est servie avec routing i18n :
 | `pnpm --filter web lint` | ESLint (config `next/core-web-vitals` + `next/typescript`) |
 | `pnpm --filter web typecheck` | `tsc --noEmit` |
 
-Via Turborepo (depuis la racine) :
+Via Turborepo depuis la racine (**à partir du lot 0-B** — `turbo` pas encore installé) :
 ```bash
-pnpm turbo run build --filter=web
-pnpm turbo run lint --filter=web
-pnpm turbo run typecheck --filter=web
+pnpm build --filter=web
 ```
 
 ---

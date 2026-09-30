@@ -15,6 +15,42 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-A : simplification gouvernance & docs (ADR-009)
+
+### Contexte
+Décisions propriétaire 2026-09-30 (`analyse_russ_v1.md` §2) : doc réduite (~20 → ~8 fichiers),
+`AGENTS.md` point d'entrée unique, GitHub Issues/Projects source unique des tâches (lot 0-E).
+
+### Ajouté
+- `DECISIONS/ADR-009-simplification-gouvernance.md` (Accepté) — acte suppressions/fusions,
+  création d'`AGENTS.md`, suivi Issues, allègement du cérémonial (rigueur conservée : ADR + CHANGELOG + CI).
+- `AGENTS.md` — fusion de `CONTRIBUTING.md`, `.ai/AGENT_RULES.md` et de la charte
+  (`docs/standards/software-engineering-principles.md`) : carte, commandes exactes, conventions,
+  Definition of Done, pièges connus.
+
+### Modifié
+- `README.md` — réécrit : état réel, vision (ex-`PROJECT_CONTEXT.md`), décisions produit actées,
+  stack, quickstart exact (`docker-compose.yml`, `migrate` + `db:seed` séparés).
+- `ARCHITECTURE.md` — réécrit : diagramme conservé, contraintes mises à jour, **nouvelle
+  section « Données et évolution »** (migrations = source unique, tables actives v1 / dormantes).
+- `docs/annexes/README.md` — réécrit : index des 3 annexes contractuelles + 2 fichiers en sursis.
+- `apps/api/README.md` — PHP 8.4 (ADR-008), Node/Vite retiré des prérequis, liens réparés.
+- `apps/web/README.md` — commandes turbo marquées « à partir du lot 0-B », écart Node 20/24 noté.
+- `packages/README.md` — ligne `eslint-config/` remplacée par une note de suppression.
+- `docs/annexes/owasp-mitigations-v1.md` — 2 références à `PROJECT_STATUS.md` repointées vers Issues.
+- `.gitignore` — bloc `examples/` (clones d'étude non versionnés, cf. plan_test.md §0.2).
+
+### Supprimé
+- `PROJECT_CONTEXT.md` (redondant ADR-001), `PROJECT_STATUS.md` (remplacé par Projects),
+  `CONTRIBUTING.md` (fusionné), `CODE_OF_CONDUCT.md` (projet privé),
+  `docs/README.md` (index inutile), `docs/standards/software-engineering-principles.md` (fusionnée),
+  `packages/eslint-config/` (vide, inutilisé).
+- Conservés jusqu'aux lots indiqués : `TASKS.md` (import Issues, lot 0-E),
+  `docs/annexes/schema-v1.sql` (validation DB, lot 0-C),
+  `docs/annexes/adr-divergences-locales.md` (lots 0-C/0-D).
+
+---
+
 ## [Non publié] — Convergence `schema-v1.sql` → migrations Laravel
 
 ### Contexte
