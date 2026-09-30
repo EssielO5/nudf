@@ -1,15 +1,15 @@
 # =============================================================================
 # CI — Nùdutin
 # Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · Charte §5
-# Trigger : pull_request + push sur main/develop
+# Trigger : pull_request + workflow_dispatch uniquement
+# (push sur main/develop retiré au lot 0-B — économie de minutes Actions ;
+# la branche principale reçoit via PR, cf. plan_test.md §0.6).
 # =============================================================================
 
 name: ci
 
 on:
   pull_request:
-    branches: [main, develop]
-  push:
     branches: [main, develop]
   workflow_dispatch:
 
@@ -40,8 +40,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
+        # version lue depuis packageManager (package.json) — cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -155,8 +154,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
+        # version lue depuis packageManager (package.json) — cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -183,11 +181,11 @@ jobs:
         working-directory: apps/api
         run: php artisan key:generate --force
 
-      - name: Turbo build
+      - name: Turbo build (via script racine)
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
           NEXT_PUBLIC_DEFAULT_LOCALE: fr
-        run: pnpm turbo run build
+        run: pnpm build
 
   # ─────────────────────────────────────────────────────────────────────────
   # 4. Audit — Vulnérabilités connues (Dependabot / OSV)
@@ -202,8 +200,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
+        # version lue depuis packageManager (package.json) — cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

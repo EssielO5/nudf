@@ -1,11 +1,5 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "name": "nudf",
-  "version": "0.4.0",
-  "description": "Nùdutin — plateforme géolocalisée de découverte et commande auprès de restaurants de proximité",
-  "private": true,
-  "license": "UNLICENSED",
-  "source": "ADR-006 (Monorepo & CI/CD)",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

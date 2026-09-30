@@ -1,0 +1,16 @@
+{
+  "name": "nudf",
+  "version": "0.4.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.8.1",
+  "scripts": {
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "dev": "turbo run dev"
+  },
+  "devDependencies": {
+    "turbo": "^2"
+  }
+}

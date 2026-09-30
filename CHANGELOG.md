@@ -15,6 +15,41 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-B : build & CI (package.json racine, Turbo, API pure)
+
+### Contexte
+`turbo.json` sans `turbo` installé, champ `allowBuilds` invalide, reliquat Vite dans
+`apps/api`, CI jamais verte (cf. `analyse_russ_v1.md` §1.1–3). Acceptation : `pnpm build` vert.
+
+### Ajouté
+- `package.json` racine (`nudf`, `private`, `packageManager: pnpm@12.8.1`,
+  `devDependencies: { turbo: ^2 }` → 2.11.5 installé, scripts `build|lint|test|dev`).
+- `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens (`esbuild`, `unrs-resolver`
+  via `pnpm approve-builds` — pnpm ≥ 10 bloque les postinstall par défaut).
+
+### Modifié
+- `turbo.json` : métadonnées `name/version/description/private/license/source` retirées
+  (clés inconnues rejetées par Turbo 2 — elles vivent dans `package.json`).
+- `apps/web/src/app/[locale]/layout.tsx` : `setRequestLocale(locale)` ajouté.
+- `apps/web/src/i18n/request.ts` : `getRequestConfig` migré vers `requestLocale`
+  (next-intl ≥ 3.22, locale retournée explicitement) — le prerender `/fr` + `/en`
+  passait en erreur `headers`/dynamique, bloquant `next build`.
+- `apps/api/composer.json` : script `dev` sans `npm run dev`/vite (API pure).
+- `.github/workflows/ci.yml` : déclencheurs `pull_request` + `workflow_dispatch`
+  uniquement ; pnpm lu depuis `packageManager` ; job build → `pnpm build`. 4 jobs conservés.
+- `pnpm-lock.yaml` régénéré (lockfileVersion inchangée : 9.0).
+
+### Supprimé
+- `apps/api/package.json`, `apps/api/vite.config.js`, `apps/api/resources/`
+  (css/js/welcome.blade + vues vendor Spatie MediaLibrary — API pure JSON, ADR-003).
+
+### Vérifié
+- `pnpm install` propre · `pnpm build` vert (SSG `/fr`, `/en`) · `pnpm lint` vert
+  (0 warning) · `ci.yml` parsé OK. CI distante : premier run vert sur PR de test
+  (action propriétaire : push + PR ou `workflow_dispatch`).
+
+---
+
 ## [Non publié] — Lot 0-A : simplification gouvernance & docs (ADR-009)
 
 ### Contexte

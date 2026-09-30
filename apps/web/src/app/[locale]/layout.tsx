@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages, getTranslations } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
 import { locales, type Locale } from "@/i18n/request";
@@ -42,6 +42,11 @@ export default async function LocaleLayout({
 }: LocaleLayoutProps): Promise<React.JSX.Element> {
   const { locale } = params;
   if (!locales.includes(locale as Locale)) notFound();
+
+  // Requis par next-intl pour le rendu statique (cf. generateStaticParams) :
+  // sans lui, `getMessages()`/`useTranslations()` forcent du dynamique et
+  // le prerender du build échoue. Source : next-intl « static rendering ».
+  setRequestLocale(locale);
 
   const messages = await getMessages();
 

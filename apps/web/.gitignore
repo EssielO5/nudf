@@ -17,9 +17,11 @@
 /build
 
 # pwa (next-pwa)
+# note : @ducanh2912/next-pwa (v10) génère en plus swe-worker-*.js
 /next-pwa-cache/
 /public/sw.js
 /public/workbox-*.js
+/public/swe-worker-*.js
 /public/worker-*.js
 /public/fallback-*.js
 

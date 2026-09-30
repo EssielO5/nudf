@@ -6,6 +6,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# Scripts de build autorisés (pnpm ≥ 10 bloque les postinstall par défaut).
+# esbuild : binaire plateforme requis ; unrs-resolver : résolveur natif ESLint.
+# Source : plan_test.md §0.6.
 allowBuilds:
-  esbuild: set this to true or false
-  unrs-resolver: set this to true or false
+  esbuild: true
+  unrs-resolver: true
