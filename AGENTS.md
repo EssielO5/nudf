@@ -25,19 +25,20 @@ nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 ## 2. Commandes exactes
 
 Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 · pnpm 12.8 · Node 24
-(écart connu : `.nvmrc` et CI imposent Node 20 LTS — alignement lot 0.8).
+(`.nvmrc`/CI = Node 20 LTS per ADR-006 ; local 24 = écart accepté — tranché lot 0-D).
 
 ```powershell
 docker compose up -d                 # postgres:5432, redis:6379, mailhog:1025/8025
 pnpm install                         # dépendances workspaces (depuis la racine)
 
 cd apps/api
-cp .env.example .env
+cp .env.example .env                 # CLI hors Docker : DB_HOST/REDIS_HOST/MAIL_HOST → 127.0.0.1
 composer install
 php artisan key:generate
 php artisan migrate                  # SANS fresh (consigne projet)
 php artisan db:seed
-vendor/bin/phpunit                   # ou : php artisan test
+# Base de test (une fois) : docker compose exec postgres psql -U nudutin -d postgres -c "CREATE DATABASE nudutin_test;"
+vendor/bin/phpunit                   # ou : php artisan test (base nudutin_test, cf. phpunit.xml)
 vendor/bin/pint                      # CI : vendor/bin/pint --test (dry-run)
 ```
 
@@ -95,11 +96,11 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 ## 6. Pièges connus
 
 Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
-- Migration restos en `geometry` au lieu de `geography(Point,4326)` → distances en degrés (lot 0-C).
-- `Hash::make` sans config = bcrypt, ADR-007a exige argon2id (lot 0-D).
+- `restaurants.location` passé en `geography(Point,4326)` au lot 0-C (mètres vérifiés ; `AddGeometryColumn` banni).
+- Mots de passe en argon2id depuis le lot 0-D (`config/hashing.php`, ADR-007a).
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).
 - `apps/api/package.json` + Vite supprimés au lot 0-B (API pure).
-- `Node 24 local` vs `Node 20 (.nvmrc/CI)` — ne pas « corriger » localement, alignement lot 0-D.
+- `.nvmrc`/CI = Node 20 LTS (ADR-006, conservé au lot 0-D) ; local 24 = écart accepté.
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 
 <!-- BEGIN:turborepo-agent-rules -->

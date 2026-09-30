@@ -70,7 +70,7 @@ Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) — cf. `REA
 
 **Source unique de vérité : `apps/api/database/migrations/`** (jamais `migrate:fresh`,
 jamais de pré-remplissage de `migrations` — lot 0-C). `docs/annexes/schema-v1.sql`
-est une archive de référence (supprimée après validation DB, lot 0-C).
+a été supprimé au lot 0-C après validation : les migrations sont la seule vérité.
 
 | Tables | Statut | Lots |
 |---|---|---|

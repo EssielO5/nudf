@@ -10,7 +10,7 @@ Frontend Next.js 14 (App Router) de la plateforme **Nùdutin** (découverte géo
 
 | Outil | Version | Vérification |
 |---|---|---|
-| Node | 20+ (cible 20 LTS, imposé par ADR-006 §7 ; écart local 24.18.0 — alignement lot 0-D) | `node -v` |
+| Node | 20 LTS (imposé par ADR-006 §7, conservé au lot 0-D ; écart local 24.18.0 accepté) | `node -v` |
 | pnpm | 9+ | `pnpm -v` |
 | Docker / Compose | dernière | `docker compose version` |
 

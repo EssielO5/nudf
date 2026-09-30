@@ -15,6 +15,50 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-D : sécurité & versions (argon2id, CORS, PHP 8.4, Node 20)
+
+### Contexte
+`Hash::make` en bcrypt (audit §1.5), `config/cors.php` absent (§1.6), versions PHP
+éparses (§1.7). Référence : ADR-007a (argon2id, défauts Laravel), ADR-008 (PHP 8.4).
+
+### Ajouté
+- `apps/api/config/hashing.php` — driver `argon2id` (défauts Laravel : memory 65536,
+  threads 1, time 4, `verify: true` fail-closed) + `HASH_DRIVER=argon2id` (`.env.example`).
+- `apps/api/config/cors.php` — `paths: api/*` + sanctum, origines depuis
+  `CORS_ALLOWED_ORIGINS`, `supports_credentials: true` (le commentaire de
+  `bootstrap/app.php:40` est désormais vrai).
+- `apps/api/.php-version` → `8.4`.
+
+### Modifié
+- `composer.json` : `name: nudutin/api`, `license: proprietary`, `php: ^8.4`
+  (+ description/keywords ; `composer.lock` : hash seul, `composer validate` OK).
+- `.php-version` racine → `8.4` (source ADR-008).
+- Docs : purge drift 0-C (ARCHITECTURE, annexes/README, AGENTS) ; prérequis
+  `nudutin_test` + `*_HOST → 127.0.0.1` documentés (AGENTS, api README).
+- `Dockerfile` déjà en `php:8.4-cli` (rien à faire).
+
+### Supprimé
+- `docs/annexes/adr-divergences-locales.md` (arbitré : Node 20 conservé per ADR-006,
+  PHP 8.4 per ADR-008 ; identité git = action propriétaire, cf. rapport 0-D).
+
+### Décisions (arbitrages 0-D)
+- **Node 20 conservé** (`.nvmrc` + CI inchangés) : aucune nécessité technique pour 22
+  (pnpm 12 exige Node ≥ 18, Next 14 supporte 20) et ADR-006 impose 20 — changer
+  exigerait un ADR. Local 24 = écart accepté documenté.
+- **`verify: true` conservé** : `Hash::check` lève sur hash non-argon2id (fail-closed).
+  Conséquence : les hash bcrypt existants sont inutilisables → bases **reparties
+  à blanc** (`down -v` + migrate + seed ; test DB recréée, re-seedée par phpunit).
+  Zéro utilisateur réel impacté (pré-lancement).
+
+### Vérifié
+- `config('hashing.driver')=argon2id`, `Hash::make` → argon2id, mot de passe seedé
+  vérifié `true`, CORS = 2 origines env ; `phpunit` 5/5 ; `pint --test` vert.
+- **Dette hors périmètre (pré-existante)** : `composer audit` = 8 avis (laravel low,
+  commonmark 1 medium + high) → job CI `audit` rouge ; upgrade dépendances à prévoir
+  (lot dédié / Phase 1), pas ici.
+
+---
+
 ## [Non publié] — Lot 0-C : base de données exécutable (PostGIS)
 
 ### Contexte

@@ -1,12 +1,12 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "nudutin/api",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "Nùdutin API — backend Laravel 12 (découverte géolocalisée de restaurants).",
+    "keywords": ["nudutin", "laravel", "api"],
+    "license": "proprietary",
     "require": {
-        "php": "^8.2",
+        "php": "^8.4",
         "fedapay/fedapay-php": "^0.4.8",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",

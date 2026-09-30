@@ -22,7 +22,7 @@ L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compos
 
 ```bash
 # 1. Variables d'environnement
-cp .env.example .env
+cp .env.example .env             # CLI hors Docker : DB_HOST/REDIS_HOST/MAIL_HOST → 127.0.0.1
 php artisan key:generate
 
 # 2. Démarrer la stack locale (PostGIS + Redis + mailhog)
@@ -59,7 +59,7 @@ L'API est alors servie sur `http://localhost:8000`.
 ## Conventions
 
 - **Code style :** `vendor/bin/pint` (PSR-12).
-- **Tests :** `php artisan test` (PHPUnit 11).
+- **Tests :** `php artisan test` (PHPUnit 11, base `nudutin_test` — à créer une fois, cf. `AGENTS.md`).
 - **Pas de Blade, pas de Livewire** : API pure retournant du JSON (ADR-003).
 - **Pas de table de tracking géoloc** : `?lat=&lng=` uniquement (ADR-002, privacy by design).
 - **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*`, masquage PII Sentry (ADR-007, ADR-007a, ADR-007b).
