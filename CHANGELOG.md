@@ -15,6 +15,37 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-E : suivi GitHub Issues (TASKS.md supprimé)
+
+### Contexte
+ADR-009 : Issues/Projects = source unique des tâches. `gh` authentifié
+(russell-sedj, scopes `repo`+`workflow`) ; Issues déjà activées sur le dépôt.
+
+### Ajouté (distant, repo EssielO5/nudf — jamais `main`)
+- 9 labels (`P0..P3`, `api`, `web`, `infra`, `docs`, `data`) + 3 milestones (`P0..P2`).
+- 18 issues : T-025..T-040 (description + critères + estimation + dépendances,
+  labels prio+zone, milestone) + méta « Activer Issues + Projects » + « Upgrade
+  Next 15 + next-intl 4 » (décision 0-D2).
+
+### Supprimé
+- `TASKS.md` (import terminé ; historique : git + CHANGELOG).
+
+### Incidents (transparence)
+- `gh issue create --milestone` prend un **titre**, pas un numéro (seule la méta,
+  sans milestone, passait) → relance corrigée.
+- **Accents corrompus** (mojibake) sur les 18 issues + descriptions labels/milestones :
+  PowerShell 5.1 lit les scripts UTF-8 sans BOM en Windows-1252 → tout réécrit via
+  `gh api PATCH --input` (fichiers JSON UTF-8, octets bruts), vérifié par longueurs
+  (titres #3/#17/#19 = 54/34/51 exacts). Leçon gravée en AGENTS.md (pièges).
+- `gh issue delete` exige admin (non) → issue de test #2 **fermée** (pas supprimée),
+  commentaire corrigé.
+
+### Reste (propriétaire, interface web)
+- Activer le board **Projects** (token `gh` sans scope `project`) — tracé dans la
+  méta-issue.
+
+---
+
 ## [Non publié] — Lot 0-D2 : audit dépendances (composer 0 avis, postcss fixé)
 
 ### Contexte
@@ -30,7 +61,7 @@ rouge. Lot correctif ciblé (pas de majeures).
 
 ### Décision propriétaire (2026-10-01) — option (a) retenue
 - Job CI `audit` passé en **non-bloquant** (`continue-on-error: true`, signal conservé) :
-  les 10 high/critical restants exigent des majeures (Next 15, serialize-js 7).
+  les 11 high/critical restants exigent des majeures (Next 15, serialize-js 7).
 - Suivi : issue « Upgrade Next 15 + next-intl 4 » à créer au lot 0-E, migration en
   Phase 1 avec ADR (ADR-003 pinne Next 14).
 - Contrainte absolue rappelée : **`main` intouchable** (ni push, ni PR, ni merge) —

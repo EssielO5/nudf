@@ -70,9 +70,9 @@ Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart lo
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
 | `plan_test.md` | Plan d'exécution par lots |
 | `analyse_russ_v1.md` | Audit + pièges (à archiver une fois soldé) |
-| `TASKS.md` | Gelé — import GitHub Issues au lot 0-E, puis supprimé |
+| [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) — importées de `TASKS.md` au lot 0-E |
 
-Suivi des tâches : GitHub Issues/Projects (lot 0-E).
+Suivi des tâches : GitHub Issues/Projects (18 issues créées au lot 0-E).
 
 ## Licence
 

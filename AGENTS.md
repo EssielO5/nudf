@@ -84,7 +84,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 |---|---|---|
 | Décisions d'architecture | `DECISIONS/ADR-*.md` | Immuables ; revirement = nouvel ADR (`*-supersede-*`) ; ≤ 3 pages (ADR-000c) |
 | Contrat API / sécu | `docs/annexes/` (endpoints, error-codes, owasp) | Toute déviation du code appelle un ADR |
-| Tâches | GitHub Issues/Projects (lot 0.9) ; en attendant : `TASKS.md` (gelé, sera supprimé après import) | Plus de statuts dupliqués dans le CHANGELOG |
+| Tâches | GitHub Issues/Projects (labels `P0..P3` + zone, milestones `P0..P2`) | Source unique depuis le lot 0-E (`TASKS.md` supprimé) |
 | Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
 | Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | — |
 
@@ -104,8 +104,11 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).
 - `apps/api/package.json` + Vite supprimés au lot 0-B (API pure).
 - `.nvmrc`/CI = Node 20 LTS (ADR-006, conservé au lot 0-D) ; local 24 = écart accepté.
-- Job CI `audit` en non-bloquant depuis 0-D2 : 10 high/critical (next@14,
+- Job CI `audit` en non-bloquant depuis 0-D2 : 11 high/critical (next@14,
   serialize-js 6) incorrigibles sans majeures → upgrade Next 15 en Phase 1 + ADR.
+- Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
+  (accents corrompus — incident lot 0-E). Textes accentués vers `gh` : uniquement
+  via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 
 <!-- BEGIN:turborepo-agent-rules -->

@@ -80,7 +80,7 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 ## Liens projet
 
 - Vision produit : [`README.md`](../../README.md) + [`ADR-001`](../../DECISIONS/ADR-001-nudf-cadrage.md)
-- Suivi : GitHub Issues/Projects (lot 0-E ; `TASKS.md` gelé en attendant)
+- Suivi : GitHub Issues/Projects (source unique depuis le lot 0-E)
 - Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) — ADR-003 à ADR-009
 - Annexes techniques : [`docs/annexes/`](../../docs/annexes/) — endpoints, codes d'erreur, mitigations OWASP
 - Conventions agents : [`AGENTS.md`](../../AGENTS.md) (remplace `CONTRIBUTING.md` et la charte, cf. ADR-009)

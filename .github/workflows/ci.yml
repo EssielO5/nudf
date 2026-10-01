@@ -189,7 +189,7 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────────────────
   # 4. Audit — Vulnérabilités connues (Dependabot / OSV)
-  #    NON-BLOQUANT (décision propriétaire 2026-10-01, lot 0-D2) : les 10
+  #    NON-BLOQUANT (décision propriétaire 2026-10-01, lot 0-D2) : les 11
   #    high/critical restants (next@14, serialize-javascript 6) exigent des
   #    majeures (Next 15) → upgrade planifié Phase 1 avec ADR. Le signal reste
   #    visible ; composer audit = 0 avis ; pnpm réduit au minimum (overrides).
