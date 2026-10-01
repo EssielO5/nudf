@@ -130,6 +130,10 @@ jobs:
         working-directory: apps/api
         run: composer install --no-interaction --prefer-dist
 
+      - name: Create .env file
+        working-directory: apps/api
+        run: cp .env.example .env
+
       - name: Generate APP_KEY
         working-directory: apps/api
         run: php artisan key:generate --force
@@ -176,6 +180,10 @@ jobs:
       - name: Install dependencies (composer)
         working-directory: apps/api
         run: composer install --no-interaction --prefer-dist
+
+      - name: Create .env file
+        working-directory: apps/api
+        run: cp .env.example .env
 
       - name: Generate APP_KEY
         working-directory: apps/api
