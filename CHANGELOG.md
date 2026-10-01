@@ -15,6 +15,33 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 0-D2 : audit dépendances (composer 0 avis, postcss fixé)
+
+### Contexte
+`composer audit` = 8 avis, `pnpm audit` = 31 vulns (2 critical) → job CI `audit`
+rouge. Lot correctif ciblé (pas de majeures).
+
+### Modifié
+- `composer` : laravel/framework 12.65.0 → 12.69.3, league/commonmark 2.9.0 → 2.10.3,
+  league/flysystem → patché. **`composer audit` = 0 avis.**
+- `pnpm-workspace.yaml` : `overrides: { postcss: ^8.5.23 }` (les 3 copies nested
+  8.4.31 sous next passent en 8.5.x — 2 highs + 2 moderates éliminés ; 31 → 27 vulns).
+  Note : pnpm 12 ne lit plus `pnpm.overrides` de `package.json` (workspace uniquement).
+
+### Restant (bloque `audit` CI — décision propriétaire requise)
+- `next@14.2.35` : 8 high + 2 critical (dont 2 RCE), **patchés uniquement en Next 15.5.x**.
+  Impossible à corriger sur Next 14 (ADR-003). Options : (a) job `audit` non-bloquant
+  (`continue-on-error`) + upgrade Next 15 en Phase 1 avec ADR — **recommandé** ;
+  (b) migration Next 15 immédiate (gros lot, hors Phase 0 — déconseillé).
+- `serialize-javascript@6.0.2` : 1 high, fix = 7.x (majeure, transitif workbox/build-time
+  uniquement) → même lot Next 15. `next-intl@3` : 2 moderate (sous le seuil CI) → idem.
+
+### Vérifié
+- `pnpm build` vert (SW généré, postcss 8.5.x compatible Next 14) · `pnpm lint` 0 warning ·
+  `typecheck` vert · `phpunit` 5/5 (Laravel 12.69) · `pint --test` vert.
+
+---
+
 ## [Non publié] — Lot 0-D : sécurité & versions (argon2id, CORS, PHP 8.4, Node 20)
 
 ### Contexte

@@ -13,3 +13,9 @@ packages:
 allowBuilds:
   esbuild: true
   unrs-resolver: true
+
+# postcss ≥ 8.5.23 : corrige les GHSA nested sous next@14 (file read via
+# sourceMappingURL). Les avis restants (next 14, serialize-javascript 6)
+# exigent des majeures → traités au lot Next 15 (Phase 1, cf. CHANGELOG 0-D2).
+overrides:
+  postcss: ^8.5.23
