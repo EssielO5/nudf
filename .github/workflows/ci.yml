@@ -189,12 +189,15 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────────────────
   # 4. Audit — Vulnérabilités connues (Dependabot / OSV)
-  #    Bloqueur : critical/high non résolu (ADR-003 §Sécurité)
+  #    NON-BLOQUANT (décision propriétaire 2026-10-01, lot 0-D2) : les 10
+  #    high/critical restants (next@14, serialize-javascript 6) exigent des
+  #    majeures (Next 15) → upgrade planifié Phase 1 avec ADR. Le signal reste
+  #    visible ; composer audit = 0 avis ; pnpm réduit au minimum (overrides).
   # ─────────────────────────────────────────────────────────────────────────
   audit:
     name: security-audit
     runs-on: ubuntu-latest
-    continue-on-error: false
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 

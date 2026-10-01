@@ -28,13 +28,13 @@ rouge. Lot correctif ciblé (pas de majeures).
   8.4.31 sous next passent en 8.5.x — 2 highs + 2 moderates éliminés ; 31 → 27 vulns).
   Note : pnpm 12 ne lit plus `pnpm.overrides` de `package.json` (workspace uniquement).
 
-### Restant (bloque `audit` CI — décision propriétaire requise)
-- `next@14.2.35` : 8 high + 2 critical (dont 2 RCE), **patchés uniquement en Next 15.5.x**.
-  Impossible à corriger sur Next 14 (ADR-003). Options : (a) job `audit` non-bloquant
-  (`continue-on-error`) + upgrade Next 15 en Phase 1 avec ADR — **recommandé** ;
-  (b) migration Next 15 immédiate (gros lot, hors Phase 0 — déconseillé).
-- `serialize-javascript@6.0.2` : 1 high, fix = 7.x (majeure, transitif workbox/build-time
-  uniquement) → même lot Next 15. `next-intl@3` : 2 moderate (sous le seuil CI) → idem.
+### Décision propriétaire (2026-10-01) — option (a) retenue
+- Job CI `audit` passé en **non-bloquant** (`continue-on-error: true`, signal conservé) :
+  les 10 high/critical restants exigent des majeures (Next 15, serialize-js 7).
+- Suivi : issue « Upgrade Next 15 + next-intl 4 » à créer au lot 0-E, migration en
+  Phase 1 avec ADR (ADR-003 pinne Next 14).
+- Contrainte absolue rappelée : **`main` intouchable** (ni push, ni PR, ni merge) —
+  tout se fait sur `russ_playground`, CI via `workflow_dispatch` (cf. AGENTS.md).
 
 ### Vérifié
 - `pnpm build` vert (SW généré, postcss 8.5.x compatible Next 14) · `pnpm lint` 0 warning ·

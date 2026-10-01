@@ -57,6 +57,9 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 - **Stack** : PHP 8.4 + Laravel Pint (PSR-12) · TypeScript strict · ESLint · Conventional Commits.
 - **Branches** : `feat|fix|docs|chore/<ticket>-<slug>` (ex. `feat/P1-12-menu-groupe`).
   Commits : `<type>(<scope>): <sujet>` + body si besoin.
+- **`main` intouchable** (décision propriétaire 2026-10-01, absolue, tout le plan) :
+  tout le travail se fait sur `russ_playground` ; ni push, ni PR, ni merge vers `main`.
+  La CI tourne via `workflow_dispatch` sur la branche (`gh workflow run ci.yml --ref russ_playground`).
 - **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
@@ -101,6 +104,8 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).
 - `apps/api/package.json` + Vite supprimés au lot 0-B (API pure).
 - `.nvmrc`/CI = Node 20 LTS (ADR-006, conservé au lot 0-D) ; local 24 = écart accepté.
+- Job CI `audit` en non-bloquant depuis 0-D2 : 10 high/critical (next@14,
+  serialize-js 6) incorrigibles sans majeures → upgrade Next 15 en Phase 1 + ADR.
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 
 <!-- BEGIN:turborepo-agent-rules -->
