@@ -15,6 +15,44 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot 1-API : endpoints publics découverte
+
+### Contexte
+Phase 1 (plan) : visiteur → géoloc → liste → fiche + menu. 4 modèles, 3 endpoints
+publics, seeders réalistes. Décisions validées : contrat = plan (geo sur
+`/restaurants`, menu par `{slug}`) + annexe alignée ; shared-types → 1-Web ;
+policies → T-026.
+
+### Ajouté
+- Modèles `Restaurant` (route key slug, casts, relations), `Category`, `Dish` ;
+  relation `User::restaurants()`.
+- `GET /api/v1/restaurants` (Form Request, `ST_DWithin` + tri KNN mètres, Spatie
+  whitelist filtres/tris, `{data, meta}`, `distance_m` si geo),
+  `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`
+  (`{categories: [{category, dishes}]}`) ; 404 → `RESTAURANT_NOT_FOUND`.
+- Tests : `RestaurantApiTest` (12 tests : enveloppe, pagination, filtres, tri,
+  geo mètres/tri/rayon, 6 cas 422, fiche 200/404, menu structuré) ;
+  `PostgisProximityTest` adapté (10 en zone / 12) ; trait `SeedsTestDatabase`.
+- Seeders Cotonou : 12 restos (10 ≤ 5 km + 2 hors zone), menus déterministes par
+  cuisine (prix FCFA ×100 = centimes, ADR-004), `opening_hours` format ADR-004 §4.
+
+### Modifié
+- `UserSeeder` (12 owners), `RestaurantFactory` (horaires FR).
+- `docs/annexes/endpoints-v1.md` §2 : `/nearby` fusionné, menu par `{slug}`,
+  lignes `{id}/dishes|reviews` marquées « à venir ».
+
+### Corrigé (découvertes runtime)
+- Spatie : `allowedFilters()/allowedSorts()` exigent du variadique (pas de tableau) ;
+  `defaultSort('distance')` ne résout pas les tris customs → tri défaut manuel ;
+  Spatie lit `?filter[]`, pas les params nus → pont `prepareForValidation`
+  (params contrat inchangés, whitelist serveur).
+- Données : prix seedés en FCFA au lieu de centimes (×100 appliqué).
+
+### Vérifié
+- `phpunit` 17/17 (80 assertions) · `pint --test` vert · `route:list` OK.
+
+---
+
 ## [Non publié] — Lot 0-E : suivi GitHub Issues (TASKS.md supprimé)
 
 ### Contexte

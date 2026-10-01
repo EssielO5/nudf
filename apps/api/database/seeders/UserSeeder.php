@@ -20,7 +20,7 @@ class UserSeeder extends Seeder
             ]
         );
 
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= 12; $i++) {
             User::factory()->create([
                 'name' => "Owner Restaurant $i",
                 'email' => "owner$i@restaurant.bj",

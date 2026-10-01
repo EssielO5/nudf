@@ -39,16 +39,25 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ---
 
-## 2. Restaurants (public)
+## 2. Restaurants (public) — implémentés au lot 1-API
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/restaurants` | 🔓 | `?page=&per_page=&cuisine_type=&price_range=&is_verified=1&sort=-rating,distance` 📍 | `{ data: [restaurant], meta }` |
-| GET | `/api/v1/restaurants/nearby` | 🔓 | `?lat=&lng=&radius=5000&page=&per_page=` 📍 | `{ data: [restaurant], meta }` ; tri par distance |
-| GET | `/api/v1/restaurants/{slug}` | 🔓 | — | `{ restaurant, opening_hours, ... }` |
+| GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&price_range=1..4&is_verified=` `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` présent si geo |
+| GET | `/api/v1/restaurants/{slug}` | 🔓 | — | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
+| GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | — | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
+
+Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
+`/restaurants/nearby` est **fusionnée** dans `/restaurants` (geo optionnelle) ; le
+menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits en
+`filter[]` côté serveur (whitelist stricte `cuisine_type`, `price_range`, `is_verified`).
+
+### À venir (lots suivants — contrat inchangé, non implémenté)
+
+| Méthode | Path | Auth | Query | Réponse |
+|---|---|---|---|---|
 | GET | `/api/v1/restaurants/{id}/dishes` | 🔓 | `?category_id=&is_available=1&is_featured=1&page=&per_page=` | `{ data: [dish], meta }` |
 | GET | `/api/v1/restaurants/{id}/reviews` | 🔓 | `?page=&per_page=&sort=-created_at` | `{ data: [review], meta }` |
-| GET | `/api/v1/restaurants/{id}/menu` | 🔓 | — | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
 
 ---
 

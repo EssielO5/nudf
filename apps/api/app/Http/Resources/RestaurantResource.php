@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class RestaurantResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'phone' => $this->phone,
+            'email' => $this->email,
+            'address' => $this->address,
+            'city' => $this->city,
+            'country' => $this->country,
+            'cuisine_type' => $this->cuisine_type,
+            'price_range' => $this->price_range,
+            'cover_image' => $this->cover_image,
+            'logo' => $this->logo,
+            'opening_hours' => $this->opening_hours,
+            'rating_average' => (float) $this->rating_average,
+            'rating_count' => $this->rating_count,
+            'is_verified' => (bool) $this->is_verified,
+            'is_active' => (bool) $this->is_active,
+            $this->mergeWhen(isset($this->distance_m), [
+                'distance_m' => round((float) $this->distance_m, 1),
+            ]),
+        ];
+    }
+}

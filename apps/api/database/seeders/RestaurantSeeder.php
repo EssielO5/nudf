@@ -10,65 +10,42 @@ class RestaurantSeeder extends Seeder
 {
     public function run(): void
     {
-        $owners = User::where('role', 'restaurant')->get();
+        $owners = User::where('role', 'restaurant')->orderBy('id')->get();
 
-        // Coordonnées : lon/lat Cotonou (WGS84). Stockées en geography(Point,4326)
-        // via ST_GeogFromText — distances en mètres (ADR-004, lot 0-C).
-        // Note : pas de subscription_plan ici (colonne supprimée — la donnée vit
-        // en `subscriptions.plan`, cf. PaymentSeeder).
+        // Coordonnées lon/lat WGS84 (Cotonou + environs). Stockées en
+        // geography(Point,4326) via ST_GeogFromText — distances en mètres
+        // (ADR-004, lot 0-C). Les 10 premiers sont dans un rayon de 5 km du
+        // centre (POINT 2.4357 6.3654) ; les 2 derniers hors zone (tests geo).
+        // Horaires au format ADR-004 §4. Pas de subscription_plan ici (la
+        // donnée vit en `subscriptions.plan`, cf. PaymentSeeder).
+        $hours = '{"lundi": {"open": "11:00", "close": "23:00"}, "mardi": {"open": "11:00", "close": "23:00"}, "mercredi": {"open": "11:00", "close": "23:00"}, "jeudi": {"open": "11:00", "close": "23:00"}, "vendredi": {"open": "11:00", "close": "23:00"}, "samedi": {"open": "11:00", "close": "23:00"}, "dimanche": {"open": "12:00", "close": "22:00"}}';
+
         $restaurants = [
-            [
-                'name' => 'Le Palais Béninois',
-                'slug' => 'le-palais-beninois',
-                'owner_id' => $owners->first()->id,
-                'cuisine_type' => 'Béninoise',
-                'price_range' => '3',
-                'location' => 'POINT(2.4357 6.3654)',
-            ],
-            [
-                'name' => 'Pasta Paradise',
-                'slug' => 'pasta-paradise',
-                'owner_id' => $owners->get(1)->id,
-                'cuisine_type' => 'Italienne',
-                'price_range' => '2',
-                'location' => 'POINT(2.4450 6.3700)',
-            ],
-            [
-                'name' => 'Sushis Zen',
-                'slug' => 'sushis-zen',
-                'owner_id' => $owners->get(2)->id,
-                'cuisine_type' => 'Japonaise',
-                'price_range' => '4',
-                'location' => 'POINT(2.4200 6.3500)',
-            ],
-            [
-                'name' => 'Burger King Local',
-                'slug' => 'burger-king-local',
-                'owner_id' => $owners->get(3)->id,
-                'cuisine_type' => 'Fast-food',
-                'price_range' => '1',
-                'location' => 'POINT(2.4600 6.3800)',
-            ],
-            [
-                'name' => 'L\'Art Culinaire',
-                'slug' => 'lart-culinaire',
-                'owner_id' => $owners->get(4)->id,
-                'cuisine_type' => 'Française',
-                'price_range' => '3',
-                'location' => 'POINT(2.4100 6.3400)',
-            ],
+            ['Le Palais Béninois', 'le-palais-beninois', 'Béninoise', '3', 'POINT(2.4357 6.3654)', 'Cotonou', true],
+            ['Pasta Paradise', 'pasta-paradise', 'Italienne', '2', 'POINT(2.4450 6.3700)', 'Cotonou', true],
+            ['Sushis Zen', 'sushis-zen', 'Japonaise', '4', 'POINT(2.4200 6.3500)', 'Cotonou', true],
+            ['Le Burger Cotonou', 'le-burger-cotonou', 'Fast-food', '1', 'POINT(2.4600 6.3800)', 'Cotonou', true],
+            ['L\'Art Culinaire', 'lart-culinaire', 'Française', '3', 'POINT(2.4100 6.3400)', 'Cotonou', true],
+            ['Le Teranga', 'le-teranga', 'Sénégalaise', '2', 'POINT(2.4280 6.3720)', 'Cotonou', true],
+            ['Saveurs d\'Asie', 'saveurs-dasie', 'Chinoise', '2', 'POINT(2.4520 6.3580)', 'Cotonou', true],
+            ['Le Maquis des Copains', 'le-maquis-des-copains', 'Ivoirienne', '1', 'POINT(2.4180 6.3620)', 'Cotonou', true],
+            ['La Pizzeria Roma', 'la-pizzeria-roma', 'Italienne', '3', 'POINT(2.4410 6.3490)', 'Cotonou', true],
+            ['Tacos Loco', 'tacos-loco', 'Mexicaine', '2', 'POINT(2.4300 6.3450)', 'Cotonou', false],
+            ['Le Petit Baobab', 'le-petit-baobab', 'Béninoise', '1', 'POINT(2.3800 6.4400)', 'Abomey-Calavi', true],
+            ['Chez Maman Bénin', 'chez-maman-benin', 'Béninoise', '2', 'POINT(2.3600 6.3600)', 'Ouidah', true],
         ];
 
-        foreach ($restaurants as $data) {
+        foreach ($restaurants as $index => [$name, $slug, $cuisine, $price, $point, $city, $verified]) {
             DB::table('restaurants')->insert([
-                'owner_id' => $data['owner_id'],
-                'name' => $data['name'],
-                'slug' => $data['slug'],
+                'owner_id' => $owners->get($index)->id,
+                'name' => $name,
+                'slug' => $slug,
                 'country' => 'BJ',
-                'cuisine_type' => $data['cuisine_type'],
-                'price_range' => $data['price_range'],
-                'opening_hours' => '{"mon": "08:00-22:00", "tue": "08:00-22:00", "wed": "08:00-22:00", "thu": "08:00-22:00", "fri": "08:00-22:00", "sat": "08:00-22:00", "sun": "closed"}',
-                'is_verified' => true,
+                'city' => $city,
+                'cuisine_type' => $cuisine,
+                'price_range' => $price,
+                'opening_hours' => $hours,
+                'is_verified' => $verified,
                 'is_active' => true,
                 'rating_average' => 0.00,
                 'rating_count' => 0,
@@ -77,7 +54,7 @@ class RestaurantSeeder extends Seeder
             ]);
 
             $restaurantId = DB::getPdo()->lastInsertId();
-            DB::statement('UPDATE restaurants SET location = ST_GeogFromText(?) WHERE id = ?', [$data['location'], $restaurantId]);
+            DB::statement('UPDATE restaurants SET location = ST_GeogFromText(?) WHERE id = ?', [$point, $restaurantId]);
         }
     }
 }

@@ -2,30 +2,27 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Lot 0-C (plan_test.md §0.7) : la base DOIT être exécutable et PostGIS correct.
+ * Lot 0-C (plan_test.md §0.7), MAJ lot 1-API (12 restos seedés, 10 en zone).
  *
  * Prérequis : base de test dédiée `nudutin_test` (cf. phpunit.xml), créée une fois via :
  *     docker compose exec postgres psql -U nudutin -d postgres -c "CREATE DATABASE nudutin_test;"
- * Le setUp migre (SANS fresh, consigne projet) + seed si vide — rejouable à volonté.
  */
 class PostgisProximityTest extends TestCase
 {
+    use SeedsTestDatabase;
+
     private const COTONOU = 'POINT(2.4357 6.3654)'; // lon/lat WGS84.
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        Artisan::call('migrate', ['--force' => true]);
-
-        if (DB::table('restaurants')->count() === 0) {
-            Artisan::call('db:seed', ['--force' => true]);
-        }
+        $this->migrateAndSeedOnce();
     }
 
     public function test_postgis_extension_is_available(): void
@@ -56,12 +53,18 @@ class PostgisProximityTest extends TestCase
             [self::COTONOU, self::COTONOU]
         );
 
-        // Les 5 seedés sont dans un rayon de 5 km ; le 1er est au point exact.
-        $this->assertCount(5, $rows);
+        // 10 seedés dans un rayon de 5 km (2 hors zone) ; le 1er au point exact.
+        $this->assertCount(10, $rows);
         $this->assertSame('le-palais-beninois', $rows[0]->slug);
         $this->assertEqualsWithDelta(0.0, (float) $rows[0]->m, 0.1);
 
+        $distances = array_map(fn ($row) => (float) $row->m, $rows);
+        $sorted = $distances;
+        sort($sorted);
+        $this->assertSame($sorted, $distances);
+
         // Garde-fou unités : en geometry (degrés), la distance max serait < 1.
-        $this->assertGreaterThan(1000, (float) $rows[count($rows) - 1]->m);
+        $this->assertGreaterThan(1000, end($distances));
+        $this->assertLessThan(5000, end($distances));
     }
 }

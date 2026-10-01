@@ -23,7 +23,7 @@ class RestaurantFactory extends Factory
             'price_range' => fake()->randomElement(['1', '2', '3', '4']),
             'cover_image' => null,
             'logo' => null,
-            'opening_hours' => '{"mon": "08:00-22:00", "tue": "08:00-22:00", "wed": "08:00-22:00", "thu": "08:00-22:00", "fri": "08:00-22:00", "sat": "08:00-22:00", "sun": "closed"}',
+            'opening_hours' => '{"lundi": {"open": "11:00", "close": "23:00"}, "mardi": {"open": "11:00", "close": "23:00"}, "mercredi": {"open": "11:00", "close": "23:00"}, "jeudi": {"open": "11:00", "close": "23:00"}, "vendredi": {"open": "11:00", "close": "23:00"}, "samedi": {"open": "11:00", "close": "23:00"}, "dimanche": {"open": "12:00", "close": "22:00"}}',
             'is_verified' => fake()->boolean(80),
             'is_active' => true,
             'rating_average' => fake()->randomFloat(2, 0, 5),
