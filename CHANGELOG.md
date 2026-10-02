@@ -15,6 +15,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Suivi : CI rangée (2026-10-02)
+
+Décision propriétaire : plus de runs CI pour l'instant (3 runs verts sur
+`russ_playground`). `workflow_dispatch` **commenté** dans `ci.yml` (réactiver en
+décommentant) ; aucun trigger `push` — les pushs ne déclenchent rien, `main`
+jamais touché. `pull_request` conservé (inopérant sans PR).
+
+---
+
 ## [Non publié] — Lot 1-API : endpoints publics découverte
 
 ### Contexte

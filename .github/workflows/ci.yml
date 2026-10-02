@@ -11,7 +11,11 @@ name: ci
 on:
   pull_request:
     branches: [main, develop]
-  workflow_dispatch:
+  # workflow_dispatch DÉSACTIVÉ le 2026-10-02 (décision propriétaire : CI rangée
+  # après 3 runs verts sur russ_playground). Pour relancer : décommenter puis
+  # `gh workflow run ci.yml --ref russ_playground`.
+  # NOTE : aucun trigger `push` — les pushs (y compris sur russ_playground)
+  # ne déclenchent jamais la CI.
 
 # Annulation auto des exécutions antérieures sur la même PR
 concurrency:

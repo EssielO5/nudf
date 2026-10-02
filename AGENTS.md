@@ -59,7 +59,9 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   Commits : `<type>(<scope>): <sujet>` + body si besoin.
 - **`main` intouchable** (décision propriétaire 2026-10-01, absolue, tout le plan) :
   tout le travail se fait sur `russ_playground` ; ni push, ni PR, ni merge vers `main`.
-  La CI tourne via `workflow_dispatch` sur la branche (`gh workflow run ci.yml --ref russ_playground`).
+  La CI est **rangée** depuis le 2026-10-02 (`workflow_dispatch` commenté dans
+  `ci.yml` après 3 runs verts — les pushs ne déclenchent rien ; réactiver en
+  décommentant).
 - **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
@@ -91,7 +93,8 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 ## 5. Definition of Done (par lot)
 
 1. Tests ajoutés ou mis à jour, verts en local (`vendor/bin/phpunit`, `pnpm --filter web …`).
-2. CI verte sur le périmètre du lot (déclencheurs resserrés PR + `workflow_dispatch` au lot 0-B).
+2. CI verte sur le périmètre du lot (déclencheurs resserrés au lot 0-B ; `workflow_dispatch`
+   désactivé le 2026-10-02 — CI relancée manuellement sur demande).
 3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
 4. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
 5. Commit unique du lot + rapport **fait / bloqué / reste**.
