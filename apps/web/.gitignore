@@ -44,3 +44,8 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright (lot 1-Tests) — rapports locaux, jamais commités
+test-results/
+playwright-report/
+playwright/.cache/

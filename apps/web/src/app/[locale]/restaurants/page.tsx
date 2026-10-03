@@ -19,6 +19,11 @@ function first(
   return Array.isArray(value) ? value[0] : value;
 }
 
+// Données de découverte : toujours rendues à la demande (pas de prerender).
+// Sans cela, `next build` appellerait l'API au build (CI sans API = échec)
+// et figerait la liste (contraire à l'objectif « fraîcheur »).
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {

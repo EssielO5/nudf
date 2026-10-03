@@ -49,6 +49,13 @@ pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexed
 pnpm --filter web build
 ```
 
+E2E Playwright (lot 1-Tests, via `npx` — pas de dépendance workspace tant que
+pnpm est bloqué) : API + web allumés, puis depuis `apps/web`
+(`NODE_PATH` vers le cache npx pour résoudre `@playwright/test`,
+navigateur = Edge installé via `channel: msedge`, cf. `playwright.config.ts`) :
+`npx -y @playwright/test@1.63.0 test`. **Hygiène obligatoire** : tuer tout
+occupant de `:3000` avant (sinon un serveur zombie fausse les runs).
+
 Scripts racine `pnpm build|lint|test|dev` (turbo, installé au lot 0-B).
 Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) — lot 0-E.
 

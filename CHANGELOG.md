@@ -24,6 +24,34 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Lot 1-Tests : E2E Playwright + Lighthouse + durcissement
+
+### Contexte
+Acceptation Phase 1 : parcours complet + Lighthouse ≥ 90 mobile. Correctifs
+préalables intégrés : page liste `force-dynamic` (build sans API prouvé :
+`next build` vert postgres arrêté), README `shared-types` réécrit.
+
+### Ajouté
+- `apps/web/playwright.config.ts` + `apps/web/e2e/journey.spec.ts` (2 tests :
+  accueil → géoloc mockée → liste triée → fiche → menu ; fallback ville).
+  Playwright 1.63.0 via `npx` (pas de dep workspace, pnpm bloqué), navigateur =
+  Edge installé (`channel: msedge`), `tsconfig` exclut `e2e/` (résolution npx).
+
+### Vérifié
+- **E2E 2/2 verts** (Edge headless réel).
+- **Lighthouse 13.5.0 mobile** (via `CHROME_PATH`=Edge) : accueil
+  99/93/96/100, fiche 91/94/96/100 (perf/a11y/best-practices/seo — tous ≥ 90).
+
+### Incidents (transparence)
+- `channel: msedge` ignoré si on lance depuis la racine (config non trouvée →
+  Chromium fantôme) : **toujours lancer depuis `apps/web`**.
+- Serveurs zombies sur `:3000` faussent les runs (anciens `next start` survivants)
+  → hygiène par port avant/après (cf. AGENTS.md).
+- `getByText(/FCFA/)` matche 8 plats (strict violation) → `.first()` ; le reste
+  était du flakiness environnemental, pas un bug applicatif.
+
+---
+
 ## [Non publié] — Lot 1-Web : découverte web (liste, fiche, menu)
 
 ### Contexte
