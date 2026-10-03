@@ -1,0 +1,98 @@
+import { z } from "zod";
+
+/**
+ * Contrat des 3 endpoints publics v1 (cf. docs/annexes/endpoints-v1.md §2).
+ * Source unique côté front : toute réponse API est validée par ces schémas.
+ */
+
+export const OpeningHoursSchema = z.record(
+  z.object({
+    open: z.string().nullable(),
+    close: z.string().nullable(),
+  }),
+);
+export type OpeningHours = z.infer<typeof OpeningHoursSchema>;
+
+export const RestaurantSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  country: z.string(),
+  cuisine_type: z.string().nullable(),
+  price_range: z.string().nullable(),
+  cover_image: z.string().nullable(),
+  logo: z.string().nullable(),
+  opening_hours: OpeningHoursSchema.nullable(),
+  rating_average: z.number(),
+  rating_count: z.number(),
+  is_verified: z.boolean(),
+  is_active: z.boolean(),
+  distance_m: z.number().optional(),
+});
+export type Restaurant = z.infer<typeof RestaurantSchema>;
+
+export const PaginationMetaSchema = z.object({
+  current_page: z.number(),
+  total: z.number(),
+  per_page: z.number(),
+  last_page: z.number(),
+});
+export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
+
+export const RestaurantListResponseSchema = z.object({
+  data: z.array(RestaurantSchema),
+  meta: PaginationMetaSchema,
+});
+export type RestaurantListResponse = z.infer<typeof RestaurantListResponseSchema>;
+
+export const RestaurantDetailResponseSchema = z.object({
+  restaurant: RestaurantSchema,
+});
+export type RestaurantDetailResponse = z.infer<typeof RestaurantDetailResponseSchema>;
+
+export const CategorySchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  description: z.string().nullable(),
+  display_order: z.number(),
+});
+export type Category = z.infer<typeof CategorySchema>;
+
+export const DishSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  description: z.string().nullable(),
+  /** Centimes XOF (ADR-004). */
+  price: z.number().int(),
+  image: z.string().nullable(),
+  ingredients: z.array(z.string()),
+  allergens: z.array(z.string()),
+  is_available: z.boolean(),
+  is_featured: z.boolean(),
+  preparation_time: z.number().nullable(),
+});
+export type Dish = z.infer<typeof DishSchema>;
+
+export const MenuResponseSchema = z.object({
+  categories: z.array(
+    z.object({
+      category: CategorySchema,
+      dishes: z.array(DishSchema),
+    }),
+  ),
+});
+export type MenuResponse = z.infer<typeof MenuResponseSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

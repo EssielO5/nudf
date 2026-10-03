@@ -43,7 +43,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&price_range=1..4&is_verified=` `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` présent si geo |
+| GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&city=&price_range=1..4&is_verified=` `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` présent si geo |
 | GET | `/api/v1/restaurants/{slug}` | 🔓 | — | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
 | GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | — | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
 

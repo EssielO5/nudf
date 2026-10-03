@@ -58,6 +58,18 @@ class RestaurantApiTest extends TestCase
             ->assertJsonCount(3, 'data');
     }
 
+    public function test_list_filters_by_city(): void
+    {
+        $this->getJson('/api/v1/restaurants?city=Cotonou')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 10);
+
+        $this->getJson('/api/v1/restaurants?city=Ouidah')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonFragment(['slug' => 'chez-maman-benin']);
+    }
+
     public function test_list_filters_by_verified(): void
     {
         $this->getJson('/api/v1/restaurants?is_verified=0')

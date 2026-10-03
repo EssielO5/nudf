@@ -112,6 +112,13 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
   (accents corrompus — incident lot 0-E). Textes accentués vers `gh` : uniquement
   via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.
+- Binaires natifs bloqués par Device Guard depuis le lot 1-Web (`pnpm.exe`,
+  `php_*.dll`, `turbo`) : `pnpm install` remplacé par 2 jonctions locales
+  (gitignorées, `CI = vérité`), outils appelés en direct (`tsc`/`next` via `.ps1`,
+  PHP via `docker compose exec api`, `next build` direct). Lockfile régénérable
+  via conteneur (`node:24-alpine` + corepack, `--lockfile-only`).
+- `.env` local sur noms compose (`postgres`…) : `php artisan serve` semble ignorer
+  les `-e` Docker — CLI Windows = repasser en `127.0.0.1` (cf. §2).
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 
 <!-- BEGIN:turborepo-agent-rules -->

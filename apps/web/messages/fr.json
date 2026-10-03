@@ -1,6 +1,49 @@
 {
   "Home": {
     "title": "Nùdutin",
-    "subtitle": "Découvrez les restaurants autour de vous et commandez en quelques clics."
+    "subtitle": "Découvrez les restaurants autour de vous.",
+    "cta_geo": "Restaurants à proximité",
+    "geo_loading": "Localisation en cours…",
+    "geo_denied_hint": "Géolocalisation refusée ou indisponible — saisissez une ville ci-dessous.",
+    "geo_unsupported": "Ce navigateur ne gère pas la géolocalisation.",
+    "city_label": "Ville ou quartier",
+    "city_placeholder": "Ex. Cotonou",
+    "city_submit": "Rechercher",
+    "cta_all": "Voir tous les restaurants"
+  },
+  "Restaurants": {
+    "title": "Restaurants",
+    "results": "{count, plural, one {# restaurant trouvé} other {# restaurants trouvés}}",
+    "filter_cuisine": "Cuisine",
+    "filter_cuisine_all": "Toutes",
+    "filter_price": "Prix",
+    "filter_price_all": "Tous",
+    "filter_city": "Ville",
+    "sort_label": "Trier",
+    "sort_rating": "Mieux notés",
+    "sort_name": "Nom",
+    "sort_distance": "Distance",
+    "apply": "Filtrer",
+    "empty_title": "Aucun restaurant trouvé",
+    "empty_hint": "Élargissez le rayon ou modifiez les filtres.",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "page_of": "Page {page} sur {pages}",
+    "verified": "Établissement vérifié",
+    "menu_title": "Menu",
+    "unavailable": "Indisponible",
+    "opening_hours": "Horaires d'ouverture",
+    "phone": "Téléphone",
+    "address": "Adresse"
+  },
+  "Error": {
+    "title": "Quelque chose s'est mal passé",
+    "message": "La page n'a pas pu se charger. Vérifiez que l'API est démarrée puis réessayez.",
+    "retry": "Réessayer"
+  },
+  "NotFound": {
+    "title": "Page introuvable",
+    "message": "Ce restaurant n'existe pas ou plus.",
+    "home": "Retour à l'accueil"
   }
 }

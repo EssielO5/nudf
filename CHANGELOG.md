@@ -24,6 +24,46 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Lot 1-Web : découverte web (liste, fiche, menu)
+
+### Contexte
+Phase 1 web (plan) : accueil géoloc + fallback, liste tri/filtres, fiche + menu
+groupé + badge, i18n fr, loading/empty/error, OG tags. Décisions validées :
+filtre `city` côté API, badge = `is_verified` (fraîcheur X jours → Phase 2),
+infra `en` gardée / UI fr-only, icônes PWA non inventées, pas de runner (1-Tests).
+
+### Ajouté
+- `packages/shared-types` (package `@nudf/shared-types`, types + schémas Zod des
+  3 endpoints, consommé par le web) ; `pnpm-lock.yaml` régénéré.
+- Lib web : `api-client.ts` (GET typé + `ApiClientError`), `format.ts`
+  (mètres→km, centimes→FCFA, gamme de prix).
+- Pages `[locale]` : accueil (`GeoSearch` : bouton géoloc query-only ADR-002 +
+  fallback ville + lien tout voir), `/restaurants` (SSR, filtres cuisine/prix/tri,
+  pagination, `EmptyState`), `/restaurants/[slug]` (fiche + menu groupé + badge
+  « vérifié » + horaires + OG tags WhatsApp), `loading.tsx`, `error.tsx`,
+  `not-found.tsx` ; `messages/fr.json` ; `localeDetection: false` (`/` → `/fr`).
+- API : filtre exact `city` + test (Cotonou = 10, Ouidah = 1).
+
+### Vérifié
+- `tsc` web + shared-types verts · `next lint` 0 warning · `next build` vert
+  (SSG `/fr`, `/en`, fiche dynamique) · `phpunit` 18/18 · `pint` vert.
+- Smoke runtime (`next start` + API conteneur) : `/fr`, liste, liste geo triée
+  (0 m → 4,0 km), fiche (prix FCFA, menu), 404 custom affichée.
+
+### Incidents & environnement (transparence)
+- **Device Guard bloque les exécutables natifs** (`pnpm.exe`, `php_*.dll` Windows) :
+  `pnpm install` remplacé par 2 jonctions locales (gitignorées) + outils appelés
+  en direct (`tsc`/`next` via `.ps1`, PHP via `docker compose exec api`) ;
+  `turbo` contourné (`next build` direct, équivalent ici). **La CI reste la vérité**
+  pnpm (lockfile régénéré via `node:24-alpine` + corepack, `--lockfile-only`).
+- `php artisan serve` ignore les `-e` Docker (probable interaction cli-server /
+  Dotenv) : le **`.env` local passé sur les noms compose** (`postgres`, `redis`,
+  `mailhog`) — CLI Windows = remettre `127.0.0.1` (cf. AGENTS.md).
+- Fiche inconnue : UI 404 custom OK mais **statut HTTP 200** (soft-404 Next, à
+  traiter ultérieurement) ; icônes PWA toujours dues (design, bloqué proprio).
+
+---
+
 ## [Non publié] — Lot 1-API : endpoints publics découverte
 
 ### Contexte

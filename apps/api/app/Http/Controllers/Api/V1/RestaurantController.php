@@ -56,6 +56,7 @@ class RestaurantController extends Controller
             ->allowedFilters(
                 AllowedFilter::exact('cuisine_type'),
                 AllowedFilter::exact('price_range'),
+                AllowedFilter::exact('city'),
                 AllowedFilter::callback('is_verified', fn ($query, $value) => $query->where('is_verified', filter_var($value, FILTER_VALIDATE_BOOLEAN))),
             )
             ->allowedSorts(...$sorts)

@@ -21,11 +21,11 @@ class ListRestaurantsRequest extends FormRequest
 
         // Contrat public = params nus (?cuisine_type=) ; Spatie lit ?filter[]=.
         // Traduction interne (un éventuel bag `filter` client est ignoré :
-        // seuls les 3 filtres whitelistés du contrôleur existent).
+        // seuls les 4 filtres whitelistés du contrôleur existent).
         $this->offsetUnset('filter');
 
         $filters = [];
-        foreach (['cuisine_type', 'price_range', 'is_verified'] as $key) {
+        foreach (['cuisine_type', 'price_range', 'city', 'is_verified'] as $key) {
             if ($this->filled($key)) {
                 $filters[$key] = $this->input($key);
             }
@@ -53,6 +53,7 @@ class ListRestaurantsRequest extends FormRequest
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
             'radius' => ['nullable', 'integer', 'min:100', 'max:50000'],
             'cuisine_type' => ['nullable', 'string', 'max:80'],
+            'city' => ['nullable', 'string', 'max:120'],
             'price_range' => ['nullable', Rule::in(['1', '2', '3', '4'])],
             'is_verified' => ['nullable', 'boolean'],
             'sort' => [
