@@ -28,6 +28,12 @@ class RestaurantController extends Controller
                 ->whereRaw('ST_DWithin(location, ST_GeogFromText(?), ?)', [$point, (int) $request->input('radius')]);
         }
 
+        // Filtre « menus à jour » (ADR-010) : vérifié il y a ≤ 7 jours.
+        if (filter_var($request->input('fresh', false), FILTER_VALIDATE_BOOLEAN)) {
+            $base->whereNotNull('menu_updated_at')
+                ->where('menu_updated_at', '>=', now()->subDays(7));
+        }
+
         $sorts = [
             AllowedSort::field('rating', 'rating_average'),
             AllowedSort::field('name', 'name'),

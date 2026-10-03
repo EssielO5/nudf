@@ -32,6 +32,8 @@ export const RestaurantSchema = z.object({
   rating_count: z.number(),
   is_verified: z.boolean(),
   is_active: z.boolean(),
+  menu_updated_at: z.string().nullable(),
+  freshness_days: z.number().nullable(),
   distance_m: z.number().optional(),
 });
 export type Restaurant = z.infer<typeof RestaurantSchema>;

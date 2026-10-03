@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\RestaurateurController;
 use Illuminate\Support\Facades\Route;
 
 // API publique v1 — découverte (contrat : docs/annexes/endpoints-v1.md).
@@ -12,4 +13,15 @@ Route::prefix('v1')->group(function (): void {
     Route::get('restaurants/{slug}/menu', [RestaurantController::class, 'menu'])
         ->where('slug', '[A-Za-z0-9\-]+')
         ->name('api.v1.restaurants.menu');
+});
+
+// Lien magique restaurateur (ADR-010) : routes signées à expiration,
+// sans compte. Liens générés via `php artisan restaurant:link {slug}`.
+Route::prefix('v1/r')->middleware('signed')->group(function (): void {
+    Route::post('verify/{restaurant}', [RestaurateurController::class, 'verifyToday'])
+        ->where('restaurant', '[A-Za-z0-9\-]+')
+        ->name('api.v1.r.verify');
+    Route::patch('verify/{restaurant}/dishes/{dish}', [RestaurateurController::class, 'toggleDish'])
+        ->where(['restaurant' => '[A-Za-z0-9\-]+', 'dish' => '[0-9]+'])
+        ->name('api.v1.r.toggle-dish');
 });

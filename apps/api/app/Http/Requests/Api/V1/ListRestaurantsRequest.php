@@ -54,6 +54,7 @@ class ListRestaurantsRequest extends FormRequest
             'radius' => ['nullable', 'integer', 'min:100', 'max:50000'],
             'cuisine_type' => ['nullable', 'string', 'max:80'],
             'city' => ['nullable', 'string', 'max:120'],
+            'fresh' => ['nullable', 'boolean'],
             'price_range' => ['nullable', Rule::in(['1', '2', '3', '4'])],
             'is_verified' => ['nullable', 'boolean'],
             'sort' => [

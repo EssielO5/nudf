@@ -31,6 +31,10 @@ class RestaurantResource extends JsonResource
             'rating_count' => $this->rating_count,
             'is_verified' => (bool) $this->is_verified,
             'is_active' => (bool) $this->is_active,
+            'menu_updated_at' => $this->menu_updated_at?->toISOString(),
+            'freshness_days' => $this->menu_updated_at !== null
+                ? (int) abs(now()->diffInDays($this->menu_updated_at))
+                : null,
             $this->mergeWhen(isset($this->distance_m), [
                 'distance_m' => round((float) $this->distance_m, 1),
             ]),

@@ -47,6 +47,10 @@ export function RestaurantFilters(): React.JSX.Element {
       }
     }
 
+    if (form.get("fresh") === "1") {
+      next.set("fresh", "1");
+    }
+
     const query = next.toString();
     router.push(query !== "" ? `${pathname}?${query}` : pathname);
   };
@@ -102,6 +106,16 @@ export function RestaurantFilters(): React.JSX.Element {
             <option value="distance">{t("sort_distance")}</option>
           ) : null}
         </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="fresh"
+          value="1"
+          defaultChecked={searchParams.get("fresh") === "1"}
+          className="h-4 w-4"
+        />
+        {t("filter_fresh")}
       </label>
       <Button type="submit">{t("apply")}</Button>
     </form>

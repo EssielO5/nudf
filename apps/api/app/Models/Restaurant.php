@@ -41,6 +41,7 @@ class Restaurant extends Model
             'is_active' => 'boolean',
             'rating_average' => 'float',
             'rating_count' => 'integer',
+            'menu_updated_at' => 'datetime',
         ];
     }
 

@@ -43,7 +43,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&city=&price_range=1..4&is_verified=` `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` présent si geo |
+| GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&city=&price_range=1..4&is_verified=&fresh=` (menus à jour, ≤ 7 j) `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` + `freshness_days` présents si dispo |
 | GET | `/api/v1/restaurants/{slug}` | 🔓 | — | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
 | GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | — | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
 
@@ -58,6 +58,17 @@ menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits
 |---|---|---|---|---|
 | GET | `/api/v1/restaurants/{id}/dishes` | 🔓 | `?category_id=&is_available=1&is_featured=1&page=&per_page=` | `{ data: [dish], meta }` |
 | GET | `/api/v1/restaurants/{id}/reviews` | 🔓 | `?page=&per_page=&sort=-created_at` | `{ data: [review], meta }` |
+
+---
+
+## 9. Lien magique restaurateur (ADR-010, lot fraîcheur)
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j) | — | `{ restaurant }` (`menu_updated_at` = maintenant) |
+| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée) | — | `{ dish }` (`is_available` inversé) ; 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
+
+Signature invalide ou expirée → 403. Liens générés via `php artisan restaurant:link {slug}` (distribution manuelle, onboarding concierge).
 
 ---
 

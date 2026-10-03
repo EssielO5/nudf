@@ -9,6 +9,7 @@ import {
 import { ApiClientError, apiGet } from "@/lib/api-client";
 import { formatDistance, formatPriceFcfa } from "@/lib/format";
 import { priceRangeLabel } from "@/lib/format";
+import { FreshnessBadge } from "@/components/freshness-badge";
 
 interface RestaurantPageProps {
   params: { locale: string; slug: string };
@@ -87,6 +88,7 @@ export default async function RestaurantPage({
           <h1 className="text-3xl font-bold tracking-tight">
             {restaurant.name}
           </h1>
+          <FreshnessBadge days={restaurant.freshness_days} />
           {restaurant.is_verified ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground">
               <BadgeCheck size={14} aria-hidden />

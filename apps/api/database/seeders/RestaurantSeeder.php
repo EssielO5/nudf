@@ -16,8 +16,12 @@ class RestaurantSeeder extends Seeder
         // geography(Point,4326) via ST_GeogFromText — distances en mètres
         // (ADR-004, lot 0-C). Les 10 premiers sont dans un rayon de 5 km du
         // centre (POINT 2.4357 6.3654) ; les 2 derniers hors zone (tests geo).
-        // Horaires au format ADR-004 §4. Pas de subscription_plan ici (la
-        // donnée vit en `subscriptions.plan`, cf. PaymentSeeder).
+        // Horaires au format ADR-004 §4. Pas de subscription_plan ici (colonne
+        // supprimée — la donnée vit en `subscriptions.plan`, cf. PaymentSeeder).
+        // Fraîcheur de démo (ADR-010) : 4 frais (2 j), 4 à 9 j, 2 à 20 j,
+        // 2 jamais vérifiés (NULL). Les tests normalisent ces dates.
+        $staleDays = [2, 2, 2, 2, 9, 9, 9, 9, 20, 20, null, null];
+
         $hours = '{"lundi": {"open": "11:00", "close": "23:00"}, "mardi": {"open": "11:00", "close": "23:00"}, "mercredi": {"open": "11:00", "close": "23:00"}, "jeudi": {"open": "11:00", "close": "23:00"}, "vendredi": {"open": "11:00", "close": "23:00"}, "samedi": {"open": "11:00", "close": "23:00"}, "dimanche": {"open": "12:00", "close": "22:00"}}';
 
         $restaurants = [
@@ -49,6 +53,7 @@ class RestaurantSeeder extends Seeder
                 'is_active' => true,
                 'rating_average' => 0.00,
                 'rating_count' => 0,
+                'menu_updated_at' => $staleDays[$index] === null ? null : now()->subDays($staleDays[$index]),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import type { Restaurant } from "@nudf/shared-types";
 import { formatDistance } from "@/lib/format";
 import { priceRangeLabel } from "@/lib/format";
+import { FreshnessBadge } from "@/components/freshness-badge";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -30,6 +31,7 @@ export function RestaurantCard({
         <h2 className="text-lg font-semibold leading-tight">
           {restaurant.name}
         </h2>
+        <FreshnessBadge days={restaurant.freshness_days} />
         {restaurant.is_verified ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground">
             <BadgeCheck size={14} aria-hidden />

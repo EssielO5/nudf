@@ -34,6 +34,38 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Lot fraîcheur Phase 2 (TDD strict)
+
+### Contexte
+ADR-010 : `menu_updated_at`, badge, filtre, lien magique, relances J+7/J+14.
+**TDD strict** (règle 2026-10-03) : 9 tests écrits avant le code (rouge :
+6 erreurs + 3 échecs), puis implémentation → vert.
+
+### Ajouté
+- Migration `restaurants.menu_updated_at` (NULLABLE + index, additive).
+- `POST /api/v1/r/verify/{slug}` (pose maintenant) + `PATCH .../dishes/{dish}`
+  (toggle dispo, 422 `DISH_NOT_OWNED_BY_RESTAURANT`) — routes **signées** 30 j ;
+  `restaurant:link` (génère le lien) ; `restaurants:remind-stale` (J+7 rappel /
+  J+14 relance, schedule quotidien 08h) + `MenuStaleReminder` (sans Blade).
+- API : filtre `fresh=1` (≤ 7 j), champs `menu_updated_at` + `freshness_days` ;
+  `FreshnessBadge` web (vert ≤ 7 j, orange 8–30 j) sur cartes + fiche ;
+  case « Menus à jour » ; `freshness` ICU ; assertion E2E badge.
+- Seeders : dates échelonnées déterministes (4×2 j, 4×9 j, 2×20 j, 2×NULL).
+
+### Corrigé (découvertes runtime, transparente)
+- Carbon 3 renvoie des diffs **signés en float** (`-2.0`, `-1e-6`) →
+  `(int) abs(...)` dans la Resource.
+- Tests sensibles au vieillissement du seed → dates **normalisées en setUp**
+  (déterministes à chaque run).
+- `php artisan` Windows inutilisable (Device Guard) → tout PHP via
+  `docker compose exec api` ; DB dev repartie à blanc (autorisé).
+
+### Vérifié
+- `phpunit` 27/27 (110 assertions) · `pint` vert · `tsc` ×2 + `lint` verts ·
+  `next build` vert · **E2E 2/2** (badge inclus).
+
+---
+
 ## [Non publié] — Lot ADR-010 : fraîcheur des menus
 
 Décision propriétaire (plan Phase 2) : `DECISIONS/ADR-010-fraicheur-menus.md`
