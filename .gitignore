@@ -124,3 +124,9 @@ examples/
 *.pid.lock
 .pnp.*
 .yarn/
+
+# ----- Playwright (lots 1-Tests+) : rapports locaux, jamais commités -----
+# (doublonne apps/web/.gitignore : couvre aussi les lancements depuis la racine)
+test-results/
+playwright-report/
+playwright/.cache/

@@ -56,6 +56,11 @@ navigateur = Edge installé via `channel: msedge`, cf. `playwright.config.ts`) :
 `npx -y @playwright/test@1.63.0 test`. **Hygiène obligatoire** : tuer tout
 occupant de `:3000` avant (sinon un serveur zombie fausse les runs).
 
+Lighthouse mobile (même prérequis serveurs, Edge via `CHROME_PATH`) :
+`npx -y lighthouse@13.5.0 <url> --locale=fr-FR --output=json --quiet
+--chrome-flags="--headless=new --no-sandbox"`.
+Seuil Phase 1 : ≥ 90 (perf/a11y/best-practices/seo).
+
 Scripts racine `pnpm build|lint|test|dev` (turbo, installé au lot 0-B).
 Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) — lot 0-E.
 

@@ -24,6 +24,15 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Purge post-1-Tests
+
+- `.gitignore` racine : couvre aussi `test-results/` (lancements depuis la racine).
+- `AGENTS.md` : procédure E2E + Lighthouse (`--locale=fr-FR`) rejouables.
+- `@playwright/test` épinglé en devDependency web (`1.63.0` exact, lockfile
+  régénéré via conteneur — local : toujours `npx` tant que pnpm est bloqué).
+
+---
+
 ## [Non publié] — Lot 1-Tests : E2E Playwright + Lighthouse + durcissement
 
 ### Contexte
