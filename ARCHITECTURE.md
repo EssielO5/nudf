@@ -97,6 +97,7 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 - [ADR-006 — Monorepo & CI/CD](./DECISIONS/ADR-006-monorepo-cicd.md)
 - [ADR-007 — Sécurité](./DECISIONS/ADR-007-architecture-securite.md) · [ADR-007a — Auth](./DECISIONS/ADR-007a-authentification-autorisation.md) · [ADR-007b — Secrets](./DECISIONS/ADR-007b-chiffrement-secrets-audit-backups.md)
 - [ADR-009 — Simplification gouvernance](./DECISIONS/ADR-009-simplification-gouvernance.md) *(Accepté)*
+- [ADR-010 — Fraîcheur des menus](./DECISIONS/ADR-010-fraicheur-menus.md) *(Accepté)*
 
 ---
 

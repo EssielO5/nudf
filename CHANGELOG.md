@@ -24,6 +24,16 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Suivi : TDD/SDD + ADR-010 en ARCHITECTURE
+
+- `ARCHITECTURE.md` §5 : ligne ADR-010 ajoutée (liste complète à nouveau).
+- `AGENTS.md` §3 + DoD : **TDD toujours** (test avant code, rouge → vert →
+  refactor, aucun lot sans tests verts) et **SDD = document du propriétaire**
+  (2026-10-03) — l'agent n'invente jamais de spec : sans SDD clair, il rappelle
+  au propriétaire de le fournir et attend.
+
+---
+
 ## [Non publié] — Lot ADR-010 : fraîcheur des menus
 
 Décision propriétaire (plan Phase 2) : `DECISIONS/ADR-010-fraicheur-menus.md`

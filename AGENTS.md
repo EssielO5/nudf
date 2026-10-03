@@ -76,6 +76,13 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   `ci.yml` après 3 runs verts — les pushs ne déclenchent rien ; réactiver en
   décommentant).
 - **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
+- **TDD, toujours** (décision propriétaire 2026-10-03) : test écrit AVANT le code,
+  cycle rouge → vert → refactor ; toute spec/issue inclut ses critères de test ;
+  aucun lot sans tests verts.
+- **SDD = document du propriétaire, jamais de l'agent** (2026-10-03) : avant toute
+  grosse tâche, exiger une spec claire (ADR, annexe, issue avec critères). Si elle
+  manque, **rappeler au propriétaire de fournir le SDD et attendre** — ne jamais
+  l'inventer à sa place.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
      (restaurants, commandes…), pas par couche technique ; ajouter plutôt que déformer l'existant.
@@ -105,7 +112,8 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 
 ## 5. Definition of Done (par lot)
 
-1. Tests ajoutés ou mis à jour, verts en local (`vendor/bin/phpunit`, `pnpm --filter web …`).
+1. Tests **écrits avant le code** (TDD, toujours : rouge → vert → refactor), verts
+   en local (`vendor/bin/phpunit`, `pnpm --filter web …`) ; critères de test dans chaque spec/issue.
 2. CI verte sur le périmètre du lot (déclencheurs resserrés au lot 0-B ; `workflow_dispatch`
    désactivé le 2026-10-02 — CI relancée manuellement sur demande).
 3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
