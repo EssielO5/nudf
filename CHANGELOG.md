@@ -24,6 +24,19 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Lot ADR-010 : fraîcheur des menus
+
+Décision propriétaire (plan Phase 2) : `DECISIONS/ADR-010-fraicheur-menus.md`
+(**Accepté**, ~500 mots) — colonne `restaurants.menu_updated_at` (TIMESTAMP
+NULLABLE, migration additive, ADR-004 intact), posée uniquement par action
+restaurateur ; badge « il y a X jours » (vert ≤ 7 j, orange 8–30 j) ; filtre
+`fresh=1` (≤ 7 j) ; lien magique 30 j (vérifié aujourd'hui + toggle plat) ;
+relances J+7/J+14 ; mini-stats et bot WhatsApp reportés ; hors-scopes listés
+(livraison, fidélité, multi-villes, en, natif, admin, paiement prod).
+Restes Phase 2 : ADR modèle éco + hors-scopes, puis lots d'implémentation.
+
+---
+
 ## [Non publié] — Purge post-1-Tests
 
 - `.gitignore` racine : couvre aussi `test-results/` (lancements depuis la racine).

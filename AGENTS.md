@@ -29,6 +29,7 @@ Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 · pnpm 12.8 �
 
 ```powershell
 docker compose up -d                 # postgres:5432, redis:6379, mailhog:1025/8025
+docker compose down                # arrêt (données conservées) ; down -v = reset à blanc
 pnpm install                         # dépendances workspaces (depuis la racine)
 
 cd apps/api
