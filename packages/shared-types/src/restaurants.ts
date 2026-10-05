@@ -30,6 +30,8 @@ export const RestaurantSchema = z.object({
   opening_hours: OpeningHoursSchema.nullable(),
   rating_average: z.number(),
   rating_count: z.number(),
+  views_count: z.number(),
+  clicks_count: z.number(),
   is_verified: z.boolean(),
   is_active: z.boolean(),
   menu_updated_at: z.string().nullable(),

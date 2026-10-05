@@ -29,6 +29,8 @@ class RestaurantResource extends JsonResource
             'opening_hours' => $this->opening_hours,
             'rating_average' => (float) $this->rating_average,
             'rating_count' => $this->rating_count,
+            'views_count' => (int) $this->views_count,
+            'clicks_count' => (int) $this->clicks_count,
             'is_verified' => (bool) $this->is_verified,
             'is_active' => (bool) $this->is_active,
             'menu_updated_at' => $this->menu_updated_at?->toISOString(),

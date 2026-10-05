@@ -15,6 +15,28 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot mini-stats Phase 2 (TDD strict)
+
+### Contexte
+ADR-013 : compteurs dénormalisés (pas d'events, pas de PII). **TDD strict** :
+5 tests écrits avant le code (rouges : 5/5 en échec), puis implémentation → vert.
+
+### Ajouté
+- Migration `views_count`/`clicks_count` (INTEGER NOT NULL DEFAULT 0, additive).
+- `show` : +1 vue (UPDATE direct, `updated_at` intact) ; `POST
+  /api/v1/restaurants/{slug}/click` (`ClickRequest` : `target` phone|address,
+  422 `VALIDATION_FAILED`, 404 `RESTAURANT_NOT_FOUND`) ; compteurs exposés
+  (Resource + shared-types).
+- Web : `ContactLinks` client (tracking fire-and-forget au clic tél, jamais
+  bloquant) ; seed tél/adresse (le-palais) ; assertion E2E téléphone.
+
+### Vérifié
+- `phpunit` 32/32 (126 assertions) · `pint` vert · `tsc` + `lint` verts ·
+  `next build` vert · **E2E 2/2** · annexe §2 (ligne `POST click`).
+- DB dev repartie à blanc (nouvelle migration + seed contact, autorisé).
+
+---
+
 ## [Non publié] — Lot ADRs Phase 2 (011 éco, 012 hors-scopes, 013 stats)
 
 Décisions propriétaires (plan Phase 2, bot WhatsApp reporté à plus tard) :

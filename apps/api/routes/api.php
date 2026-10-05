@@ -13,6 +13,9 @@ Route::prefix('v1')->group(function (): void {
     Route::get('restaurants/{slug}/menu', [RestaurantController::class, 'menu'])
         ->where('slug', '[A-Za-z0-9\-]+')
         ->name('api.v1.restaurants.menu');
+    Route::post('restaurants/{slug}/click', [RestaurantController::class, 'click'])
+        ->where('slug', '[A-Za-z0-9\-]+')
+        ->name('api.v1.restaurants.click');
 });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

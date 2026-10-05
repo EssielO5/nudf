@@ -39,11 +39,18 @@ class RestaurantSeeder extends Seeder
             ['Chez Maman Bénin', 'chez-maman-benin', 'Béninoise', '2', 'POINT(2.3600 6.3600)', 'Ouidah', true],
         ];
 
+        // Contact de démo (utilisé par les tests clic + E2E).
+        $contact = [
+            'le-palais-beninois' => ['phone' => '+22921300000', 'address' => 'Rue 123, Cotonou'],
+        ];
+
         foreach ($restaurants as $index => [$name, $slug, $cuisine, $price, $point, $city, $verified]) {
             DB::table('restaurants')->insert([
                 'owner_id' => $owners->get($index)->id,
                 'name' => $name,
                 'slug' => $slug,
+                'phone' => $contact[$slug]['phone'] ?? null,
+                'address' => $contact[$slug]['address'] ?? null,
                 'country' => 'BJ',
                 'city' => $city,
                 'cuisine_type' => $cuisine,

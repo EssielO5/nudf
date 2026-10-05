@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { BadgeCheck, MapPin, Phone, Star } from "lucide-react";
+import { BadgeCheck, Star } from "lucide-react";
 import {
   MenuResponseSchema,
   RestaurantDetailResponseSchema,
@@ -9,6 +9,7 @@ import {
 import { ApiClientError, apiGet } from "@/lib/api-client";
 import { formatDistance, formatPriceFcfa } from "@/lib/format";
 import { priceRangeLabel } from "@/lib/format";
+import { ContactLinks } from "@/components/contact-links";
 import { FreshnessBadge } from "@/components/freshness-badge";
 
 interface RestaurantPageProps {
@@ -117,31 +118,12 @@ export default async function RestaurantPage({
         {restaurant.description !== null ? (
           <p className="max-w-prose">{restaurant.description}</p>
         ) : null}
-        <dl className="flex flex-col gap-1 text-sm">
-          {restaurant.address !== null ? (
-            <div className="flex gap-2">
-              <dt className="inline-flex items-center gap-1 text-muted-foreground">
-                <MapPin size={14} aria-hidden />
-                {t("address")}
-              </dt>
-              <dd>
-                {restaurant.address}
-                {restaurant.city !== null ? `, ${restaurant.city}` : ""}
-              </dd>
-            </div>
-          ) : null}
-          {restaurant.phone !== null ? (
-            <div className="flex gap-2">
-              <dt className="inline-flex items-center gap-1 text-muted-foreground">
-                <Phone size={14} aria-hidden />
-                {t("phone")}
-              </dt>
-              <dd>
-                <a href={`tel:${restaurant.phone}`}>{restaurant.phone}</a>
-              </dd>
-            </div>
-          ) : null}
-        </dl>
+        <ContactLinks
+          slug={restaurant.slug}
+          phone={restaurant.phone}
+          address={restaurant.address}
+          city={restaurant.city}
+        />
       </header>
 
       {restaurant.opening_hours !== null ? (

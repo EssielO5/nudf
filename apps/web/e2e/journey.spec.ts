@@ -24,6 +24,7 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   await expect(page.getByText("Pâte + sauce arachide")).toBeVisible();
   await expect(page.getByText(/FCFA/).first()).toBeVisible();
   await expect(page.getByText(/Vérifié il y a \d+ jour/)).toBeVisible();
+  await expect(page.getByText("+22921300000")).toBeVisible();
 });
 
 test("fallback ville sans géolocalisation", async ({ page }) => {

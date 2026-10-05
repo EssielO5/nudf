@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ClickRequest;
 use App\Http\Requests\Api\V1\ListRestaurantsRequest;
 use App\Http\Resources\CategoryResource;
 use App\Http\Resources\DishResource;
@@ -10,6 +11,7 @@ use App\Http\Resources\RestaurantResource;
 use App\Models\Restaurant;
 use App\QueryBuilder\Sorts\DistanceSort;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -82,9 +84,24 @@ class RestaurantController extends Controller
 
     public function show(string $slug): JsonResponse
     {
+        $restaurant = $this->findActive($slug);
+
+        // Compteur dénormalisé (ADR-013) : UPDATE direct, sans toucher
+        // `updated_at` (une vue n'est pas une modification).
+        DB::table('restaurants')->where('id', $restaurant->id)->increment('views_count');
+
         return response()->json([
-            'restaurant' => new RestaurantResource($this->findActive($slug)),
+            'restaurant' => new RestaurantResource($restaurant->refresh()),
         ]);
+    }
+
+    public function click(ClickRequest $request, string $slug): JsonResponse
+    {
+        $restaurant = $this->findActive($slug);
+
+        DB::table('restaurants')->where('id', $restaurant->id)->increment('clicks_count');
+
+        return response()->json(['ok' => true]);
     }
 
     public function menu(string $slug): JsonResponse
