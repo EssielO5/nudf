@@ -77,6 +77,22 @@ ADR-010 : `menu_updated_at`, badge, filtre, lien magique, relances J+7/J+14.
 
 ---
 
+## [Non publié] — Lot ADRs Phase 2 (011 éco, 012 hors-scopes, 013 stats)
+
+Décisions propriétaires (plan Phase 2, bot WhatsApp reporté à plus tard) :
+- **ADR-011 modèle éco** (Accepté) : abonnement restaurateur (tiers = ENUM
+  `subscription_plan`), **zéro commission** ; montants exacts hors ADR ;
+  FedaPay live en prod uniquement ; introduire une commission = nouvel ADR.
+- **ADR-012 hors-scopes v1** (Accepté) : livraison, paiement client en prod,
+  admin complet, i18n `en`, app native, fidélité, multi-villes, WhatsApp —
+  exclus par écrit ; en sortir un = nouvel ADR.
+- **ADR-013 mini-stats** (Accepté) : `views_count`/`clicks_count` dénormalisés
+  (+1 vue dans `show`, `POST .../click` fire-and-forget, exposés publics),
+  pas de table d'events, pas de PII (ADR-002 sauf revirement).
+- `ARCHITECTURE.md` §5 complété (010→013). Tous ≤ 3 pages (ADR-000c).
+
+---
+
 ## [Non publié] — Lot ADR-010 : fraîcheur des menus
 
 Décision propriétaire (plan Phase 2) : `DECISIONS/ADR-010-fraicheur-menus.md`
