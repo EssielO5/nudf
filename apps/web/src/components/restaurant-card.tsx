@@ -4,6 +4,7 @@ import type { Restaurant } from "@nudf/shared-types";
 import { formatDistance } from "@/lib/format";
 import { priceRangeLabel } from "@/lib/format";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -11,7 +12,7 @@ interface RestaurantCardProps {
 }
 
 /** Carte resto (liste). Le badge « vérifié » repose sur `is_verified` ;
- * la fraîcheur « il y a X jours » arrive en Phase 2 (`menu_updated_at`). */
+ * la fraîcheur « il y a X jours » vient de `freshness_days` (ADR-010). */
 export function RestaurantCard({
   restaurant,
   locale,
@@ -21,13 +22,20 @@ export function RestaurantCard({
     restaurant.price_range === null
       ? 0
       : Number.parseInt(restaurant.price_range, 10);
+  const rating = new Intl.NumberFormat("fr-FR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(restaurant.rating_average);
 
   return (
     <a
       href={`/${locale}/restaurants/${restaurant.slug}`}
-      className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-card-foreground shadow-sm transition-colors hover:border-primary"
+      className="flex flex-col gap-2 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-colors hover:border-primary"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="overflow-hidden rounded-md p-4 pb-0">
+        <RestaurantVisual slug={restaurant.slug} name={restaurant.name} />
+      </div>
+      <div className="flex items-start justify-between gap-2 p-4 pt-2">
         <h2 className="text-lg font-semibold leading-tight">
           {restaurant.name}
         </h2>
@@ -39,7 +47,7 @@ export function RestaurantCard({
           </span>
         ) : null}
       </div>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 text-sm text-muted-foreground">
         {restaurant.cuisine_type !== null ? (
           <span>{restaurant.cuisine_type}</span>
         ) : null}
@@ -56,10 +64,10 @@ export function RestaurantCard({
           </span>
         ) : null}
       </p>
-      <p className="flex items-center gap-3 text-sm">
+      <p className="flex items-center gap-3 px-4 pb-4 text-sm">
         <span className="inline-flex items-center gap-1 font-medium">
           <Star size={14} aria-hidden />
-          {restaurant.rating_average.toFixed(1)} ({restaurant.rating_count})
+          {rating} ({restaurant.rating_count})
         </span>
         {restaurant.distance_m !== undefined ? (
           <span className="text-muted-foreground">

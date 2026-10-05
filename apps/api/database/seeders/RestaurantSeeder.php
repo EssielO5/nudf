@@ -44,6 +44,12 @@ class RestaurantSeeder extends Seeder
             'le-palais-beninois' => ['phone' => '+22921300000', 'address' => 'Rue 123, Cotonou'],
         ];
 
+        // Notes réalistes déterministes (lot UI) : fini le « 0.0 (0) » partout.
+        $ratings = [
+            [4.2, 132], [4.5, 89], [4.7, 214], [3.9, 45], [4.6, 167], [4.1, 78],
+            [4.0, 56], [3.8, 34], [4.4, 143], [4.3, 61], [4.0, 28], [4.5, 97],
+        ];
+
         foreach ($restaurants as $index => [$name, $slug, $cuisine, $price, $point, $city, $verified]) {
             DB::table('restaurants')->insert([
                 'owner_id' => $owners->get($index)->id,
@@ -58,8 +64,8 @@ class RestaurantSeeder extends Seeder
                 'opening_hours' => $hours,
                 'is_verified' => $verified,
                 'is_active' => true,
-                'rating_average' => 0.00,
-                'rating_count' => 0,
+                'rating_average' => $ratings[$index][0],
+                'rating_count' => $ratings[$index][1],
                 'menu_updated_at' => $staleDays[$index] === null ? null : now()->subDays($staleDays[$index]),
                 'created_at' => now(),
                 'updated_at' => now(),

@@ -4,6 +4,8 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { notFound } from "next/navigation";
 import "@/app/globals.css";
 import { Providers } from "@/components/providers";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import { locales, type Locale } from "@/i18n/request";
 
 interface LocaleLayoutProps {
@@ -55,7 +57,11 @@ export default async function LocaleLayout({
     <html lang={locale}>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <Providers>{children}</Providers>
+          <Providers>
+            <SiteHeader locale={locale} />
+            {children}
+            <SiteFooter />
+          </Providers>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -11,6 +11,7 @@ import { formatDistance, formatPriceFcfa } from "@/lib/format";
 import { priceRangeLabel } from "@/lib/format";
 import { ContactLinks } from "@/components/contact-links";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface RestaurantPageProps {
   params: { locale: string; slug: string };
@@ -77,6 +78,28 @@ export default async function RestaurantPage({
   const detail = RestaurantDetailResponseSchema.parse(detailRaw);
   const menu = MenuResponseSchema.parse(menuRaw);
   const restaurant = detail.restaurant;
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    name: restaurant.name,
+    ...(restaurant.cuisine_type !== null
+      ? { servesCuisine: restaurant.cuisine_type }
+      : {}),
+    ...(restaurant.city !== null
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: restaurant.city,
+            addressCountry: restaurant.country,
+          },
+        }
+      : {}),
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: restaurant.rating_average,
+      reviewCount: restaurant.rating_count,
+    },
+  };
   const level =
     restaurant.price_range === null
       ? 0
@@ -84,7 +107,18 @@ export default async function RestaurantPage({
 
   return (
     <main className="container flex flex-col gap-8 py-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <header className="flex flex-col gap-3">
+        <div className="overflow-hidden rounded-xl">
+          <RestaurantVisual
+            slug={restaurant.slug}
+            name={restaurant.name}
+            size="lg"
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold tracking-tight">
             {restaurant.name}
@@ -126,6 +160,24 @@ export default async function RestaurantPage({
         />
       </header>
 
+      <nav
+        aria-label={t("menu_title")}
+        className="sticky top-14 z-10 -mx-1 overflow-x-auto border-b bg-background/95 py-2 backdrop-blur"
+      >
+        <ul className="flex gap-2">
+          {menu.categories.map(({ category }) => (
+            <li key={category.id} className="shrink-0">
+              <a
+                href={`#cat-${category.id}`}
+                className="inline-block whitespace-nowrap rounded-full border px-3 py-1 text-sm hover:border-primary"
+              >
+                {category.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       {restaurant.opening_hours !== null ? (
         <section aria-label={t("opening_hours")}>
           <h2 className="mb-2 text-xl font-semibold">{t("opening_hours")}</h2>
@@ -154,7 +206,11 @@ export default async function RestaurantPage({
         <h2 className="mb-4 text-xl font-semibold">{t("menu_title")}</h2>
         <div className="flex flex-col gap-6">
           {menu.categories.map(({ category, dishes }) => (
-            <div key={category.id}>
+            <div
+              key={category.id}
+              id={`cat-${category.id}`}
+              className="scroll-mt-32"
+            >
               <h3 className="mb-2 text-lg font-semibold">{category.name}</h3>
               <ul className="flex flex-col divide-y rounded-lg border">
                 {dishes.map((dish) => (

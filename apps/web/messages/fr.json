@@ -1,4 +1,13 @@
 {
+  "Nav": {
+    "home": "Accueil",
+    "restaurants": "Restaurants",
+    "main": "Navigation principale"
+  },
+  "Footer": {
+    "tagline": "Découvrez les restaurants autour de vous.",
+    "rights": "Tous droits réservés."
+  },
   "Home": {
     "title": "Nùdutin",
     "subtitle": "Découvrez les restaurants autour de vous.",
@@ -9,7 +18,14 @@
     "city_label": "Ville ou quartier",
     "city_placeholder": "Ex. Cotonou",
     "city_submit": "Rechercher",
-    "cta_all": "Voir tous les restaurants"
+    "cta_all": "Voir tous les restaurants",
+    "how_title": "Comment ça marche",
+    "how1_title": "Géolocalisez-vous",
+    "how1_text": "Un clic suffit pour voir les restaurants autour de vous — vos coordonnées ne sont jamais conservées.",
+    "how2_title": "Comparez",
+    "how2_text": "Cuisine, prix, distance et menus à jour : choisissez en confiance.",
+    "how3_title": "Savourez",
+    "how3_text": "Fiche complète, horaires et menu : il ne reste qu'à y aller."
   },
   "Restaurants": {
     "title": "Restaurants",

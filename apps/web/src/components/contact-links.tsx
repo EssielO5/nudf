@@ -49,7 +49,7 @@ export function ContactLinks({
           </dt>
           <dd>
             {address}
-            {city !== null ? `, ${city}` : ""}
+            {city !== null && !address.includes(city) ? `, ${city}` : ""}
           </dd>
         </div>
       ) : null}

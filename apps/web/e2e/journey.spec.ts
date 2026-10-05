@@ -18,6 +18,26 @@ test("le CSS est chargé (pas de HTML nu)", async ({ page }) => {
 });
 
 /**
+ * Structure visuelle (lot UI) : header/nav, footer, visuels placeholder,
+ * notes réalistes — fini le HTML nu et les pages vides.
+ */
+test("structure visuelle : header, footer, visuels, notes", async ({
+  page,
+}) => {
+  await page.goto("/fr/restaurants?per_page=12");
+
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Navigation principale" }),
+  ).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await expect(page.getByTestId("restaurant-visual").first()).toBeVisible();
+
+  const card = page.getByRole("link", { name: /Le Palais Béninois/ });
+  await expect(card.getByText("4,2")).toBeVisible();
+});
+
+/**
  * Parcours visiteur Phase 1 : accueil → géoloc → liste triée → fiche → menu.
  * Prérequis : API (seed 12 restos) + `next start` sur :3000.
  */

@@ -15,6 +15,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot UI visuelle Phase 1 (fini le HTML nu)
+
+### Contexte
+Retour propriétaire : site en HTML nu (« pirate ») — globals.css jamais importé
+depuis T-021, aucune image, notes à 0. Spec visuelle validée avant code.
+
+### Ajouté
+- Header sticky (logo, nav) + footer + hero accueil + « Comment ça marche ».
+- `RestaurantVisual` (dégradé déterministe + initiale, sans licence) sur cartes
+  et cover fiche ; nav d'ancres catégories sticky ; JSON-LD `Restaurant`.
+- Palette terracotta (`--primary`/`--ring`, clair + sombre) ; notes seed
+  réalistes (3.8–4.7, 20–300 avis) ; prix en FCFA fr-FR ; ville non dupliquée.
+- Test E2E « structure visuelle » (banner/nav/footer, visuel, note 4,2).
+
+### Vérifié
+- **E2E 4/4** · tsc + lint verts · build vert · phpunit 32/32 (inchangé) ·
+  captures relues (accueil + fiche pro, badges, menu).
+
+---
+
 ## [Non publié] — Suivi : CSS jamais chargé (fix 1 ligne)
 
 Bug bloquant visuel (présent depuis T-021) : `globals.css` (Tailwind) n'était
