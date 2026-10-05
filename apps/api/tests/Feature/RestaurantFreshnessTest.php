@@ -146,6 +146,14 @@ class RestaurantFreshnessTest extends TestCase
         Mail::assertSent(MenuStaleReminder::class, 2);
         Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === 'rappel');
         Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === 'relance');
+        Mail::assertSent(
+            MenuStaleReminder::class,
+            fn ($mail) => $mail->reminderType === 'relance' && str_contains($mail->render(), 'depuis 15 jours')
+        );
+        Mail::assertSent(
+            MenuStaleReminder::class,
+            fn ($mail) => $mail->reminderType === 'rappel' && str_contains($mail->render(), 'depuis 8 jours')
+        );
     }
 
     public function test_restaurant_link_command_prints_signed_url(): void

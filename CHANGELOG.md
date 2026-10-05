@@ -34,6 +34,17 @@ jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
+## [Non publié] — Suivi : jours négatifs dans le mail de relance
+
+Bug trouvé à la vérification du lot fraîcheur (non couvert : les tests
+n'asservissaient que le nombre et le type des mails) : Carbon 3 renvoie un
+diff **signé** — le corps affichait « depuis -14 jours » au lieu de « 15 jours ».
+Fix (TDD : test renforcé rouge → vert) : diff **calendaire** (`startOfDay`) +
+`abs()`, appliqué aussi à `RestaurantResource.freshness_days` (même piège).
+Tests : 27/27 (112 assertions), pint vert.
+
+---
+
 ## [Non publié] — Lot fraîcheur Phase 2 (TDD strict)
 
 ### Contexte
