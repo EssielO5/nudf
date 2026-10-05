@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import "@/app/globals.css";
 import { Providers } from "@/components/providers";
 import { locales, type Locale } from "@/i18n/request";
 

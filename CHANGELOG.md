@@ -15,6 +15,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Suivi : CSS jamais chargé (fix 1 ligne)
+
+Bug bloquant visuel (présent depuis T-021) : `globals.css` (Tailwind) n'était
+**importé par aucun fichier** → pages rendues en HTML nu. Nos E2E (textes),
+Lighthouse (perf/a11y) et smokes ne vérifiaient jamais le visuel.
+Fix (TDD) : garde-fou E2E « stylesheet + style computé » (rouge constaté),
+puis `import "@/app/globals.css"` dans `[locale]/layout.tsx` → bundle CSS
+12 Ko, **E2E 3/3**, tsc + lint verts, build vert.
+
+---
+
 ## [Non publié] — Suivi : E2E clic tracking + CSRF endpoints publics
 
 Test E2E du clic téléphone (`POST /click` 200 + payload) : a révélé un **419**

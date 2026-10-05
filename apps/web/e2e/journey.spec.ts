@@ -1,6 +1,23 @@
 import { expect, test } from "@playwright/test";
 
 /**
+ * Garde-fou visuel (incident lot UI : globals.css jamais importé).
+ * Le CSS Tailwind DOIT être chargé, sinon les pages rendent en HTML nu.
+ */
+test("le CSS est chargé (pas de HTML nu)", async ({ page }) => {
+  await page.goto("/fr");
+
+  const stylesheets = page.locator('link[rel="stylesheet"]');
+  await expect(stylesheets.first()).toBeAttached();
+
+  const mainDisplay = await page
+    .locator("main")
+    .first()
+    .evaluate((element) => getComputedStyle(element).display);
+  expect(mainDisplay).toBe("flex");
+});
+
+/**
  * Parcours visiteur Phase 1 : accueil → géoloc → liste triée → fiche → menu.
  * Prérequis : API (seed 12 restos) + `next start` sur :3000.
  */
