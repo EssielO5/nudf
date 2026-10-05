@@ -25,6 +25,17 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   await expect(page.getByText(/FCFA/).first()).toBeVisible();
   await expect(page.getByText(/Vérifié il y a \d+ jour/)).toBeVisible();
   await expect(page.getByText("+22921300000")).toBeVisible();
+
+  const [clickRequest] = await Promise.all([
+    page.waitForRequest(
+      (request) =>
+        request.url().includes("/click") && request.method() === "POST",
+    ),
+    page.getByRole("link", { name: "+22921300000" }).click(),
+  ]);
+  expect(clickRequest.postDataJSON()).toEqual({ target: "phone" });
+  const clickResponse = await clickRequest.response();
+  expect(clickResponse?.status()).toBe(200);
 });
 
 test("fallback ville sans géolocalisation", async ({ page }) => {

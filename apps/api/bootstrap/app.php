@@ -43,6 +43,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // FedaPay webhook — appelé serveur-à-serveur, pas de cookie
             // (la signature est vérifiée en amont, cf. ADR-007b).
             'api/v1/payment/webhook',
+            // Endpoints publics d'écriture SANS session ni cookie : la vérif
+            // CSRF (activée pour le frontend stateful Sanctum) rejetterait
+            // en 419 des requêtes anonymes légitimes. Le lien magique reste
+            // protégé par signature + expiration (cf. ADR-010).
+            'api/v1/restaurants/*/click',
+            'api/v1/r/*',
         ]);
 
         // ─────────────────────────────────────────────────────────────

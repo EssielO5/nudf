@@ -15,6 +15,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Suivi : E2E clic tracking + CSRF endpoints publics
+
+Test E2E du clic téléphone (`POST /click` 200 + payload) : a révélé un **419**
+en vrai navigateur — le middleware CSRF stateful Sanctum s'applique aux requêtes
+`Origin: localhost:3000` (en tests PHPUnit, pas d'Origin → invisible).
+Fix : `api/v1/restaurants/*/click` + `api/v1/r/*` en `except` CSRF (endpoints
+sans session/cookie ; lien magique gardé par signature). **E2E 2/2** ensuite.
+
+---
+
 ## [Non publié] — Lot mini-stats Phase 2 (TDD strict)
 
 ### Contexte
