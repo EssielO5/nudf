@@ -39,14 +39,14 @@ The product is not "another restaurant directory". Its mechanism is **freshness 
 ## Brand Commitments
 
 - Name: **Nùdutin**. French-language interface, Cotonou anchor.
-- Existing accent: terracotta. It is the current identity, but the visual world can be re-evaluated as a whole; do not keep it out of habit.
+- Visual world: **MAQUIS** (validated 2026-10-31) — sand ground, palm green, hibiscus, mango; Bricolage Grotesque for display, Source Sans 3 for text. Warm, direct, local; never corporate or generic "food-tech".
 - Tone: warm, direct, local, never corporate or generic "food-tech".
 
 ## Evidence on Hand
 
-- 12 seeded Cotonou restaurants with credible names, cuisines, prices, hours and menus in FCFA.
+- 12 seeded Cotonou restaurants with credible names, cuisines, prices, hours, menus and short descriptions in FCFA.
 - Ratings are seeded demo data, not real reviews. Do not present them as verified testimonials.
-- **No real photographs.** The current UI uses deterministic gradient placeholders. Any stock imagery must be free to use and credited; never use Deliveroo/Uber Eats assets.
+- **No real photographs.** The current UI uses 12 Unsplash demo photos, credited in `public/images/CREDITS.md`; they must be replaced by real restaurant photos. Never use Deliveroo/Uber Eats assets.
 - No real restaurateur testimonials, press or case studies. Do not invent them.
 
 ## Product Principles
