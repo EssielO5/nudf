@@ -15,6 +15,48 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Lot UI Maquis (direction choisie, TDD)
+
+### Contexte
+Après le lot « UI visuelle », le propriétaire a choisi la direction **MAQUIS**
+parmi trois prototypes (ZEM, MAQUIS, FRAÎCHEUR). Objectif : un front chaleureux,
+local, photo-led, qui donne envie d'y aller — sans copier Deliveroo/Uber Eats.
+Impeccable a été installé en local projet (`.opencode/`, gitignoré) et
+`PRODUCT.md` vit dans `apps/web/` : le design reste côté front.
+
+### Ajouté
+- **Palette MAQUIS** : sable, palmier, hibiscus, mangue ; typographies
+  Bricolage Grotesque + Source Sans 3 via `next/font` (`display: optional`
+  pour supprimer le CLS).
+- **Accueil** : hero photo plein cadre, recherche ville + « Autour de moi »,
+  carte « menu du soir » (prix FCFA), section « Comment on choisit une table ».
+- **Liste** : cartes photo, note, distance (ou ville si pas de géoloc), badge
+  et jauge de fraîcheur, filtres restylés, en-tête « Les tables du quartier ».
+- **Fiche** : hero photo + titre, menu par catégories, sidebar fraîcheur,
+  description, contact, horaires ; menu avant les infos sur mobile.
+- **Photos de démo** : 12 photos Unsplash dans `apps/web/public/images/`
+  (crédits : `CREDITS.md`), mapping front `restaurant-images.ts`.
+- **Données seed** : descriptions courtes par restaurant ; dates de fraîcheur
+  alignées sur le seeder (2/9/20 jours, 2 non vérifiés).
+- **PWA** : icônes 192/512 générées, favicon SVG, manifest aux couleurs MAQUIS.
+- **Hygiène** : `TRASH.md` (résidus, caches, artefacts, commandes de suppression).
+
+### Vérifié
+- **E2E 5/5** (dont « direction Maquis : hero, carte du soir, photos »).
+- **PHPUnit 32/32** (126 assertions) · **Pint** PASS (82 fichiers).
+- **tsc**, **ESLint 0 warning**, **next build** verts.
+- **Lighthouse mobile** : accueil **96/100/100/100**, fiche **94/100/96/100**
+  (perf/a11y/best-practices/seo) — CLS 0.
+- Détecteur Impeccable : **1 warning assumé** (`cream-palette`) — le sable est
+  le sol MAQUIS, pas le cream+serif par défaut ; le reste est à zéro.
+
+### Notes
+- Photos de démonstration à remplacer par les vraies photos des restaurateurs.
+- `PRODUCT.md` est le brief produit/design ; pas de `DESIGN.md` pour l'instant.
+- Chrome DevTools MCP et Figma MCP restent hors scope (décision propriétaire).
+
+---
+
 ## [Non publié] — Lot UI visuelle Phase 1 (fini le HTML nu)
 
 ### Contexte

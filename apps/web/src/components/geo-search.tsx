@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { MapPin, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 
 type GeoStatus = "idle" | "loading" | "denied" | "unsupported";
 
 /**
- * Accueil : bouton géoloc (coordonnées en query uniquement, jamais persistées
- * — ADR-002) + fallback saisie ville + lien liste complète.
+ * Accueil : recherche par ville + géoloc (coordonnées en query uniquement,
+ * jamais persistées — ADR-002). Le bouton géoloc est nommé « Autour de moi »
+ * pour rester explicite et testable.
  */
 export function GeoSearch(): React.JSX.Element {
   const t = useTranslations("Home");
@@ -27,9 +28,7 @@ export function GeoSearch(): React.JSX.Element {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
-        router.push(
-          `/${locale}/restaurants?lat=${latitude}&lng=${longitude}`,
-        );
+        router.push(`/${locale}/restaurants?lat=${latitude}&lng=${longitude}`);
       },
       () => setStatus("denied"),
       { timeout: 10000 },
@@ -44,16 +43,11 @@ export function GeoSearch(): React.JSX.Element {
   };
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-4">
-      <Button onClick={handleGeo} disabled={status === "loading"} size="lg">
-        {status === "loading" ? t("geo_loading") : t("cta_geo")}
-      </Button>
-      {(status === "denied" || status === "unsupported") && (
-        <p role="alert" className="text-center text-sm text-muted-foreground">
-          {status === "denied" ? t("geo_denied_hint") : t("geo_unsupported")}
-        </p>
-      )}
-      <form onSubmit={handleCity} className="flex gap-2">
+    <div className="flex w-full max-w-xl flex-col gap-3">
+      <form
+        onSubmit={handleCity}
+        className="flex items-stretch gap-1 border border-border bg-card p-1.5"
+      >
         <label htmlFor="city" className="sr-only">
           {t("city_label")}
         </label>
@@ -63,18 +57,40 @@ export function GeoSearch(): React.JSX.Element {
           value={city}
           onChange={(event) => setCity(event.target.value)}
           placeholder={t("city_placeholder")}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-base text-card-foreground placeholder:text-muted-foreground focus-visible:outline-none"
         />
-        <Button type="submit" variant="secondary">
+        <button
+          type="submit"
+          className="inline-flex min-h-12 shrink-0 items-center gap-2 bg-secondary px-4 text-sm font-bold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+        >
+          <Search size={17} aria-hidden="true" />
           {t("city_submit")}
-        </Button>
+        </button>
       </form>
-      <a
-        href={`/${locale}/restaurants`}
-        className="text-center text-sm text-primary underline-offset-4 hover:underline"
-      >
-        {t("cta_all")}
-      </a>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button
+          type="button"
+          onClick={handleGeo}
+          disabled={status === "loading"}
+          className="inline-flex min-h-11 items-center gap-2 border border-primary-foreground/50 px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground hover:text-primary disabled:opacity-60"
+        >
+          <MapPin size={16} aria-hidden="true" />
+          {status === "loading" ? t("geo_loading") : t("cta_geo")}
+        </button>
+        <a
+          href={`/${locale}/restaurants`}
+          className="text-sm font-semibold text-primary-foreground/80 underline decoration-primary-foreground/40 underline-offset-4 transition-colors hover:text-primary-foreground"
+        >
+          {t("cta_all")}
+        </a>
+      </div>
+
+      {(status === "denied" || status === "unsupported") ? (
+        <p role="alert" className="max-w-md text-sm text-primary-foreground/85">
+          {status === "denied" ? t("geo_denied_hint") : t("geo_unsupported")}
+        </p>
+      ) : null}
     </div>
   );
 }

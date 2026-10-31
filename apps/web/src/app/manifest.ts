@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Nùdutin",
     short_name: "Nùdutin",
     description:
-      "Découvrez les restaurants autour de vous et commandez en quelques clics.",
+      "Découvrez les restaurants autour de vous et leurs menus vérifiés à Cotonou.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#16a34a",
+    background_color: "#f4e9d8",
+    theme_color: "#0e4d3a",
     icons: [
       {
         src: "/icon-192.png",

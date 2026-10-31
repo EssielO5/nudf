@@ -50,11 +50,29 @@ class RestaurantSeeder extends Seeder
             [4.0, 56], [3.8, 34], [4.4, 143], [4.3, 61], [4.0, 28], [4.5, 97],
         ];
 
+        // Descriptions de démonstration : elles rendent les fiches crédibles
+        // sans inventer d'avis ni de labels. À remplacer par le contenu réel.
+        $descriptions = [
+            'le-palais-beninois' => 'Amiwo, garba et poisson braisé au centre de Cotonou. Une table béninoise généreuse, ouverte midi et soir.',
+            'pasta-paradise' => 'Pâtes fraîches, pizzas au feu et sauces maison. Une adresse italienne simple, à partager.',
+            'sushis-zen' => 'Sushis, makis et bowls japonais préparés à la commande. Une pause fraîche dans la ville.',
+            'le-burger-cotonou' => 'Burgers généreux, frites maison et sauces épicées. Le rendez-vous fast-food de Cotonou.',
+            'lart-culinaire' => 'Une cuisine française de saison, servie dans une salle calme. Idéal pour un déjeuner posé.',
+            'le-teranga' => 'Thiéboudienne, yassa et mafé : les classiques sénégalais, cuisinés chaque jour.',
+            'saveurs-dasie' => 'Woks, riz sautés et plats chinois à partager. Des portions généreuses, à emporter ou sur place.',
+            'le-maquis-des-copains' => 'Un maquis ivoirien convivial : grillades, attiéké et plats du jour à prix doux.',
+            'la-pizzeria-roma' => 'Pizzas romaines à pâte fine, cuites au four. Une valeur sûre pour les soirs de semaine.',
+            'tacos-loco' => 'Tacos, quesadillas et sauces relevées. Une street-food mexicaine à emporter.',
+            'le-petit-baobab' => 'Une cuisine béninoise de quartier, simple et parfumée, à Abomey-Calavi.',
+            'chez-maman-benin' => 'Les plats de la maison à Ouidah : pâte rouge, poulet braisé et attassi, comme à la maison.',
+        ];
+
         foreach ($restaurants as $index => [$name, $slug, $cuisine, $price, $point, $city, $verified]) {
             DB::table('restaurants')->insert([
                 'owner_id' => $owners->get($index)->id,
                 'name' => $name,
                 'slug' => $slug,
+                'description' => $descriptions[$slug] ?? null,
                 'phone' => $contact[$slug]['phone'] ?? null,
                 'address' => $contact[$slug]['address'] ?? null,
                 'country' => 'BJ',

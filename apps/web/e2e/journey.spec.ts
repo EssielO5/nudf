@@ -35,6 +35,28 @@ test("structure visuelle : header, footer, visuels, notes", async ({
 
   const card = page.getByRole("link", { name: /Le Palais Béninois/ });
   await expect(card.getByText("4,2")).toBeVisible();
+  await expect(card.getByTestId("freshness-meter")).toBeVisible();
+});
+
+/**
+ * Direction MAQUIS (choix du propriétaire, 2026-10-31) : le hero parle de
+ * Cotonou, le menu du soir est un vrai objet de page, et les cartes montrent
+ * une photo — pas un dégradé générique.
+ */
+test("direction Maquis : hero, carte du soir, photos", async ({ page }) => {
+  await page.goto("/fr");
+
+  await expect(
+    page.getByRole("heading", { name: "Cotonou a bon goût." }),
+  ).toBeVisible();
+  await expect(page.getByTestId("evening-menu")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Autour de moi" }),
+  ).toBeVisible();
+
+  await page.goto("/fr/restaurants?per_page=12");
+  const card = page.getByRole("link", { name: /Le Palais Béninois/ });
+  await expect(card.getByTestId("restaurant-visual").locator("img")).toBeVisible();
 });
 
 /**
@@ -45,7 +67,7 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   page,
 }) => {
   await page.goto("/fr");
-  await page.getByRole("button", { name: /proximité/i }).click();
+  await page.getByRole("button", { name: "Autour de moi" }).click();
 
   await expect(page).toHaveURL(/\/fr\/restaurants\?lat=.*&lng=.*/);
   await expect(page.getByText("10 restaurants trouvés")).toBeVisible();
@@ -78,7 +100,7 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
 test("fallback ville sans géolocalisation", async ({ page }) => {
   await page.goto("/fr");
   await page.getByPlaceholder("Ex. Cotonou").fill("Ouidah");
-  await page.getByRole("button", { name: "Rechercher" }).click();
+  await page.getByRole("button", { name: "Chercher" }).click();
 
   await expect(page).toHaveURL(/city=Ouidah/);
   await expect(page.getByText("Chez Maman Bénin")).toBeVisible();

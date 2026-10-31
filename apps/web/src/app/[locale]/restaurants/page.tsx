@@ -77,8 +77,15 @@ export default async function RestaurantsPage({
   const basePath = `/${params.locale}/restaurants`;
 
   return (
-    <main className="container flex flex-col gap-6 py-8">
-      <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
+    <main className="container flex flex-col gap-6 py-8" id="tables">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <h1 className="max-w-xl font-display text-4xl font-bold leading-none sm:text-5xl">
+          {t("list_heading")}
+        </h1>
+        <p className="max-w-xs text-sm leading-relaxed text-muted-foreground sm:text-right">
+          {t("list_subtitle")}
+        </p>
+      </div>
       <Suspense>
         <RestaurantFilters />
       </Suspense>

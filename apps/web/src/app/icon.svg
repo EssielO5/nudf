@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Nùdutin">
+  <rect width="512" height="512" fill="#0E4D3A"/>
+  <rect x="34" y="34" width="444" height="444" fill="none" stroke="#E8A13A" stroke-width="20"/>
+  <text x="256" y="340" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="280" font-weight="700" fill="#F4E9D8">N</text>
+</svg>

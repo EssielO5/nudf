@@ -1,9 +1,8 @@
 import { BadgeCheck, MapPin, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Restaurant } from "@nudf/shared-types";
-import { formatDistance } from "@/lib/format";
-import { priceRangeLabel } from "@/lib/format";
-import { FreshnessBadge } from "@/components/freshness-badge";
+import { formatDistance, priceRangeLabel } from "@/lib/format";
+import { FreshnessBadge, FreshnessMeter } from "@/components/freshness-badge";
 import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface RestaurantCardProps {
@@ -11,8 +10,11 @@ interface RestaurantCardProps {
   locale: string;
 }
 
-/** Carte resto (liste). Le badge « vérifié » repose sur `is_verified` ;
- * la fraîcheur « il y a X jours » vient de `freshness_days` (ADR-010). */
+/**
+ * Carte resto MAQUIS : photo, nom, cuisine, distance, note et fraîcheur.
+ * Le badge « vérifié » repose sur `is_verified` ; la jauge sur
+ * `freshness_days` (ADR-010).
+ */
 export function RestaurantCard({
   restaurant,
   locale,
@@ -26,55 +28,80 @@ export function RestaurantCard({
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(restaurant.rating_average);
+  const freshnessLabel =
+    restaurant.freshness_days === null
+      ? t("freshness_none")
+      : t("freshness", { count: restaurant.freshness_days });
 
   return (
     <a
       href={`/${locale}/restaurants/${restaurant.slug}`}
-      className="flex flex-col gap-2 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-colors hover:border-primary"
+      className="group flex flex-col border border-border bg-card text-card-foreground transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(14,77,58,.14)]"
     >
-      <div className="overflow-hidden rounded-md p-4 pb-0">
-        <RestaurantVisual slug={restaurant.slug} name={restaurant.name} />
+      <RestaurantVisual
+        slug={restaurant.slug}
+        name={restaurant.name}
+        className="aspect-[4/3]"
+      />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold leading-none">
+            {restaurant.name}
+          </h2>
+          {restaurant.is_verified ? (
+            <span
+              className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-primary"
+              aria-label={t("verified")}
+            >
+              <BadgeCheck size={14} aria-hidden="true" />
+            </span>
+          ) : null}
+        </div>
+
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          {restaurant.cuisine_type !== null ? (
+            <span>{restaurant.cuisine_type}</span>
+          ) : null}
+          <span aria-hidden="true">·</span>
+          {restaurant.city !== null ? (
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={12} aria-hidden="true" />
+              {restaurant.city}
+            </span>
+          ) : null}
+          {Number.isFinite(level) && level >= 1 && level <= 4 ? (
+            <span
+              className="ml-auto text-xs tracking-tight text-muted-foreground"
+              aria-label={priceRangeLabel(restaurant.price_range)}
+            >
+              {"●".repeat(level)}
+              {"○".repeat(4 - level)}
+            </span>
+          ) : null}
+        </p>
+
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="inline-flex items-center gap-1 font-bold">
+            <Star size={14} aria-hidden="true" />
+            {rating} <span className="font-normal text-muted-foreground">({restaurant.rating_count})</span>
+          </span>
+          <FreshnessBadge days={restaurant.freshness_days} />
+        </div>
+
+        <FreshnessMeter
+          days={restaurant.freshness_days}
+          label={freshnessLabel}
+        />
+
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
+          <span>
+            {restaurant.distance_m !== undefined
+              ? formatDistance(restaurant.distance_m)
+              : (restaurant.city ?? "Cotonou")}
+          </span>
+          <span className="font-bold text-secondary">{t("menu_short")}</span>
+        </div>
       </div>
-      <div className="flex items-start justify-between gap-2 p-4 pt-2">
-        <h2 className="text-lg font-semibold leading-tight">
-          {restaurant.name}
-        </h2>
-        <FreshnessBadge days={restaurant.freshness_days} />
-        {restaurant.is_verified ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground">
-            <BadgeCheck size={14} aria-hidden />
-            {t("verified")}
-          </span>
-        ) : null}
-      </div>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 text-sm text-muted-foreground">
-        {restaurant.cuisine_type !== null ? (
-          <span>{restaurant.cuisine_type}</span>
-        ) : null}
-        {Number.isFinite(level) && level >= 1 && level <= 4 ? (
-          <span aria-label={priceRangeLabel(restaurant.price_range)}>
-            {"●".repeat(level)}
-            {"○".repeat(4 - level)}
-          </span>
-        ) : null}
-        {restaurant.city !== null ? (
-          <span className="inline-flex items-center gap-1">
-            <MapPin size={14} aria-hidden />
-            {restaurant.city}
-          </span>
-        ) : null}
-      </p>
-      <p className="flex items-center gap-3 px-4 pb-4 text-sm">
-        <span className="inline-flex items-center gap-1 font-medium">
-          <Star size={14} aria-hidden />
-          {rating} ({restaurant.rating_count})
-        </span>
-        {restaurant.distance_m !== undefined ? (
-          <span className="text-muted-foreground">
-            {formatDistance(restaurant.distance_m)}
-          </span>
-        ) : null}
-      </p>
     </a>
   );
 }

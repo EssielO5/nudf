@@ -1,56 +1,51 @@
-const PALETTES: Array<readonly [string, string]> = [
-  ["#C2410C", "#7C2D12"],
-  ["#0F766E", "#134E4A"],
-  ["#B45309", "#78350F"],
-  ["#0E7490", "#164E63"],
-  ["#4D7C0F", "#1A2E05"],
-  ["#9A3412", "#431407"],
-];
-
-function hashSlug(slug: string): number {
-  let hash = 0;
-  for (let index = 0; index < slug.length; index += 1) {
-    const code = slug.charCodeAt(index);
-    if (!Number.isNaN(code)) {
-      hash = (hash * 31 + code) | 0;
-    }
-  }
-  return Math.abs(hash);
-}
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+import { restaurantImage } from "@/lib/restaurant-images";
 
 interface RestaurantVisualProps {
   slug: string;
   name: string;
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
+  className?: string;
+  priority?: boolean;
+  sizes?: string;
 }
 
 /**
- * Visuel placeholder déterministe (dégradé + initiale) en attendant de
- * vraies photos. Couleurs en style inline (hors Tailwind JIT volontairement).
+ * Photo de restaurant (démo) — remplace le dégradé générique du lot UI.
+ * L'image est décorative : le nom du restaurant est toujours dans le texte
+ * adjacent, donc `alt=""` évite une répétition pour les lecteurs d'écran.
  */
 export function RestaurantVisual({
   slug,
   name,
   size = "md",
+  className,
+  priority = false,
+  sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
 }: RestaurantVisualProps): React.JSX.Element {
-  const palette = PALETTES[hashSlug(slug) % PALETTES.length] ?? PALETTES[0];
-  const [from, to] = palette ?? ["#C2410C", "#7C2D12"];
-  const initial = name.trim().charAt(0).toUpperCase();
-
   return (
     <div
       data-testid="restaurant-visual"
-      aria-hidden="true"
-      style={{
-        background: `linear-gradient(135deg, ${from}, ${to})`,
-      }}
-      className={
-        size === "lg"
-          ? "flex h-48 items-center justify-center md:h-64"
-          : "flex h-32 items-center justify-center"
-      }
+      className={cn(
+        "relative overflow-hidden bg-primary",
+        size === "xl"
+          ? "h-72 w-full md:h-96"
+          : size === "lg"
+            ? "h-64 w-full md:h-80"
+            : "aspect-[4/3] w-full",
+        className,
+      )}
     >
-      <span className="text-5xl font-bold text-white/90">{initial}</span>
+      <Image
+        src={restaurantImage(slug)}
+        alt={size === "xl" ? `Photo de ${name}` : ""}
+        aria-hidden={size === "xl" ? undefined : true}
+        fill
+        priority={priority}
+        sizes={sizes}
+        className="object-cover"
+      />
     </div>
   );
 }

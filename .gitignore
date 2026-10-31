@@ -110,6 +110,9 @@ $RECYCLE.BIN/
 .claude-code/
 .cursor/
 .copilot/
+# Impeccable : skill de design local (~22 Mo, binaire Windows)
+# Réinstallable : npx impeccable install --providers=opencode --scope=project --no-hooks -y
+.opencode/skills/impeccable/
 
 # ----- Dépôts d'étude (non versionnés) -----
 # Clones de référence (coopcycle-web, openorder, restaurants, TastyIgniter),

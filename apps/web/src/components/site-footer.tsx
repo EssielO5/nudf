@@ -5,12 +5,17 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t">
-      <div className="container flex flex-col gap-1 py-6 text-sm text-muted-foreground">
+    <footer className="bg-primary text-primary-foreground">
+      <div className="container flex flex-col gap-1 py-7 text-sm text-primary-foreground/70">
         <p>
-          © {year} Nùdutin — {t("tagline")} {t("rights")}
+          © {year} Nùdutin — {t("tagline")}.
         </p>
-        <a href="mailto:contact@nudutin.com">contact@nudutin.com</a>
+        <a
+          href="mailto:contact@nudutin.com"
+          className="w-fit underline decoration-primary-foreground/30 underline-offset-4 hover:text-primary-foreground"
+        >
+          contact@nudutin.com
+        </a>
       </div>
     </footer>
   );

@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
 
 const CUISINES = [
   "Béninoise",
@@ -19,7 +19,7 @@ const CUISINES = [
 
 /**
  * Filtres de la liste (cuisine, prix, tri). Les params geo éventuels
- * (lat/lng/radius) sont conservés via champs cachés ; la page repart de 1.
+ * (lat/lng/radius) sont conservés ; la page repart de 1.
  */
 export function RestaurantFilters(): React.JSX.Element {
   const t = useTranslations("Restaurants");
@@ -56,15 +56,19 @@ export function RestaurantFilters(): React.JSX.Element {
   };
 
   const selectClass =
-    "h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+    "min-h-10 border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-wrap items-end gap-3"
+      className="sticky top-16 z-10 flex flex-wrap items-end gap-3 border border-border bg-background/95 p-3 backdrop-blur"
       aria-label={t("title")}
     >
-      <label className="flex flex-col gap-1 text-sm">
+      <span className="mb-1 hidden items-center gap-1.5 self-center text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground sm:flex">
+        <SlidersHorizontal size={14} aria-hidden="true" />
+        Filtrer
+      </span>
+      <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs font-semibold text-muted-foreground">
         {t("filter_cuisine")}
         <select
           name="cuisine_type"
@@ -79,7 +83,7 @@ export function RestaurantFilters(): React.JSX.Element {
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex min-w-24 flex-1 flex-col gap-1 text-xs font-semibold text-muted-foreground">
         {t("filter_price")}
         <select
           name="price_range"
@@ -93,7 +97,7 @@ export function RestaurantFilters(): React.JSX.Element {
           <option value="4">4 / 4</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs font-semibold text-muted-foreground">
         {t("sort_label")}
         <select
           name="sort"
@@ -107,17 +111,22 @@ export function RestaurantFilters(): React.JSX.Element {
           ) : null}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-10 items-center gap-2 text-sm font-semibold text-foreground">
         <input
           type="checkbox"
           name="fresh"
           value="1"
           defaultChecked={searchParams.get("fresh") === "1"}
-          className="h-4 w-4"
+          className="h-4 w-4 accent-primary"
         />
         {t("filter_fresh")}
       </label>
-      <Button type="submit">{t("apply")}</Button>
+      <button
+        type="submit"
+        className="min-h-10 bg-secondary px-4 text-sm font-bold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+      >
+        {t("apply")}
+      </button>
     </form>
   );
 }

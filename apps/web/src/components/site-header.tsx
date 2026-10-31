@@ -1,39 +1,56 @@
-import { Flame } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 interface SiteHeaderProps {
   locale: string;
 }
 
+/**
+ * En-tête MAQUIS : sable, palmier, accent hibiscus. Le wordmark est le seul
+ * élément fixe ; la navigation reste standard (pas de costume).
+ */
 export async function SiteHeader({
   locale,
 }: SiteHeaderProps): Promise<React.JSX.Element> {
   const t = await getTranslations("Nav");
 
   return (
-    <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-      <div className="container flex h-14 items-center justify-between gap-4">
+    <header className="sticky top-0 z-50 border-b border-border/80 bg-background/95 backdrop-blur">
+      <div className="container flex h-16 items-center justify-between gap-6">
         <a
           href={`/${locale}`}
-          className="inline-flex items-center gap-2 text-lg font-bold"
+          className="inline-flex items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-foreground"
         >
-          <Flame size={20} aria-hidden className="text-primary" />
+          <span
+            aria-hidden="true"
+            className="grid h-8 w-8 place-items-center border-2 border-accent bg-primary text-sm text-primary-foreground"
+          >
+            N
+          </span>
           Nùdutin
         </a>
         <nav
           aria-label={t("main")}
-          className="flex items-center gap-4 text-sm"
+          className="hidden items-center gap-7 text-sm font-semibold text-muted-foreground md:flex"
         >
-          <a href={`/${locale}`} className="hover:underline">
-            {t("home")}
+          <a className="transition-colors hover:text-foreground" href={`/${locale}/restaurants`}>
+            {t("tables")}
+          </a>
+          <a className="transition-colors hover:text-foreground" href={`/${locale}#comment`}>
+            {t("how")}
           </a>
           <a
             href={`/${locale}/restaurants`}
-            className="hover:underline"
+            className="bg-secondary px-4 py-2 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            {t("restaurants")}
+            {t("cta")}
           </a>
         </nav>
+        <a
+          href={`/${locale}/restaurants`}
+          className="bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground md:hidden"
+        >
+          {t("cta")}
+        </a>
       </div>
     </header>
   );
