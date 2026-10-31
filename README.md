@@ -3,10 +3,14 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-09-30) : Phase 0 — assainissement en cours.**
-> Le code existe : `apps/api` (Laravel 12, 20 migrations, seeders), `apps/web`
-> (Next.js 14 + PWA). Exécution par lots : voir `plan_test.md` (lots 0-Z → 0-A → … → 2),
-> audit `analyse_russ_v1.md`. Lots 0-Z (outillage) et 0-A (docs/gouvernance) clos.
+> **État réel (2026-10-31) : Phase 1 livrée en local, Phase 2 quasi terminée.**
+> MVP découverte fonctionnel : accueil géolocalisé, liste filtrable, fiche + menu,
+> direction visuelle **MAQUIS**, photos de démonstration. Backend = API de
+> découverte + lien magique restaurateur ; **pas encore** de compte, panier,
+> commande ni paiement (ADR-012). CI rangée volontairement ; vérifications locales :
+> PHPUnit 32/32, E2E 5/5, Lighthouse mobile ≥ 90. Reste Phase 2 : écran de stats
+> restaurateur (attend le SDD propriétaire), preview/déploiement, vraies photos.
+> Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
 
 ## Vision
 
@@ -72,7 +76,8 @@ Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart lo
 | `analyse_russ_v1.md` | Audit + pièges (à archiver une fois soldé) |
 | [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) — importées de `TASKS.md` au lot 0-E |
 
-Suivi des tâches : GitHub Issues/Projects (18 issues créées au lot 0-E).
+Suivi des tâches : GitHub Issues (labels `P0..P3` + zones, milestones). Le board
+Projects reste à activer côté propriétaire (token `gh` sans scope `project`).
 
 ## Licence
 

@@ -15,6 +15,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] — Suivi : README + board MVP
+
+README remis à l'état réel (Phase 1 livrée en local, Phase 2 quasi terminée,
+périmètre exact : pas de commande/paiement). Board GitHub aligné :
+**#6 (accueil + géoloc)** et **#8 (fiche + menu + JSON-LD)** clôturées avec
+preuves Lighthouse/E2E ; **#7 (liste)** laissée ouverte car son critère
+« 5 scénarios E2E dédiés » n'est pas tenu (la suite couvre le parcours, pas
+5 scénarios filtres/tri/pagination). Aucun changement de code.
+
+---
+
 ## [Non publié] — Lot UI Maquis (direction choisie, TDD)
 
 ### Contexte
