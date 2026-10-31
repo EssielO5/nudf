@@ -9,6 +9,12 @@
 - 🟠 **À décider** : garder pour la session en cours, supprimer ensuite.
 - 🔴 **Supprimable** : plus utilisé, peut partir sans casser le projet.
 
+## Politique de résidus (souhait du propriétaire, 2026-10-31)
+
+- **Utilisé souvent** (Impeccable, Playwright/E2E) → **on garde l'installation**, pas de réinstallation à chaque session.
+- **Utilisé une fois, lourd, ou rare** → on allège au fur et à mesure ; supprimer est toujours retéléchargeable en quelques secondes.
+- Suppression immédiate d'un truc en cours d'usage : jamais. Le registre ci-dessous dit ce qui est quoi.
+
 ## Installations liées à Impeccable
 
 | État | Élément | Chemin | Taille | Pourquoi / suppression |
@@ -21,25 +27,23 @@
 
 ## Caches npm / npx (globaux, réutilisables)
 
-Ces dossiers ne sont pas des dépendances du projet : ce sont des caches `npx`. Les supprimer ne casse rien, ils seront retéléchargés au prochain usage.
+État après allègement du 2026-10-31 : **~298 Mo libérés** (cache AI-SDK 290 Mo, 2 caches du ticket `skills` supprimés — tout cela était retéléchargeable en secondes).
 
-| État | Élément | Chemin | Taille | Suppression |
+| État | Élément | Chemin | Taille | Pourquoi on garde / suppression |
 |---|---|---|---|---|
-| 🔴 | Cache npx `148524a34044d269` | `C:\Users\Russell\AppData\Local\npm-cache\_npx\148524a34044d269` | ~290 Mo | `Remove-Item -Recurse -Force "..."` |
-| 🔴 | Cache npx `1a4eb60c8f6b0f89` | `...\_npx\1a4eb60c8f6b0f89` | ~19,6 Mo | idem |
-| 🔴 | Cache npx `5606f1555d02ef53` | `...\_npx\5606f1555d02ef53` | ~4,1 Mo | idem |
-| 🔴 | Cache npx `9a46e323c0326ddf` (Playwright) | `...\_npx\9a46e323c0326ddf` | ~17,7 Mo | idem ; sera retéléchargé pour les E2E |
-| 🔴 | Cache npx `ac0ed6aa23b37c1e` | `...\_npx\ac0ed6aa23b37c1e` | ~4,1 Mo | idem |
-
-Pour tout nettoyer d'un coup : `npm cache clean --force` (supprime **tous** les caches npm, pas seulement ces dossiers).
+| 🟢 | Cache npx Playwright (`9a46e323c0326ddf`) | `C:\Users\Russell\AppData\Local\npm-cache\_npx\9a46e323c0326ddf` | ~17,7 Mo | **Utilisé à chaque run E2E.** Les tests l'appellent via `NODE_PATH=C:\Users\Russell\AppData\Local\npm-cache\_npx\9a46e323c0326ddf\node_modules`. Ne pas supprimer. |
+| 🟢 | Cache npx Impeccable (`1a4eb60c8f6b0f89`) | `...\_npx\1a4eb60c8f6b0f89` | ~19,6 Mo | Sert à `impeccable detect / update / check`. Gardé tant que le design évolue. |
+| 🟠 | Cache npx non identifié (`1722e863ebfd623b`, @formatjs / @opentelemetry…) | `...\_npx\1722e863ebfd623b` | ~134,6 Mo | Probablement un CLI tenté dans une session passée. **À tester** : supprimer, et si rien ne casse dans la semaine, on assumera. |
 
 ## Fichiers temporaires de travail
 
 | État | Élément | Chemin | Taille | Note |
 |---|---|---|---|---|
-| 🟠 | Captures du site | `C:\Users\Russell\AppData\Local\Temp\opencode\nud-*.png` | ~1 Mo | Utiles pour comparer les variantes ; supprimables ensuite. |
-| 🟠 | Script de captures | `C:\Users\Russell\AppData\Local\Temp\opencode\shots.js` | ~2 Ko | Jetable. |
-| 🔴 | Anciens smokes / audits | `C:\Users\Russell\AppData\Local\Temp\opencode\` (`lh_*.json`, `pnpm_audit*`, `smoke.json`, etc.) | — | À supprimer s'ils existent encore. |
+| 🟢 | Preuves Lighthouse | `C:\Users\Russell\AppData\Local\Temp\opencode\lh-maquis-home2.json`, `lh-maquis-detail3.json` | ~1,2 Mo | Preuves des scores du lot MAQUIS. Supprimables une fois scrappées pour grill-with-docs. |
+| 🟢 | Preuves du site MAQUIS | `C:\Users\Russell\AppData\Local\Temp\opencode\maquis-shots\*.png` + script `maquis-shots.js` | ~3 Mo | Captures avant/après possibles ; le script est réutilisable pour la prochaine passe design. |
+| 🟠 | « Avant » MAQUIS | `...\opencode\nud-*.png` | ~1 Mo | État du site avant le lot MAQUIS. Utile pour la comparaison, supprimables ensuite. |
+| 🟠 | Prototypes des 3 directions | `...\opencode\design-lab\` | ~12 Mo | ZEM / FRAÎCHEUR / MAQUIS. Gardées tant que le design peut évoluer. |
+| 🔴 | Impeccable JSON obsolètes | `...\opencode\impeccable-*.json` | — | **Supprimés le 31/10/2026.** |
 
 ## Services locaux
 
