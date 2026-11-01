@@ -47,7 +47,7 @@
     "preuve3_hours_closed": "Fermé aujourd'hui.",
     "preuve3_contact_phone": "Tél. {phone}.",
     "preuve3_contact_none": "La fiche donne les informations disponibles.",
-    "preuve3_fallback": "Quartier, contact, horaires quand ils sont connus : dès qu'une table met son menu à jour, sa fiche donne tout pour y aller.",
+    "preuve3_fallback": "Quartier, contact et horaires quand ils sont connus : dès qu'une table met son menu à jour, sa fiche rassemble ce qu'on sait pour y aller.",
     "preuve3_link": "Voir sa fiche",
     "cta_fresh": "Voir les menus à jour"
   },

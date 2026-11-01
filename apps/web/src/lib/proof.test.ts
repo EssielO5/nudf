@@ -70,7 +70,7 @@ function featured(
 
 describe("buildProofData", () => {
   it("garde les trois titres de la spec, dans l'ordre", () => {
-    const { items } = buildProofData(null, { t, now: SUNDAY_NOON });
+    const items = buildProofData(null, { t, now: SUNDAY_NOON });
 
     expect(items.map(({ title }) => title)).toEqual([
       "Un menu daté",
@@ -80,7 +80,7 @@ describe("buildProofData", () => {
   });
 
   it("sans vedette : trois copies génériques et aucun lien de fiche", () => {
-    const { items } = buildProofData(null, { t, now: SUNDAY_NOON });
+    const items = buildProofData(null, { t, now: SUNDAY_NOON });
 
     expect(items.map(({ text }) => text)).toEqual([
       t("preuve1_fallback"),
@@ -95,7 +95,7 @@ describe("buildProofData", () => {
   });
 
   it("vedette complète : plat daté, adresse, téléphone et horaires du jour", () => {
-    const { items } = buildProofData(featured(), { t, now: SUNDAY_NOON });
+    const items = buildProofData(featured(), { t, now: SUNDAY_NOON });
 
     expect(items[0]?.text).toBe(
       `Chez Le Palais Béninois, « Attiéké » à ${formatPriceFcfa(250_000)}. Vérifié il y a 2 jours.`,
@@ -111,7 +111,7 @@ describe("buildProofData", () => {
   });
 
   it("signale un jour de fermeture sans laisser croire à un horaire", () => {
-    const { items } = buildProofData(
+    const items = buildProofData(
       featured({
         opening_hours: {
           ...SEED_HOURS,
@@ -126,7 +126,7 @@ describe("buildProofData", () => {
   });
 
   it("horaires inconnus : aucun fragment horaires dans la copie", () => {
-    const { items } = buildProofData(
+    const items = buildProofData(
       featured({ opening_hours: null }),
       { t, now: SUNDAY_NOON },
     );
@@ -138,7 +138,7 @@ describe("buildProofData", () => {
   });
 
   it("sans ville ni adresse : garde le téléphone et nomme la vedette (A2, A5)", () => {
-    const { items } = buildProofData(
+    const items = buildProofData(
       featured({ city: null, address: null, opening_hours: null }),
       { t, now: SUNDAY_NOON },
     );
@@ -151,7 +151,7 @@ describe("buildProofData", () => {
   });
 
   it("sans téléphone : la copie ne promet ni téléphone ni champ absent (A3)", () => {
-    const { items } = buildProofData(
+    const items = buildProofData(
       featured({ phone: null, opening_hours: null }),
       { t, now: SUNDAY_NOON },
     );
@@ -163,7 +163,7 @@ describe("buildProofData", () => {
   });
 
   it("vedette sans plat disponible : seule la preuve 01 reste générique", () => {
-    const { items } = buildProofData(featured({}, []), {
+    const items = buildProofData(featured({}, []), {
       t,
       now: SUNDAY_NOON,
     });
@@ -174,7 +174,7 @@ describe("buildProofData", () => {
   });
 
   it("sans date de vérification : aucune date inventée et preuves 01 et 02 génériques", () => {
-    const { items } = buildProofData(
+    const items = buildProofData(
       featured({ freshness_days: null }),
       { t, now: SUNDAY_NOON },
     );

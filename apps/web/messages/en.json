@@ -24,7 +24,7 @@
     "preuve3_hours_closed": "Closed today.",
     "preuve3_contact_phone": "Call {phone}.",
     "preuve3_contact_none": "The detail page has the available information.",
-    "preuve3_fallback": "Neighborhood, contact and opening hours when known: as soon as a table updates its menu, its page gives you everything to go.",
+    "preuve3_fallback": "Neighborhood, contact and opening hours when they are known: as soon as a table updates its menu, its page gathers what we know to get you there.",
     "preuve3_link": "See their page",
     "cta_fresh": "See up-to-date menus",
     "cta_all": "See all restaurants"

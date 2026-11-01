@@ -18,10 +18,6 @@ export interface ProofItem {
   detailSlug: string | null;
 }
 
-export interface ProofData {
-  items: ProofItem[];
-}
-
 /**
  * « La preuve en 3 temps » (#30), construite hors composant pour être testée
  * sans navigateur ni API.
@@ -35,7 +31,7 @@ export interface ProofData {
 export function buildProofData(
   featured: FeaturedRestaurant | null,
   { t, now }: { t: ProofTranslator; now: Date },
-): ProofData {
+): ProofItem[] {
   const restaurant = featured?.restaurant ?? null;
   const firstDish = featured?.dishes[0] ?? null;
   const verifiedDate =
@@ -84,37 +80,35 @@ export function buildProofData(
           });
   }
 
-  return {
-    items: [
-      {
-        title: t("preuve1_title"),
-        text:
-          restaurant !== null && firstDish !== null && verifiedDate !== null
-            ? t("preuve1_data", {
-                restaurant: restaurant.name,
-                dish: firstDish.name,
-                price: formatPriceFcfa(firstDish.price),
-                date: verifiedDate,
-              })
-            : t("preuve1_fallback"),
-        detailSlug: null,
-      },
-      {
-        title: t("preuve2_title"),
-        text:
-          restaurant !== null && verifiedDate !== null
-            ? t("preuve2_data", {
-                restaurant: restaurant.name,
-                date: verifiedDate,
-              })
-            : t("preuve2_fallback"),
-        detailSlug: null,
-      },
-      {
-        title: t("preuve3_title"),
-        text: thirdText,
-        detailSlug,
-      },
-    ],
-  };
+  return [
+    {
+      title: t("preuve1_title"),
+      text:
+        restaurant !== null && firstDish !== null && verifiedDate !== null
+          ? t("preuve1_data", {
+              restaurant: restaurant.name,
+              dish: firstDish.name,
+              price: formatPriceFcfa(firstDish.price),
+              date: verifiedDate,
+            })
+          : t("preuve1_fallback"),
+      detailSlug: null,
+    },
+    {
+      title: t("preuve2_title"),
+      text:
+        restaurant !== null && verifiedDate !== null
+          ? t("preuve2_data", {
+              restaurant: restaurant.name,
+              date: verifiedDate,
+            })
+          : t("preuve2_fallback"),
+      detailSlug: null,
+    },
+    {
+      title: t("preuve3_title"),
+      text: thirdText,
+      detailSlug,
+    },
+  ];
 }

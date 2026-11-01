@@ -82,8 +82,13 @@ export function formatTodayHours(
 
   const open = hours.open?.trim() ?? "";
   const close = hours.close?.trim() ?? "";
-  if (open === "" || close === "") {
+  if (open === "" && close === "") {
     return { state: "closed" };
+  }
+  // Donnée incomplète : on ne conclut ni ouvert ni fermé, la copie n'affirme
+  // alors aucun horaire plutôt que d'inventer une fermeture.
+  if (open === "" || close === "") {
+    return null;
   }
 
   return { state: "open", open, close };

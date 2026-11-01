@@ -120,7 +120,10 @@ function rankRestaurants(
     .map(({ restaurant }) => restaurant);
 }
 
-/** Au moins un plat disponible : même critère que `selectFeaturedDishes`. */
+/**
+ * Un seul plat disponible suffit : la sélection de la page déduplique en plus
+ * par identifiant, ce qui ne change pas ce critère de saut.
+ */
 function hasAvailableDish(menu: ApiMenuResponse): boolean {
   return menu.categories.some(({ dishes }) =>
     dishes.some((dish) => dish.is_available),
@@ -139,12 +142,16 @@ async function expectedFeatured(
   const ranked = rankRestaurants(restaurants);
 
   for (const restaurant of ranked.slice(0, MAX_FEATURED_ATTEMPTS)) {
-    const menu = await apiGet<ApiMenuResponse>(
-      request,
-      `/restaurants/${restaurant.slug}/menu`,
-    );
-    if (hasAvailableDish(menu)) {
-      return restaurant;
+    try {
+      const menu = await apiGet<ApiMenuResponse>(
+        request,
+        `/restaurants/${restaurant.slug}/menu`,
+      );
+      if (hasAvailableDish(menu)) {
+        return restaurant;
+      }
+    } catch {
+      // La page absorbe une erreur de menu table par table : l'oracle aussi.
     }
   }
 

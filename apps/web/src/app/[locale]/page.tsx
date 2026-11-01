@@ -36,7 +36,7 @@ export default async function HomePage({
   // La preuve en 3 temps (#30) : les trois preuves mordent sur les données du
   // restaurant vedette quand elles existent, copie générique honnête sinon.
   // Aucun nom, prix, date ou horaire n'est inventé quand l'API est absente.
-  const { items: proofs } = buildProofData(spotlight?.featured ?? null, {
+  const proofs = buildProofData(spotlight?.featured ?? null, {
     t: (key, values) => t(key, values),
     now: new Date(),
   });
