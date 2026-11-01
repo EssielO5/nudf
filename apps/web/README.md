@@ -123,7 +123,10 @@ pendant `next build`.
   géolocalisation, compteur de menus vérifiés.
 - **Carte « À la une »** : papier crème, photo de démonstration, ticket de menu
   à filets pointillés et tampon de vérification circulaire
-  (`data-testid="featured-stamp"`). La vedette vient de `fresh=1` et son menu
+  (`data-testid="featured-stamp"`). Le tampon est la preuve de vérification
+  indépendante d'ADR-010 (badge « Établissement vérifié ») : il affiche l'âge
+  réel du menu sans borne haute, alors que la pastille de fraîcheur de la liste
+  garde les seuils 7/30 jours. La vedette vient de `fresh=1` et son menu
   de l'endpoint existant ; aucun plat indisponible n'est affiché.
 - **Preuve en 3 temps** : composition asymétrique, grande photo de
   démonstration légendée, numéros 01/02/03 et accent mangue. Les preuves

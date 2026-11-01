@@ -26,7 +26,9 @@ sans nouvelle palette ni nouvelle typographie.
 ### Ajouté
 - Carte vedette : tampon de vérification circulaire sur la photo, lisible par
   les technologies d'assistance (`role="img"`, date publique en `aria-label`),
-  avec le ticket de menu à filets pointillés.
+  avec le ticket de menu à filets pointillés. Le tampon affiche l'âge réel du
+  menu sans borne haute : preuve de vérification indépendante d'ADR-010,
+  distincte de la pastille de fraîcheur de la liste (seuils 7/30 jours).
 - Preuve en 3 temps : composition asymétrique avec grande photo de
   démonstration légendée « Photo de démonstration, pas la table vedette » et
   accent mangue sous le titre. Les trois preuves restent une liste ordonnée de
