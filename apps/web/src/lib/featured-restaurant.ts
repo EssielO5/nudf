@@ -34,31 +34,33 @@ function publicContactCount(restaurant: Restaurant): number {
 }
 
 /**
- * Restaurant vedette : le plus de coordonnées publiques, puis la meilleure
- * note, puis l'ordre de l'API. Le parcours est strictement déterministe.
+ * Ordre déterministe des tables : le plus de coordonnées publiques, puis la
+ * meilleure note, puis l'ordre de l'API. Le premier ex aequo reste devant.
  */
+export function rankRestaurants(
+  restaurants: readonly Restaurant[],
+): Restaurant[] {
+  return restaurants
+    .map((restaurant, index) => ({
+      restaurant,
+      index,
+      contacts: publicContactCount(restaurant),
+      rating: restaurant.rating_average,
+    }))
+    .sort(
+      (left, right) =>
+        right.contacts - left.contacts ||
+        right.rating - left.rating ||
+        left.index - right.index,
+    )
+    .map(({ restaurant }) => restaurant);
+}
+
+/** Restaurant en tête du classement déterministe. */
 export function pickFeaturedRestaurant(
   restaurants: readonly Restaurant[],
 ): Restaurant | null {
-  let best: Restaurant | null = null;
-  let bestContacts = -1;
-  let bestRating = Number.NEGATIVE_INFINITY;
-
-  for (const restaurant of restaurants) {
-    const contacts = publicContactCount(restaurant);
-    const rating = restaurant.rating_average;
-    const better =
-      contacts > bestContacts ||
-      (contacts === bestContacts && rating > bestRating);
-
-    if (better) {
-      best = restaurant;
-      bestContacts = contacts;
-      bestRating = rating;
-    }
-  }
-
-  return best;
+  return rankRestaurants(restaurants)[0] ?? null;
 }
 
 function dishRank(dish: Dish, categoryName: string): number {
@@ -103,38 +105,62 @@ export function selectFeaturedDishes(menu: MenuResponse): Dish[] {
   return selected;
 }
 
+/** Chargeur de menu injectable, pour tester la règle sans appel réseau. */
+export type MenuLoader = (slug: string) => Promise<MenuResponse>;
+
+/** Nombre maximal de tables fraîches essayées pour la carte « À la une ». */
+export const MAX_FEATURED_ATTEMPTS = 3;
+
 /**
- * Charge la vedette de l'accueil. Une erreur de l'API remonte à la page, qui
- * dégrade l'affichage sans inventer de donnée ; une erreur de menu seule est
- * absorbée pour garder la carte utile (description du restaurant).
+ * Vedette de l'accueil : retient la première table du classement dont le menu
+ * expose au moins un plat disponible (trois tables essayées au plus). Une
+ * erreur de menu est absorbée table par table, le journal garde la cause.
+ * Sans table exploitable, la première table reste affichée avec sa
+ * description : aucune donnée n'est inventée.
  */
-export const getHomeSpotlight = cache(
-  async (): Promise<HomeSpotlight> => {
-    const list = RestaurantListResponseSchema.parse(
-      await apiGet("/restaurants", { fresh: 1, per_page: 100 }),
-    );
-    const restaurant = pickFeaturedRestaurant(list.data);
+export async function resolveFeaturedRestaurant(
+  ranked: readonly Restaurant[],
+  loadMenu: MenuLoader,
+): Promise<FeaturedRestaurant | null> {
+  const first = ranked[0] ?? null;
+  if (first === null) {
+    return null;
+  }
 
-    if (restaurant === null) {
-      return { freshMenuCount: list.meta.total, featured: null };
-    }
-
-    let menu: MenuResponse | null = null;
+  for (const restaurant of ranked.slice(0, MAX_FEATURED_ATTEMPTS)) {
     try {
-      menu = await getRestaurantMenu(restaurant.slug);
+      const dishes = selectFeaturedDishes(await loadMenu(restaurant.slug));
+      if (dishes.length > 0) {
+        return { restaurant, dishes };
+      }
     } catch (error) {
       console.error(
         `Accueil : menu indisponible pour ${restaurant.slug}`,
         error,
       );
     }
+  }
+
+  return { restaurant: first, dishes: [] };
+}
+
+/**
+ * Charge la vedette de l'accueil. Une erreur de liste remonte à la page, qui
+ * dégrade l'affichage sans inventer de donnée ; la règle de saut absorbe les
+ * menus indisponibles ou vides.
+ */
+export const getHomeSpotlight = cache(
+  async (): Promise<HomeSpotlight> => {
+    const list = RestaurantListResponseSchema.parse(
+      await apiGet("/restaurants", { fresh: 1, per_page: 100 }),
+    );
 
     return {
       freshMenuCount: list.meta.total,
-      featured: {
-        restaurant,
-        dishes: menu === null ? [] : selectFeaturedDishes(menu),
-      },
+      featured: await resolveFeaturedRestaurant(
+        rankRestaurants(list.data),
+        getRestaurantMenu,
+      ),
     };
   },
 );

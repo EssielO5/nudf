@@ -15,6 +15,35 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Carte vedette, règle de saut et clé anglaise (#29)
+
+### Contexte
+Revue du ticket #29 : la carte « À la une » gardait la table en tête même
+lorsque son menu était illisible ou sans plat disponible, et l'état vide
+anglais référençait une clé absente.
+
+### Modifié
+- Règle assumée du 2026-11-01 (option B) : jusqu'à trois tables fraîches
+  essayées dans l'ordre déterministe ; la carte retient la première dont le
+  menu expose au moins un plat disponible. Menu en erreur ou sans plat
+  disponible : table inexploitable, cause journalisée table par table. Aucune
+  table exploitable : première table et sa description, sans donnée inventée.
+- Ordre déterministe extrait dans `rankRestaurants` ;
+  `pickFeaturedRestaurant` renvoie le premier du classement.
+- `getHomeSpotlight` réduit au câblage ; `freshMenuCount` reste `meta.total`.
+- Runner unitaire : Vitest en devDependency de `apps/web` (`pnpm --filter web
+  test`), sans DOM.
+- Traduction anglaise `Home.cta_all` ajoutée à `messages/en.json`.
+
+### Vérifié
+- Tests unitaires Vitest (11) écrits avant l'implémentation, rouges puis verts.
+- `tsc --noEmit` et ESLint 0 warning.
+- `next build` vert API arrêtée ; accueil HTTP 200 API arrêtée, message de
+  dégradation affiché.
+- Playwright `home.spec.ts` et `journey.spec.ts` : 6/6 verts sur API seedée.
+
+---
+
 ## [Non publié] : Accueil vivant, carte vedette et compteur (#29)
 
 ### Contexte
