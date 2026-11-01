@@ -1,5 +1,5 @@
 # =============================================================================
-# .gitignore — Nùdutin (nudf)
+# .gitignore - Nùdutin (nudf)
 # Référencé par ADR-006 §3 (conventions Git) et ADR-007b §3 (aucun secret commité)
 # =============================================================================
 
@@ -43,7 +43,7 @@ pnpm-debug.log*
 /apps/api/storage/framework/views/*
 !/apps/api/storage/framework/views/.gitkeep
 
-# ----- Environnements (SECURITE — ADR-007b §3) -----
+# ----- Environnements (SECURITE - ADR-007b §3) -----
 .env
 .env.*
 !.env.example
@@ -116,7 +116,7 @@ $RECYCLE.BIN/
 
 # ----- Dépôts d'étude (non versionnés) -----
 # Clones de référence (coopcycle-web, openorder, restaurants, TastyIgniter),
-# chacun avec son .git imbriqué — sans cet ignore, git les traiterait
+# chacun avec son .git imbriqué - sans cet ignore, git les traiterait
 # comme des sous-modules. Source : plan_test.md §0.2.
 examples/
 

@@ -1,7 +1,7 @@
-# Analyse Nùdutin v1 — Audit Russ
+# Analyse Nùdutin v1 - Audit Russ
 
 > Auteur : Russ (+ agent). Date : 2026-09-30.
-> Statut : actif jusqu'à solde des actions — à archiver ensuite.
+> Statut : actif jusqu'à solde des actions - à archiver ensuite.
 > Portée : ce document ne DÉCRIT PAS le projet (voir `README.md`, `ARCHITECTURE.md`,
 > `DECISIONS/`). Il regroupe les **incohérences vérifiées**, les **décisions actées**,
 > les **enseignements issus de recherches externes**, la **veille** et les
@@ -9,7 +9,7 @@
 
 ---
 
-## §1 — Incohérences et bugs vérifiés (avec preuves)
+## §1 - Incohérences et bugs vérifiés (avec preuves)
 
 ### A. Bloquants / cassants
 
@@ -17,7 +17,7 @@
    `turbo.json` existe, mais aucune dépendance `turbo` dans `pnpm-lock.yaml` ni
    aucun `package.json`. Le job CI `pnpm turbo run build` ne peut pas fonctionner ;
    la CI n'a vraisemblablement jamais passé.
-   → Correction : créer `package.json` racine (`turbo` en devDependency) — cf. `plan_test.md` §0.6.
+   → Correction : créer `package.json` racine (`turbo` en devDependency) - cf. `plan_test.md` §0.6.
 
 2. **README : `pnpm --filter api run dev` est faux.**
    `apps/api` est du PHP. Son `package.json` est un reliquat du squelette Laravel
@@ -35,7 +35,7 @@
    ADR-004 et `docs/annexes/schema-v1.sql:120` imposent `geography(Point,4326)`.
    La migration `apps/api/database/migrations/2026_08_11_000002_create_restaurants_table.php`
    utilise `AddGeometryColumn(...)` qui crée `geometry(Point,4326)` :
-   les distances `ST_DWithin` seraient en degrés si le point n'est pas casté —
+   les distances `ST_DWithin` seraient en degrés si le point n'est pas casté -
    bug silencieux garanti sur la recherche de proximité.
    → Correction : colonne `geography` + index GiST, seeder en `ST_GeogFromText` (cf. §0.7).
 
@@ -72,8 +72,8 @@
     Laravel, Next, migrations et seeders existent ; version `0.4.3` en en-tête vs
     `0.4.2` dans le résumé ; « en attente de T-020 » alors que T-020 est clos.
 
-11. **`README.md`** : « Aucune ligne de code applicatif n'est encore écrite » — faux ;
-    « remote GitHub à ajouter » — `origin/main` existe déjà.
+11. **`README.md`** : « Aucune ligne de code applicatif n'est encore écrite » - faux ;
+    « remote GitHub à ajouter » - `origin/main` existe déjà.
 
 12. **Migrations et seeders jamais exécutés en conditions réelles** (la doc renvoie la
     validation au propriétaire) et CI probablement jamais tournée : personne ne sait
@@ -99,7 +99,7 @@
 
 ---
 
-## §2 — Décisions actées par le propriétaire (2026-09-30)
+## §2 - Décisions actées par le propriétaire (2026-09-30)
 
 1. Turbo conservé → `package.json` racine avec `turbo` en devDependency.
 2. `apps/api/package.json` supprimé (API pure, ADR-003).
@@ -113,14 +113,14 @@ Preuves IA (pour mémoire) : le dépôt a été produit par l'agent Claude Code
 
 ---
 
-## §3 — Enseignements externes (issus des recherches)
+## §3 - Enseignements externes (issus des recherches)
 
 Non présents dans les docs du projet ; à appliquer :
 
 1. **Cold start des marketplaces** : ne pas ouvrir les deux côtés à la fois.
    Amorcer un seul côté, onboarding « concierge », fournir un outil à utilité
    immédiate pour le restaurateur même sans clients (sa fiche menu partageable).
-2. **Le point dur n°1 est l'onboarding des restaurateurs** — les atteindre, puis
+2. **Le point dur n°1 est l'onboarding des restaurateurs** - les atteindre, puis
    leur faire tenir le produit à jour, pas le code. Prévoir du temps terrain.
 3. **La « fraîcheur des menus » est exactement l'endroit où les autres se sont
    cassé les dents** (bataille OpenMenu / AllMenus / Seamless documentée) :
@@ -131,9 +131,9 @@ Non présents dans les docs du projet ; à appliquer :
 5. **Anti-fraude** : dès qu'il y a avis et commandes, prévoir la validation
    des comptes et la modération des faux avis/réservations.
 6. **Tendance** : la découverte resto par agrégation de données + IA explose
-   (Zest, Zesty de DoorDash) — à surveiller comme signal concurrentiel.
+   (Zest, Zesty de DoorDash) - à surveiller comme signal concurrentiel.
 
-## §4 — Veille concurrentielle (Bénin + région)
+## §4 - Veille concurrentielle (Bénin + région)
 
 - **BéninRestoo** (Cotonou/Calavi, en production, apps iOS/Android, livraison ~25 min)
   : concurrent direct sur livraison + menus.
@@ -145,7 +145,7 @@ Non présents dans les docs du projet ; à appliquer :
 - Conclusion : la **livraison** est déjà servie au Bénin ; l'angle
   **découverte + menus frais** est le plus défendable pour Nùdutin.
 
-## §5 — Projets open source à piller (code prêt)
+## §5 - Projets open source à piller (code prêt)
 
 | Projet | Stack | À copier |
 |---|---|---|
@@ -154,17 +154,17 @@ Non présents dans les docs du projet ; à appliquer :
 | **CoopCycle** (~600 étoiles) | Symfony/PHP | Dispatch livreurs, géocodage OSM, tarification (si livraison un jour) |
 | **geoql/restaurants** | Nuxt + Hasura + Mapbox | UX « dessine une zone, trouve les restos » |
 | **Map My Food** | MERN | MVP minimal découverte + commande (référence de périmètre v0) |
-| **Lunch Hunt** | — | Positionnement découverte + deals locaux, sans commission (inspiration business) |
-| **Zest / DoorDash Zesty** | — | Tendance découverte par données réelles et IA (veille) |
+| **Lunch Hunt** | - | Positionnement découverte + deals locaux, sans commission (inspiration business) |
+| **Zest / DoorDash Zesty** | - | Tendance découverte par données réelles et IA (veille) |
 
 Exemplaires clonés localement dans `examples/` (non versionné, voir `.gitignore`).
 
-## §6 — Directives inspirées des recherches (à suivre après P0)
+## §6 - Directives inspirées des recherches (à suivre après P0)
 
 1. Onboarding concierge : 20-50 restaurants saisis à la main, une seule ville
    (Cotonou), avant d'ouvrir le côté clients.
 2. Premier livrable restaurateur : une fiche menu partageable sur WhatsApp
-   (utile avec zéro client) — pas un dashboard complet.
+   (utile avec zéro client) - pas un dashboard complet.
 3. Ne jamais persister la géoloc utilisateur (déjà couvert par ADR-002) ;
    recherche et tri distance 100 % côté serveur.
 4. Badge public « menu vérifié il y a X jours » + filtre « menus à jour » ;
@@ -173,12 +173,12 @@ Exemplaires clonés localement dans `examples/` (non versionné, voir `.gitignor
 6. v1 francophone uniquement (`en` reporté) ; PWA avant toute app native ;
    Expo seulement si les stores deviennent indispensables (ADR dédié).
 
-## §7 — Décisions à trancher plus tard (hors plan actuel)
+## §7 - Décisions à trancher plus tard (hors plan actuel)
 
 Livraison (propre flotte vs hors-scope), i18n `en`, app native (Expo) vs PWA,
 admin complet, paiement FedaPay en prod, multi-villes, programme de fidélité.
 
-## §8 — Sources
+## §8 - Sources
 
 - https://github.com/tastyigniter/TastyIgniter
 - https://github.com/gunning4it/openorder

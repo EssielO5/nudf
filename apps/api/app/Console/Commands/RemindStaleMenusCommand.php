@@ -12,7 +12,7 @@ class RemindStaleMenusCommand extends Command
 {
     protected $signature = 'restaurants:remind-stale';
 
-    protected $description = 'Relance les restaurateurs aux menus non vérifiés (J+7 rappel, J+14 relance — ADR-010)';
+    protected $description = 'Relance les restaurateurs aux menus non vérifiés (J+7 rappel, J+14 relance - ADR-010)';
 
     public function handle(): int
     {

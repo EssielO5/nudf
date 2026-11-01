@@ -24,7 +24,7 @@ return new class extends Migration
             $table->timestamp('last_message_at')->nullable();
             $table->timestamps();
             $table->timestamp('deleted_at')->nullable();
-            // UNIQUE(client_id, restaurant_id) — 1 fil par couple.
+            // UNIQUE(client_id, restaurant_id) - 1 fil par couple.
             $table->unique(['client_id', 'restaurant_id']);
         });
 

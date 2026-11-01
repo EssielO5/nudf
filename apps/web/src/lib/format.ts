@@ -1,7 +1,7 @@
 /** Mètres → "850 m" / "2,4 km". */
 export function formatDistance(meters: number): string {
   if (!Number.isFinite(meters) || meters < 0) {
-    return "—";
+    return "-";
   }
   if (meters < 1000) {
     return `${Math.round(meters)} m`;

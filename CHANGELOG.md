@@ -68,7 +68,7 @@ ajoutée, contrat API inchangé (ADR-005).
 
 ---
 
-## [Non publié] — Suivi : README + board MVP
+## [Non publié] - Suivi : README + board MVP
 
 README remis à l'état réel (Phase 1 livrée en local, Phase 2 quasi terminée,
 périmètre exact : pas de commande/paiement). Board GitHub aligné :
@@ -79,12 +79,12 @@ preuves Lighthouse/E2E ; **#7 (liste)** laissée ouverte car son critère
 
 ---
 
-## [Non publié] — Lot UI Maquis (direction choisie, TDD)
+## [Non publié] - Lot UI Maquis (direction choisie, TDD)
 
 ### Contexte
 Après le lot « UI visuelle », le propriétaire a choisi la direction **MAQUIS**
 parmi trois prototypes (ZEM, MAQUIS, FRAÎCHEUR). Objectif : un front chaleureux,
-local, photo-led, qui donne envie d'y aller — sans copier Deliveroo/Uber Eats.
+local, photo-led, qui donne envie d'y aller - sans copier Deliveroo/Uber Eats.
 Impeccable a été installé en local projet (`.opencode/`, gitignoré) et
 `PRODUCT.md` vit dans `apps/web/` : le design reste côté front.
 
@@ -110,8 +110,8 @@ Impeccable a été installé en local projet (`.opencode/`, gitignoré) et
 - **PHPUnit 32/32** (126 assertions) · **Pint** PASS (82 fichiers).
 - **tsc**, **ESLint 0 warning**, **next build** verts.
 - **Lighthouse mobile** : accueil **96/100/100/100**, fiche **94/100/96/100**
-  (perf/a11y/best-practices/seo) — CLS 0.
-- Détecteur Impeccable : **1 warning assumé** (`cream-palette`) — le sable est
+  (perf/a11y/best-practices/seo) - CLS 0.
+- Détecteur Impeccable : **1 warning assumé** (`cream-palette`) - le sable est
   le sol MAQUIS, pas le cream+serif par défaut ; le reste est à zéro.
 
 ### Notes
@@ -121,10 +121,10 @@ Impeccable a été installé en local projet (`.opencode/`, gitignoré) et
 
 ---
 
-## [Non publié] — Lot UI visuelle Phase 1 (fini le HTML nu)
+## [Non publié] - Lot UI visuelle Phase 1 (fini le HTML nu)
 
 ### Contexte
-Retour propriétaire : site en HTML nu (« pirate ») — globals.css jamais importé
+Retour propriétaire : site en HTML nu (« pirate ») - globals.css jamais importé
 depuis T-021, aucune image, notes à 0. Spec visuelle validée avant code.
 
 ### Ajouté
@@ -132,7 +132,7 @@ depuis T-021, aucune image, notes à 0. Spec visuelle validée avant code.
 - `RestaurantVisual` (dégradé déterministe + initiale, sans licence) sur cartes
   et cover fiche ; nav d'ancres catégories sticky ; JSON-LD `Restaurant`.
 - Palette terracotta (`--primary`/`--ring`, clair + sombre) ; notes seed
-  réalistes (3.8–4.7, 20–300 avis) ; prix en FCFA fr-FR ; ville non dupliquée.
+  réalistes (3.8-4.7, 20-300 avis) ; prix en FCFA fr-FR ; ville non dupliquée.
 - Test E2E « structure visuelle » (banner/nav/footer, visuel, note 4,2).
 
 ### Vérifié
@@ -141,7 +141,7 @@ depuis T-021, aucune image, notes à 0. Spec visuelle validée avant code.
 
 ---
 
-## [Non publié] — Suivi : CSS jamais chargé (fix 1 ligne)
+## [Non publié] - Suivi : CSS jamais chargé (fix 1 ligne)
 
 Bug bloquant visuel (présent depuis T-021) : `globals.css` (Tailwind) n'était
 **importé par aucun fichier** → pages rendues en HTML nu. Nos E2E (textes),
@@ -152,17 +152,17 @@ puis `import "@/app/globals.css"` dans `[locale]/layout.tsx` → bundle CSS
 
 ---
 
-## [Non publié] — Suivi : E2E clic tracking + CSRF endpoints publics
+## [Non publié] - Suivi : E2E clic tracking + CSRF endpoints publics
 
 Test E2E du clic téléphone (`POST /click` 200 + payload) : a révélé un **419**
-en vrai navigateur — le middleware CSRF stateful Sanctum s'applique aux requêtes
+en vrai navigateur - le middleware CSRF stateful Sanctum s'applique aux requêtes
 `Origin: localhost:3000` (en tests PHPUnit, pas d'Origin → invisible).
 Fix : `api/v1/restaurants/*/click` + `api/v1/r/*` en `except` CSRF (endpoints
 sans session/cookie ; lien magique gardé par signature). **E2E 2/2** ensuite.
 
 ---
 
-## [Non publié] — Lot mini-stats Phase 2 (TDD strict)
+## [Non publié] - Lot mini-stats Phase 2 (TDD strict)
 
 ### Contexte
 ADR-013 : compteurs dénormalisés (pas d'events, pas de PII). **TDD strict** :
@@ -184,14 +184,14 @@ ADR-013 : compteurs dénormalisés (pas d'events, pas de PII). **TDD strict** :
 
 ---
 
-## [Non publié] — Lot ADRs Phase 2 (011 éco, 012 hors-scopes, 013 stats)
+## [Non publié] - Lot ADRs Phase 2 (011 éco, 012 hors-scopes, 013 stats)
 
 Décisions propriétaires (plan Phase 2, bot WhatsApp reporté à plus tard) :
 - **ADR-011 modèle éco** (Accepté) : abonnement restaurateur (tiers = ENUM
   `subscription_plan`), **zéro commission** ; montants exacts hors ADR ;
   FedaPay live en prod uniquement ; introduire une commission = nouvel ADR.
 - **ADR-012 hors-scopes v1** (Accepté) : livraison, paiement client en prod,
-  admin complet, i18n `en`, app native, fidélité, multi-villes, WhatsApp —
+  admin complet, i18n `en`, app native, fidélité, multi-villes, WhatsApp -
   exclus par écrit ; en sortir un = nouvel ADR.
 - **ADR-013 mini-stats** (Accepté) : `views_count`/`clicks_count` dénormalisés
   (+1 vue dans `show`, `POST .../click` fire-and-forget, exposés publics),
@@ -200,18 +200,18 @@ Décisions propriétaires (plan Phase 2, bot WhatsApp reporté à plus tard) :
 
 ---
 
-## [Non publié] — Suivi : jours négatifs dans le mail de relance
+## [Non publié] - Suivi : jours négatifs dans le mail de relance
 
 Bug trouvé à la vérification du lot fraîcheur (non couvert : les tests
 n'asservissaient que le nombre et le type des mails) : Carbon 3 renvoie un
-diff **signé** — le corps affichait « depuis -14 jours » au lieu de « 15 jours ».
+diff **signé** - le corps affichait « depuis -14 jours » au lieu de « 15 jours ».
 Fix (TDD : test renforcé rouge → vert) : diff **calendaire** (`startOfDay`) +
 `abs()`, appliqué aussi à `RestaurantResource.freshness_days` (même piège).
 Tests : 27/27 (112 assertions), pint vert.
 
 ---
 
-## [Non publié] — Lot fraîcheur Phase 2 (TDD strict)
+## [Non publié] - Lot fraîcheur Phase 2 (TDD strict)
 
 ### Contexte
 ADR-010 : `menu_updated_at`, badge, filtre, lien magique, relances J+7/J+14.
@@ -221,11 +221,11 @@ ADR-010 : `menu_updated_at`, badge, filtre, lien magique, relances J+7/J+14.
 ### Ajouté
 - Migration `restaurants.menu_updated_at` (NULLABLE + index, additive).
 - `POST /api/v1/r/verify/{slug}` (pose maintenant) + `PATCH .../dishes/{dish}`
-  (toggle dispo, 422 `DISH_NOT_OWNED_BY_RESTAURANT`) — routes **signées** 30 j ;
+  (toggle dispo, 422 `DISH_NOT_OWNED_BY_RESTAURANT`) - routes **signées** 30 j ;
   `restaurant:link` (génère le lien) ; `restaurants:remind-stale` (J+7 rappel /
   J+14 relance, schedule quotidien 08h) + `MenuStaleReminder` (sans Blade).
 - API : filtre `fresh=1` (≤ 7 j), champs `menu_updated_at` + `freshness_days` ;
-  `FreshnessBadge` web (vert ≤ 7 j, orange 8–30 j) sur cartes + fiche ;
+  `FreshnessBadge` web (vert ≤ 7 j, orange 8-30 j) sur cartes + fiche ;
   case « Menus à jour » ; `freshness` ICU ; assertion E2E badge.
 - Seeders : dates échelonnées déterministes (4×2 j, 4×9 j, 2×20 j, 2×NULL).
 
@@ -243,22 +243,22 @@ ADR-010 : `menu_updated_at`, badge, filtre, lien magique, relances J+7/J+14.
 
 ---
 
-## [Non publié] — Suivi : TDD/SDD + ADR-010 en ARCHITECTURE
+## [Non publié] - Suivi : TDD/SDD + ADR-010 en ARCHITECTURE
 
 - `ARCHITECTURE.md` §5 : ligne ADR-010 ajoutée (liste complète à nouveau).
 - `AGENTS.md` §3 + DoD : **TDD toujours** (test avant code, rouge → vert →
   refactor, aucun lot sans tests verts) et **SDD = document du propriétaire**
-  (2026-10-03) — l'agent n'invente jamais de spec : sans SDD clair, il rappelle
+  (2026-10-03) - l'agent n'invente jamais de spec : sans SDD clair, il rappelle
   au propriétaire de le fournir et attend.
 
 ---
 
-## [Non publié] — Lot ADR-010 : fraîcheur des menus
+## [Non publié] - Lot ADR-010 : fraîcheur des menus
 
 Décision propriétaire (plan Phase 2) : `DECISIONS/ADR-010-fraicheur-menus.md`
-(**Accepté**, ~500 mots) — colonne `restaurants.menu_updated_at` (TIMESTAMP
+(**Accepté**, ~500 mots) - colonne `restaurants.menu_updated_at` (TIMESTAMP
 NULLABLE, migration additive, ADR-004 intact), posée uniquement par action
-restaurateur ; badge « il y a X jours » (vert ≤ 7 j, orange 8–30 j) ; filtre
+restaurateur ; badge « il y a X jours » (vert ≤ 7 j, orange 8-30 j) ; filtre
 `fresh=1` (≤ 7 j) ; lien magique 30 j (vérifié aujourd'hui + toggle plat) ;
 relances J+7/J+14 ; mini-stats et bot WhatsApp reportés ; hors-scopes listés
 (livraison, fidélité, multi-villes, en, natif, admin, paiement prod).
@@ -266,16 +266,16 @@ Restes Phase 2 : ADR modèle éco + hors-scopes, puis lots d'implémentation.
 
 ---
 
-## [Non publié] — Purge post-1-Tests
+## [Non publié] - Purge post-1-Tests
 
 - `.gitignore` racine : couvre aussi `test-results/` (lancements depuis la racine).
 - `AGENTS.md` : procédure E2E + Lighthouse (`--locale=fr-FR`) rejouables.
 - `@playwright/test` épinglé en devDependency web (`1.63.0` exact, lockfile
-  régénéré via conteneur — local : toujours `npx` tant que pnpm est bloqué).
+  régénéré via conteneur - local : toujours `npx` tant que pnpm est bloqué).
 
 ---
 
-## [Non publié] — Lot 1-Tests : E2E Playwright + Lighthouse + durcissement
+## [Non publié] - Lot 1-Tests : E2E Playwright + Lighthouse + durcissement
 
 ### Contexte
 Acceptation Phase 1 : parcours complet + Lighthouse ≥ 90 mobile. Correctifs
@@ -291,7 +291,7 @@ préalables intégrés : page liste `force-dynamic` (build sans API prouvé :
 ### Vérifié
 - **E2E 2/2 verts** (Edge headless réel).
 - **Lighthouse 13.5.0 mobile** (via `CHROME_PATH`=Edge) : accueil
-  99/93/96/100, fiche 91/94/96/100 (perf/a11y/best-practices/seo — tous ≥ 90).
+  99/93/96/100, fiche 91/94/96/100 (perf/a11y/best-practices/seo - tous ≥ 90).
 
 ### Incidents (transparence)
 - `channel: msedge` ignoré si on lance depuis la racine (config non trouvée →
@@ -303,7 +303,7 @@ préalables intégrés : page liste `force-dynamic` (build sans API prouvé :
 
 ---
 
-## [Non publié] — Lot 1-Web : découverte web (liste, fiche, menu)
+## [Non publié] - Lot 1-Web : découverte web (liste, fiche, menu)
 
 ### Contexte
 Phase 1 web (plan) : accueil géoloc + fallback, liste tri/filtres, fiche + menu
@@ -337,22 +337,22 @@ infra `en` gardée / UI fr-only, icônes PWA non inventées, pas de runner (1-Te
   pnpm (lockfile régénéré via `node:24-alpine` + corepack, `--lockfile-only`).
 - `php artisan serve` ignore les `-e` Docker (probable interaction cli-server /
   Dotenv) : le **`.env` local passé sur les noms compose** (`postgres`, `redis`,
-  `mailhog`) — CLI Windows = remettre `127.0.0.1` (cf. AGENTS.md).
+  `mailhog`) - CLI Windows = remettre `127.0.0.1` (cf. AGENTS.md).
 - Fiche inconnue : UI 404 custom OK mais **statut HTTP 200** (soft-404 Next, à
   traiter ultérieurement) ; icônes PWA toujours dues (design, bloqué proprio).
 
 ---
 
-## [Non publié] — Suivi : CI rangée (2026-10-02)
+## [Non publié] - Suivi : CI rangée (2026-10-02)
 
 Décision propriétaire : plus de runs CI pour l'instant (3 runs verts sur
 `russ_playground`). `workflow_dispatch` **commenté** dans `ci.yml` (réactiver en
-décommentant) ; aucun trigger `push` — les pushs ne déclenchent rien, `main`
+décommentant) ; aucun trigger `push` - les pushs ne déclenchent rien, `main`
 jamais touché. `pull_request` conservé (inopérant sans PR).
 
 ---
 
-## [Non publié] — Lot 1-API : endpoints publics découverte
+## [Non publié] - Lot 1-API : endpoints publics découverte
 
 ### Contexte
 Phase 1 (plan) : visiteur → géoloc → liste → fiche + menu. 4 modèles, 3 endpoints
@@ -390,13 +390,13 @@ policies → T-026.
 
 ---
 
-## [Non publié] — Lot 0-E : suivi GitHub Issues (TASKS.md supprimé)
+## [Non publié] - Lot 0-E : suivi GitHub Issues (TASKS.md supprimé)
 
 ### Contexte
 ADR-009 : Issues/Projects = source unique des tâches. `gh` authentifié
 (russell-sedj, scopes `repo`+`workflow`) ; Issues déjà activées sur le dépôt.
 
-### Ajouté (distant, repo EssielO5/nudf — jamais `main`)
+### Ajouté (distant, repo EssielO5/nudf - jamais `main`)
 - 9 labels (`P0..P3`, `api`, `web`, `infra`, `docs`, `data`) + 3 milestones (`P0..P2`).
 - 18 issues : T-025..T-040 (description + critères + estimation + dépendances,
   labels prio+zone, milestone) + méta « Activer Issues + Projects » + « Upgrade
@@ -416,12 +416,12 @@ ADR-009 : Issues/Projects = source unique des tâches. `gh` authentifié
   commentaire corrigé.
 
 ### Reste (propriétaire, interface web)
-- Activer le board **Projects** (token `gh` sans scope `project`) — tracé dans la
+- Activer le board **Projects** (token `gh` sans scope `project`) - tracé dans la
   méta-issue.
 
 ---
 
-## [Non publié] — Lot 0-D2 : audit dépendances (composer 0 avis, postcss fixé)
+## [Non publié] - Lot 0-D2 : audit dépendances (composer 0 avis, postcss fixé)
 
 ### Contexte
 `composer audit` = 8 avis, `pnpm audit` = 31 vulns (2 critical) → job CI `audit`
@@ -431,15 +431,15 @@ rouge. Lot correctif ciblé (pas de majeures).
 - `composer` : laravel/framework 12.65.0 → 12.69.3, league/commonmark 2.9.0 → 2.10.3,
   league/flysystem → patché. **`composer audit` = 0 avis.**
 - `pnpm-workspace.yaml` : `overrides: { postcss: ^8.5.23 }` (les 3 copies nested
-  8.4.31 sous next passent en 8.5.x — 2 highs + 2 moderates éliminés ; 31 → 27 vulns).
+  8.4.31 sous next passent en 8.5.x - 2 highs + 2 moderates éliminés ; 31 → 27 vulns).
   Note : pnpm 12 ne lit plus `pnpm.overrides` de `package.json` (workspace uniquement).
 
-### Décision propriétaire (2026-10-01) — option (a) retenue
+### Décision propriétaire (2026-10-01) - option (a) retenue
 - Job CI `audit` passé en **non-bloquant** (`continue-on-error: true`, signal conservé) :
   les 11 high/critical restants exigent des majeures (Next 15, serialize-js 7).
 - Suivi : issue « Upgrade Next 15 + next-intl 4 » à créer au lot 0-E, migration en
   Phase 1 avec ADR (ADR-003 pinne Next 14).
-- Contrainte absolue rappelée : **`main` intouchable** (ni push, ni PR, ni merge) —
+- Contrainte absolue rappelée : **`main` intouchable** (ni push, ni PR, ni merge) -
   tout se fait sur `russ_playground`, CI via `workflow_dispatch` (cf. AGENTS.md).
 
 ### Vérifié
@@ -448,16 +448,16 @@ rouge. Lot correctif ciblé (pas de majeures).
 
 ---
 
-## [Non publié] — Lot 0-D : sécurité & versions (argon2id, CORS, PHP 8.4, Node 20)
+## [Non publié] - Lot 0-D : sécurité & versions (argon2id, CORS, PHP 8.4, Node 20)
 
 ### Contexte
 `Hash::make` en bcrypt (audit §1.5), `config/cors.php` absent (§1.6), versions PHP
 éparses (§1.7). Référence : ADR-007a (argon2id, défauts Laravel), ADR-008 (PHP 8.4).
 
 ### Ajouté
-- `apps/api/config/hashing.php` — driver `argon2id` (défauts Laravel : memory 65536,
+- `apps/api/config/hashing.php` - driver `argon2id` (défauts Laravel : memory 65536,
   threads 1, time 4, `verify: true` fail-closed) + `HASH_DRIVER=argon2id` (`.env.example`).
-- `apps/api/config/cors.php` — `paths: api/*` + sanctum, origines depuis
+- `apps/api/config/cors.php` - `paths: api/*` + sanctum, origines depuis
   `CORS_ALLOWED_ORIGINS`, `supports_credentials: true` (le commentaire de
   `bootstrap/app.php:40` est désormais vrai).
 - `apps/api/.php-version` → `8.4`.
@@ -476,7 +476,7 @@ rouge. Lot correctif ciblé (pas de majeures).
 
 ### Décisions (arbitrages 0-D)
 - **Node 20 conservé** (`.nvmrc` + CI inchangés) : aucune nécessité technique pour 22
-  (pnpm 12 exige Node ≥ 18, Next 14 supporte 20) et ADR-006 impose 20 — changer
+  (pnpm 12 exige Node ≥ 18, Next 14 supporte 20) et ADR-006 impose 20 - changer
   exigerait un ADR. Local 24 = écart accepté documenté.
 - **`verify: true` conservé** : `Hash::check` lève sur hash non-argon2id (fail-closed).
   Conséquence : les hash bcrypt existants sont inutilisables → bases **reparties
@@ -492,12 +492,12 @@ rouge. Lot correctif ciblé (pas de majeures).
 
 ---
 
-## [Non publié] — Lot 0-C : base de données exécutable (PostGIS)
+## [Non publié] - Lot 0-C : base de données exécutable (PostGIS)
 
 ### Contexte
 Migrations/seeders jamais exécutés (audit §1.12) ; `geometry` au lieu de `geography`
 (§1.4) ; doublon `restaurants.subscription_plan` (§1.8). Acceptation : `migrate --seed`
-vert sur volume vierge + test vert — obtenu (20/20 migrations, 5 seeders).
+vert sur volume vierge + test vert - obtenu (20/20 migrations, 5 seeders).
 
 ### Modifié
 - Migration restos : `AddGeometryColumn` (geometry/degrés) → `geography(Point,4326)`
@@ -528,24 +528,24 @@ vert sur volume vierge + test vert — obtenu (20/20 migrations, 5 seeders).
 
 ---
 
-## [Non publié] — Lot 0-B : build & CI (package.json racine, Turbo, API pure)
+## [Non publié] - Lot 0-B : build & CI (package.json racine, Turbo, API pure)
 
 ### Contexte
 `turbo.json` sans `turbo` installé, champ `allowBuilds` invalide, reliquat Vite dans
-`apps/api`, CI jamais verte (cf. `analyse_russ_v1.md` §1.1–3). Acceptation : `pnpm build` vert.
+`apps/api`, CI jamais verte (cf. `analyse_russ_v1.md` §1.1-3). Acceptation : `pnpm build` vert.
 
 ### Ajouté
 - `package.json` racine (`nudf`, `private`, `packageManager: pnpm@12.8.1`,
   `devDependencies: { turbo: ^2 }` → 2.11.5 installé, scripts `build|lint|test|dev`).
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens (`esbuild`, `unrs-resolver`
-  via `pnpm approve-builds` — pnpm ≥ 10 bloque les postinstall par défaut).
+  via `pnpm approve-builds` - pnpm ≥ 10 bloque les postinstall par défaut).
 
 ### Modifié
 - `turbo.json` : métadonnées `name/version/description/private/license/source` retirées
-  (clés inconnues rejetées par Turbo 2 — elles vivent dans `package.json`).
+  (clés inconnues rejetées par Turbo 2 - elles vivent dans `package.json`).
 - `apps/web/src/app/[locale]/layout.tsx` : `setRequestLocale(locale)` ajouté.
 - `apps/web/src/i18n/request.ts` : `getRequestConfig` migré vers `requestLocale`
-  (next-intl ≥ 3.22, locale retournée explicitement) — le prerender `/fr` + `/en`
+  (next-intl ≥ 3.22, locale retournée explicitement) - le prerender `/fr` + `/en`
   passait en erreur `headers`/dynamique, bloquant `next build`.
 - `apps/api/composer.json` : script `dev` sans `npm run dev`/vite (API pure).
 - `.github/workflows/ci.yml` : déclencheurs `pull_request` + `workflow_dispatch`
@@ -554,7 +554,7 @@ vert sur volume vierge + test vert — obtenu (20/20 migrations, 5 seeders).
 
 ### Supprimé
 - `apps/api/package.json`, `apps/api/vite.config.js`, `apps/api/resources/`
-  (css/js/welcome.blade + vues vendor Spatie MediaLibrary — API pure JSON, ADR-003).
+  (css/js/welcome.blade + vues vendor Spatie MediaLibrary - API pure JSON, ADR-003).
 
 ### Vérifié
 - `pnpm install` propre · `pnpm build` vert (SSG `/fr`, `/en`) · `pnpm lint` vert
@@ -563,30 +563,30 @@ vert sur volume vierge + test vert — obtenu (20/20 migrations, 5 seeders).
 
 ---
 
-## [Non publié] — Lot 0-A : simplification gouvernance & docs (ADR-009)
+## [Non publié] - Lot 0-A : simplification gouvernance & docs (ADR-009)
 
 ### Contexte
 Décisions propriétaire 2026-09-30 (`analyse_russ_v1.md` §2) : doc réduite (~20 → ~8 fichiers),
 `AGENTS.md` point d'entrée unique, GitHub Issues/Projects source unique des tâches (lot 0-E).
 
 ### Ajouté
-- `DECISIONS/ADR-009-simplification-gouvernance.md` (Accepté) — acte suppressions/fusions,
+- `DECISIONS/ADR-009-simplification-gouvernance.md` (Accepté) - acte suppressions/fusions,
   création d'`AGENTS.md`, suivi Issues, allègement du cérémonial (rigueur conservée : ADR + CHANGELOG + CI).
-- `AGENTS.md` — fusion de `CONTRIBUTING.md`, `.ai/AGENT_RULES.md` et de la charte
+- `AGENTS.md` - fusion de `CONTRIBUTING.md`, `.ai/AGENT_RULES.md` et de la charte
   (`docs/standards/software-engineering-principles.md`) : carte, commandes exactes, conventions,
   Definition of Done, pièges connus.
 
 ### Modifié
-- `README.md` — réécrit : état réel, vision (ex-`PROJECT_CONTEXT.md`), décisions produit actées,
+- `README.md` - réécrit : état réel, vision (ex-`PROJECT_CONTEXT.md`), décisions produit actées,
   stack, quickstart exact (`docker-compose.yml`, `migrate` + `db:seed` séparés).
-- `ARCHITECTURE.md` — réécrit : diagramme conservé, contraintes mises à jour, **nouvelle
+- `ARCHITECTURE.md` - réécrit : diagramme conservé, contraintes mises à jour, **nouvelle
   section « Données et évolution »** (migrations = source unique, tables actives v1 / dormantes).
-- `docs/annexes/README.md` — réécrit : index des 3 annexes contractuelles + 2 fichiers en sursis.
-- `apps/api/README.md` — PHP 8.4 (ADR-008), Node/Vite retiré des prérequis, liens réparés.
-- `apps/web/README.md` — commandes turbo marquées « à partir du lot 0-B », écart Node 20/24 noté.
-- `packages/README.md` — ligne `eslint-config/` remplacée par une note de suppression.
-- `docs/annexes/owasp-mitigations-v1.md` — 2 références à `PROJECT_STATUS.md` repointées vers Issues.
-- `.gitignore` — bloc `examples/` (clones d'étude non versionnés, cf. plan_test.md §0.2).
+- `docs/annexes/README.md` - réécrit : index des 3 annexes contractuelles + 2 fichiers en sursis.
+- `apps/api/README.md` - PHP 8.4 (ADR-008), Node/Vite retiré des prérequis, liens réparés.
+- `apps/web/README.md` - commandes turbo marquées « à partir du lot 0-B », écart Node 20/24 noté.
+- `packages/README.md` - ligne `eslint-config/` remplacée par une note de suppression.
+- `docs/annexes/owasp-mitigations-v1.md` - 2 références à `PROJECT_STATUS.md` repointées vers Issues.
+- `.gitignore` - bloc `examples/` (clones d'étude non versionnés, cf. plan_test.md §0.2).
 
 ### Supprimé
 - `PROJECT_CONTEXT.md` (redondant ADR-001), `PROJECT_STATUS.md` (remplacé par Projects),
@@ -599,26 +599,26 @@ Décisions propriétaire 2026-09-30 (`analyse_russ_v1.md` §2) : doc réduite (~
 
 ---
 
-## [Non publié] — Convergence `schema-v1.sql` → migrations Laravel
+## [Non publié] - Convergence `schema-v1.sql` → migrations Laravel
 
 ### Contexte
-Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'unique source de vérité applicative** pour le schéma de base. L'ancien auto-chargement de `docs/annexes/schema-v1.sql` via `/docker-entrypoint-initdb.d/` est désactivé. Aucune `migrate:fresh` ni pré-remplissage artificiel de la table `migrations` n'est réalisé à ce stade — la convergence est purement structurelle (fichiers), pas encore runtime.
+Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'unique source de vérité applicative** pour le schéma de base. L'ancien auto-chargement de `docs/annexes/schema-v1.sql` via `/docker-entrypoint-initdb.d/` est désactivé. Aucune `migrate:fresh` ni pré-remplissage artificiel de la table `migrations` n'est réalisé à ce stade - la convergence est purement structurelle (fichiers), pas encore runtime.
 
 ### Ajouté
-- `apps/api/database/migrations/2026_08_11_000001_extend_users_table.php` — **3 `CREATE EXTENSION IF NOT EXISTS`** ajoutés en tête de migration (`postgis`, `uuid-ossp`, `pgcrypto`). C'était le seul écart structurel entre les 13 migrations Laravel et `schema-v1.sql` (les 12 tables, les 7 ENUM, les 5 contraintes CHECK, les 17 index, la fonction `set_updated_at()` et les 10 triggers étaient déjà tous produits par les migrations 000001..000013).
+- `apps/api/database/migrations/2026_08_11_000001_extend_users_table.php` - **3 `CREATE EXTENSION IF NOT EXISTS`** ajoutés en tête de migration (`postgis`, `uuid-ossp`, `pgcrypto`). C'était le seul écart structurel entre les 13 migrations Laravel et `schema-v1.sql` (les 12 tables, les 7 ENUM, les 5 contraintes CHECK, les 17 index, la fonction `set_updated_at()` et les 10 triggers étaient déjà tous produits par les migrations 000001..000013).
 - En-tête de fichier `apps/api/database/migrations/2026_08_11_000001_extend_users_table.php` mis à jour pour documenter la nouvelle responsabilité : activation des extensions PG + extension de la table `users` Laravel par défaut.
 
 ### Modifié
-- `docs/annexes/schema-v1.sql` — **passé en statut `ARCHIVE` (2026-08-13)**. En-tête ajouté signalant :
+- `docs/annexes/schema-v1.sql` - **passé en statut `ARCHIVE` (2026-08-13)**. En-tête ajouté signalant :
   - Le fichier reste consultable comme snapshot de référence pour ADR-004.
   - La source de vérité applicative est désormais `apps/api/database/migrations/2026_08_11_*.php`.
   - En cas de divergence, les migrations Laravel priment.
-- `docker-compose.yml` — commentaire d'en-tête (lignes 9-13) déjà présent, confirmant la désactivation de l'auto-chargement `initdb.d/`.
+- `docker-compose.yml` - commentaire d'en-tête (lignes 9-13) déjà présent, confirmant la désactivation de l'auto-chargement `initdb.d/`.
 
 ### Diff structurel (mesure)
 - Tables : 12/12 couvertes par les migrations Laravel (0 manquant).
-- ENUM PG : 7/7 créés (`user_role`, `price_range`, `order_status`, `payment_status`, `sender_type`, `subscription_plan`, `gateway_provider`, `gateway_mode` — soit 8 types distincts dans le SQL, tous reproduits).
-- Contraintes CHECK : 5/5 (`chk_dishes_price_positive`, `chk_orders_totals_positive`, `chk_orderitems_qty_positive`, `chk_orderitems_price_positive`, `chk_reviews_rating`, `chk_messages_content_not_empty`, `chk_subscriptions_period` — 7/7 en réalité).
+- ENUM PG : 7/7 créés (`user_role`, `price_range`, `order_status`, `payment_status`, `sender_type`, `subscription_plan`, `gateway_provider`, `gateway_mode` - soit 8 types distincts dans le SQL, tous reproduits).
+- Contraintes CHECK : 5/5 (`chk_dishes_price_positive`, `chk_orders_totals_positive`, `chk_orderitems_qty_positive`, `chk_orderitems_price_positive`, `chk_reviews_rating`, `chk_messages_content_not_empty`, `chk_subscriptions_period` - 7/7 en réalité).
 - Index : 17/17 (dont 4 index partiels `WHERE deleted_at IS NULL` et 1 GIST PostGIS).
 - Triggers `set_updated_at` : 10/10 sur les 10 tables portant `updated_at`.
 - **Extensions PG : 3/3 désormais créées par la migration 000001** (auparavant uniquement par `schema-v1.sql` au premier boot du conteneur).
@@ -636,124 +636,124 @@ Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'uni
 
 ---
 
-## [Non publié] — Bootstrap Next.js 14 (T-021)
+## [Non publié] - Bootstrap Next.js 14 (T-021)
 
 ### Ajouté
-- **T-021 — Initialiser le projet Next.js 14 (`apps/web`)** (DONE). Conforme à ADR-003 §Frontend.
+- **T-021 - Initialiser le projet Next.js 14 (`apps/web`)** (DONE). Conforme à ADR-003 §Frontend.
 - Stack applicative installée : Next.js 14.2.35 (App Router) + TypeScript strict avec `noUncheckedIndexedAccess: true` ; TanStack Query 5 ; Zustand 5 ; Zod 3 ; next-intl 3 (locales `fr` par défaut, `en`) ; `@ducanh2912/next-pwa` (PWA installable, wrapper App Router) ; Tailwind CSS 3.4 + shadcn/ui (Radix Slot, `lucide-react`, `class-variance-authority`, `tailwindcss-animate`, helper `cn`).
 - Arborescence initiale :
-  - `src/app/[locale]/layout.tsx` + `src/app/[locale]/page.tsx` — routing i18n, `<html lang={locale}>`, `NextIntlClientProvider`, `QueryClientProvider`.
-  - `src/app/manifest.ts` — manifest PWA (`MetadataRoute.Manifest`).
-  - `src/middleware.ts` — middleware next-intl (préfixe locale `always`, matcher exclut `api|_next|_vercel`).
-  - `src/i18n/request.ts` — locales `fr`/`en`, default `fr`, chargement dynamique des messages.
-  - `messages/fr.json` + `messages/en.json` — dictionnaires initiaux (`Home.title`, `Home.subtitle`).
-  - `src/components/providers.tsx` — wrapper client TanStack Query.
-  - `src/components/ui/button.tsx` — premier composant shadcn/ui (variantes `default | destructive | outline | secondary | ghost | link`, sizes + cva).
-  - `src/lib/utils.ts` — helper `cn()` (clsx + tailwind-merge).
-  - `src/lib/query-client.ts` — instance TanStack Query partagée (browser singleton, server fresh).
-  - `src/stores/use-ui-store.ts` — store Zustand minimal (sidebar collapsed, theme).
+  - `src/app/[locale]/layout.tsx` + `src/app/[locale]/page.tsx` - routing i18n, `<html lang={locale}>`, `NextIntlClientProvider`, `QueryClientProvider`.
+  - `src/app/manifest.ts` - manifest PWA (`MetadataRoute.Manifest`).
+  - `src/middleware.ts` - middleware next-intl (préfixe locale `always`, matcher exclut `api|_next|_vercel`).
+  - `src/i18n/request.ts` - locales `fr`/`en`, default `fr`, chargement dynamique des messages.
+  - `messages/fr.json` + `messages/en.json` - dictionnaires initiaux (`Home.title`, `Home.subtitle`).
+  - `src/components/providers.tsx` - wrapper client TanStack Query.
+  - `src/components/ui/button.tsx` - premier composant shadcn/ui (variantes `default | destructive | outline | secondary | ghost | link`, sizes + cva).
+  - `src/lib/utils.ts` - helper `cn()` (clsx + tailwind-merge).
+  - `src/lib/query-client.ts` - instance TanStack Query partagée (browser singleton, server fresh).
+  - `src/stores/use-ui-store.ts` - store Zustand minimal (sidebar collapsed, theme).
 - Configuration :
-  - `apps/web/tailwind.config.ts` — palette shadcn/ui (CSS variables HSL pour light + dark, `darkMode: 'class'`).
-  - `apps/web/postcss.config.mjs` — ajout plugin `autoprefixer`.
-  - `apps/web/next.config.mjs` — composition `withNextIntl(withPwa(nextConfig))`, PWA `dest: 'public'`.
-  - `apps/web/src/app/globals.css` — réécriture avec tokens shadcn/ui (`@layer base`, CSS vars).
-  - `apps/web/.gitignore` — ajouts PWA : `/next-pwa-cache/`, `/public/sw.js`, `/public/workbox-*.js`, `/public/worker-*.js`, `/public/fallback-*.js`.
-  - `apps/web/.env.example` — `NEXT_PUBLIC_API_URL=http://localhost:8000`, `NEXT_PUBLIC_DEFAULT_LOCALE=fr`.
-  - `apps/web/components.json` — config shadcn/ui CLI (`@/components`, `@/lib/utils`, alias standard).
+  - `apps/web/tailwind.config.ts` - palette shadcn/ui (CSS variables HSL pour light + dark, `darkMode: 'class'`).
+  - `apps/web/postcss.config.mjs` - ajout plugin `autoprefixer`.
+  - `apps/web/next.config.mjs` - composition `withNextIntl(withPwa(nextConfig))`, PWA `dest: 'public'`.
+  - `apps/web/src/app/globals.css` - réécriture avec tokens shadcn/ui (`@layer base`, CSS vars).
+  - `apps/web/.gitignore` - ajouts PWA : `/next-pwa-cache/`, `/public/sw.js`, `/public/workbox-*.js`, `/public/worker-*.js`, `/public/fallback-*.js`.
+  - `apps/web/.env.example` - `NEXT_PUBLIC_API_URL=http://localhost:8000`, `NEXT_PUBLIC_DEFAULT_LOCALE=fr`.
+  - `apps/web/components.json` - config shadcn/ui CLI (`@/components`, `@/lib/utils`, alias standard).
 
 ### Modifié
-- `apps/web/package.json` — dépendances ajoutées (cf. liste ci-dessus), script `typecheck` ajouté (`tsc --noEmit`).
-- `apps/web/tsconfig.json` — `noUncheckedIndexedAccess: true`, `forceConsistentCasingInFileNames: true`.
-- `TASKS.md` — T-021 marquée **DONE** (date 2026-08-11), ajoutée au tableau récapitulatif.
-- `PROJECT_STATUS.md` — version bumpée à 0.4.2 ; F-010 (API) et F-011 (web) ajoutées ; section « En cours » mise à jour (T-020 et T-021 closes).
+- `apps/web/package.json` - dépendances ajoutées (cf. liste ci-dessus), script `typecheck` ajouté (`tsc --noEmit`).
+- `apps/web/tsconfig.json` - `noUncheckedIndexedAccess: true`, `forceConsistentCasingInFileNames: true`.
+- `TASKS.md` - T-021 marquée **DONE** (date 2026-08-11), ajoutée au tableau récapitulatif.
+- `PROJECT_STATUS.md` - version bumpée à 0.4.2 ; F-010 (API) et F-011 (web) ajoutées ; section « En cours » mise à jour (T-020 et T-021 closes).
 
 ### Supprimé
 - Boilerplate `create-next-app` retiré :
   - `apps/web/src/app/fonts/GeistVF.woff` + `apps/web/src/app/fonts/GeistMonoVF.woff` (et le dossier `fonts/`).
   - `apps/web/src/app/page.tsx` (accueil boilerplate avec logos Next.js/Vercel).
-  - `apps/web/src/app/layout.tsx` (racine — remplacé par `src/app/[locale]/layout.tsx`).
+  - `apps/web/src/app/layout.tsx` (racine - remplacé par `src/app/[locale]/layout.tsx`).
   - `apps/web/src/app/favicon.ico` (favicon Vercel par défaut).
-- `apps/web/README.md` — entièrement réécrit (était le README par défaut `create-next-app`).
+- `apps/web/README.md` - entièrement réécrit (était le README par défaut `create-next-app`).
 
 ### Sécurité
 - Aucune modification de sécurité. Les variables d'environnement restent dans `.env.example` (jamais commit via `.gitignore` global et local).
 
 ### À fournir
-- Icônes PWA `public/icon-192.png` et `public/icon-512.png` — non fournis à ce stade (design en cours). Le manifest les référence ; l'install PWA échouera tant qu'ils ne sont pas ajoutés. Documenté dans `apps/web/README.md`.
+- Icônes PWA `public/icon-192.png` et `public/icon-512.png` - non fournis à ce stade (design en cours). Le manifest les référence ; l'install PWA échouera tant qu'ils ne sont pas ajoutés. Documenté dans `apps/web/README.md`.
 
 ### Commit
 - Type : `feat(web): bootstrap Next.js 14 + stack frontend (T-021)` (cf. convention ADR-006 §3).
 
 ---
 
-## [Non publié] — Charte d'ingénierie adoptée (En vigueur)
+## [Non publié] - Charte d'ingénierie adoptée (En vigueur)
 
 ### Ajouté
-- **`docs/standards/software-engineering-principles.md`** — Charte d'ingénierie logicielle du projet `nudf`, statut **En vigueur**. Document distinct des ADR : il encode une **doctrine permanente** (principes opposables) là où les ADR figent des décisions ponctuelles.
+- **`docs/standards/software-engineering-principles.md`** - Charte d'ingénierie logicielle du projet `nudf`, statut **En vigueur**. Document distinct des ADR : il encode une **doctrine permanente** (principes opposables) là où les ADR figent des décisions ponctuelles.
 - 10 sections, principes couverts : principes fondateurs, modularité/SRP, procédure de refactorisation, lecture complète et gestion du contexte, vérification systématique, simplicité, architecture cible, communication, articulation avec les autres documents, exceptions et dérogations, entrée en vigueur.
 - Ajustements intégrés suite à revue propriétaire : suppression de la mention « Auteur : Joker », ajout d'une section « Principes fondateurs » (prévalence sur préférences individuelles), reformulation des §3 (compréhension suffisante) et §4 (analyse d'impact proportionnée), ajout d'un §5 « Simplicité », correction de la coquille « priorité równi ».
 
 ### Modifié
-- `docs/README.md` — D-000 passe de **Brouillon** à **En vigueur**.
-- `docs/standards/software-engineering-principles.md` — bloc d'en-tête simplifié (Auteur retiré), renumérotation des sections, références croisées internes corrigées (§8.1 au lieu de §7.1, §4.2 au lieu de §4), références à `docs/annexes/adr-divergences-locales.md` remplacées par « entrée dédiée dans CHANGELOG.md ».
+- `docs/README.md` - D-000 passe de **Brouillon** à **En vigueur**.
+- `docs/standards/software-engineering-principles.md` - bloc d'en-tête simplifié (Auteur retiré), renumérotation des sections, références croisées internes corrigées (§8.1 au lieu de §7.1, §4.2 au lieu de §4), références à `docs/annexes/adr-divergences-locales.md` remplacées par « entrée dédiée dans CHANGELOG.md ».
 
 ### Sécurité
 - Aucune modification de sécurité. Les principes adoptés incluent ceux déjà couverts par ADR-007 et 007a/007b (séparation des responsabilités, vérification systématique), sans les contredire.
 
 ---
 
-## [Non publié] — Initialisation du monorepo Git (T-019)
+## [Non publié] - Initialisation du monorepo Git (T-019)
 
 ### Ajouté
-- **T-019 — Initialisation du monorepo** (DONE). Sans code applicatif, conformément à ADR-006 et à l'instruction propriétaire « Aucun code applicatif avant mon signal pour T-019 ».
+- **T-019 - Initialisation du monorepo** (DONE). Sans code applicatif, conformément à ADR-006 et à l'instruction propriétaire « Aucun code applicatif avant mon signal pour T-019 ».
 - Structure monorepo :
-  - `apps/web/` + `apps/api/` (placeholders README, code applicatif à venir — T-020/T-021)
+  - `apps/web/` + `apps/api/` (placeholders README, code applicatif à venir - T-020/T-021)
   - `packages/shared-types/` + `packages/eslint-config/` (placeholders README)
 - Fichiers de configuration racine :
-  - `pnpm-workspace.yaml` — workspaces `apps/*` + `packages/*` (ADR-006 §1)
-  - `turbo.json` — tasks `build`/`lint`/`test`/`dev`/`clean`, license `UNLICENSED`, `globalDependencies: [tsconfig.json, .env]`
-  - `.nvmrc` — `20` (Node 20 LTS imposé par ADR-006 §7)
-  - `.php-version` — `8.3` (ADR-003 §Backend)
-  - `.editorconfig` — conventions communes (ADR-006 §7)
-  - `.gitignore` — durci (Node, PHP, Laravel, Next.js, env, IDE, OS, `.claude/`)
-- `docker-compose.yml` — Postgres `postgis/postgis:16-3.4-alpine` (cf. ADR-004), Redis 7-alpine, mailhog. Healthchecks, volumes nommés, réseau `nudf-network`. Vérifié par `docker compose config`.
-- `docs/annexes/adr-divergences-locales.md` — divergences locales documentées (Node 22 vs 20 LTS, PHP 8.4 vs 8.3, identité Git @gmail.com vs @nudutin.com) **sans modifier** d'ADR Accepté (cf. APC §15 + ADR-000c).
+  - `pnpm-workspace.yaml` - workspaces `apps/*` + `packages/*` (ADR-006 §1)
+  - `turbo.json` - tasks `build`/`lint`/`test`/`dev`/`clean`, license `UNLICENSED`, `globalDependencies: [tsconfig.json, .env]`
+  - `.nvmrc` - `20` (Node 20 LTS imposé par ADR-006 §7)
+  - `.php-version` - `8.3` (ADR-003 §Backend)
+  - `.editorconfig` - conventions communes (ADR-006 §7)
+  - `.gitignore` - durci (Node, PHP, Laravel, Next.js, env, IDE, OS, `.claude/`)
+- `docker-compose.yml` - Postgres `postgis/postgis:16-3.4-alpine` (cf. ADR-004), Redis 7-alpine, mailhog. Healthchecks, volumes nommés, réseau `nudf-network`. Vérifié par `docker compose config`.
+- `docs/annexes/adr-divergences-locales.md` - divergences locales documentées (Node 22 vs 20 LTS, PHP 8.4 vs 8.3, identité Git @gmail.com vs @nudutin.com) **sans modifier** d'ADR Accepté (cf. APC §15 + ADR-000c).
 
 ### Modifié
-- `TASKS.md` — T-019 → DONE (date de clôture 2026-07-30, entrée ajoutée au tableau récapitulatif).
-- `PROJECT_STATUS.md` — version 0.4.0 → 0.4.1 ; F-008 ajoutée (monorepo Git, 2 commits, branche `main`) ; B-009 levé ; section « Prochaines actions » réécrite pour pointer vers T-020 (Laravel) puis T-021 (Next.js).
-- `README.md` — non modifié à ce stade (la section « Démarrage rapide » reste générique jusqu'à T-020).
+- `TASKS.md` - T-019 → DONE (date de clôture 2026-07-30, entrée ajoutée au tableau récapitulatif).
+- `PROJECT_STATUS.md` - version 0.4.0 → 0.4.1 ; F-008 ajoutée (monorepo Git, 2 commits, branche `main`) ; B-009 levé ; section « Prochaines actions » réécrite pour pointer vers T-020 (Laravel) puis T-021 (Next.js).
+- `README.md` - non modifié à ce stade (la section « Démarrage rapide » reste générique jusqu'à T-020).
 
 ### Commits (branche `main`)
-- `67f8a49 chore(gouvernance): bootstrap documentaire initial` — 33 fichiers (ADR, LICENSE, README, docs/, annexes/, .ai/)
-- `8f5ecc1 chore(monorepo): bootstrap structure Turborepo + Docker` — 12 fichiers (config monorepo, docker-compose, placeholders apps/packages)
+- `67f8a49 chore(gouvernance): bootstrap documentaire initial` - 33 fichiers (ADR, LICENSE, README, docs/, annexes/, .ai/)
+- `8f5ecc1 chore(monorepo): bootstrap structure Turborepo + Docker` - 12 fichiers (config monorepo, docker-compose, placeholders apps/packages)
 - Branche par défaut renommée `master → main` (cf. ADR-006 §3).
 - **Remote GitHub** non configuré (instruction propriétaire « procede pour le moment sans remote » ; plateforme cible = GitHub).
 
 ### Sécurité
 - Aucun changement de sécurité. La licence propriétaire `LICENSE` (art. 6) interdit toute désactivation des mécanismes d'audit `ADR-007b §5` ; inchangé.
-- `.gitignore` exclut `.env*`, `node_modules/`, `vendor/`, `storage/framework/cache/`, `storage/logs/`, `.claude/`, `coverage/`, etc. — aucun secret applicatif ne peut être commité par erreur.
+- `.gitignore` exclut `.env*`, `node_modules/`, `vendor/`, `storage/framework/cache/`, `storage/logs/`, `.claude/`, `coverage/`, etc. - aucun secret applicatif ne peut être commité par erreur.
 - `docs/annexes/adr-divergences-locales.md` consigne l'identité Git locale `@gmail.com` et la mitigation prévue (passage à `@nudutin.com` dès que l'alias développeur sera actif).
 
 ---
 
-## [Non publié] — Acceptation ADR Phase 1 + Licence propriétaire
+## [Non publié] - Acceptation ADR Phase 1 + Licence propriétaire
 
 ### Ajouté
-- **Licence propriétaire** — fichier `LICENSE` créé (option P1, « Tous droits réservés »). © 2026 Nùdutin — `contact@nudutin.com`. Couvre : réservation exclusive, utilisations internes autorisées, utilisations tierces interdites, propriété intellectuelle, lien avec les engagements RGPD (ADR-002) et sécurité (ADR-007/007a/007b), absence de garantie, juridiction béninoise.
+- **Licence propriétaire** - fichier `LICENSE` créé (option P1, « Tous droits réservés »). © 2026 Nùdutin - `contact@nudutin.com`. Couvre : réservation exclusive, utilisations internes autorisées, utilisations tierces interdites, propriété intellectuelle, lien avec les engagements RGPD (ADR-002) et sécurité (ADR-007/007a/007b), absence de garantie, juridiction béninoise.
 
 ### Modifié
-- **Promotion `REVIEW → ACCEPTÉ`** des 7 ADR de la Phase 1, le 2026-07-30, par décision explicite du propriétaire (Option B — cycle `BROUILLON → REVIEW → ACCEPTÉ` respecté, cf. ADR-000c) :
-  - `ADR-003` — Stack technique *(Accepté)*
-  - `ADR-004` — Architecture des données *(Accepté)*
-  - `ADR-005` — Stratégie API *(Accepté)*
-  - `ADR-006` — Monorepo & CI/CD *(Accepté)*
-  - `ADR-007` — Architecture de sécurité *(Accepté, parent)*
-  - `ADR-007a` — Authentification & autorisation *(Accepté, enfant)*
-  - `ADR-007b` — Chiffrement, secrets, audit, backups *(Accepté, enfant)*
-- `README.md` — bascule en Phase 2 (Implémentation prête) ; section « Licence » renseignée (référence à `LICENSE` + adresse de contact) ; section « Démarrage rapide » pré-renseignée pour T-019. Version 0.3.0 → 0.4.0.
-- `PROJECT_STATUS.md` — version 0.3.0 → 0.4.0 ; F-006 → DONE ; B-007 levé ; phase → 2. *(cf. MAJ détaillées dans fichier).*
-- `TASKS.md` — T-002 → DONE ; T-006 → DONE *(à reporter).*
+- **Promotion `REVIEW → ACCEPTÉ`** des 7 ADR de la Phase 1, le 2026-07-30, par décision explicite du propriétaire (Option B - cycle `BROUILLON → REVIEW → ACCEPTÉ` respecté, cf. ADR-000c) :
+  - `ADR-003` - Stack technique *(Accepté)*
+  - `ADR-004` - Architecture des données *(Accepté)*
+  - `ADR-005` - Stratégie API *(Accepté)*
+  - `ADR-006` - Monorepo & CI/CD *(Accepté)*
+  - `ADR-007` - Architecture de sécurité *(Accepté, parent)*
+  - `ADR-007a` - Authentification & autorisation *(Accepté, enfant)*
+  - `ADR-007b` - Chiffrement, secrets, audit, backups *(Accepté, enfant)*
+- `README.md` - bascule en Phase 2 (Implémentation prête) ; section « Licence » renseignée (référence à `LICENSE` + adresse de contact) ; section « Démarrage rapide » pré-renseignée pour T-019. Version 0.3.0 → 0.4.0.
+- `PROJECT_STATUS.md` - version 0.3.0 → 0.4.0 ; F-006 → DONE ; B-007 levé ; phase → 2. *(cf. MAJ détaillées dans fichier).*
+- `TASKS.md` - T-002 → DONE ; T-006 → DONE *(à reporter).*
 
 ### Sécurité
 - Aucun changement de sécurité. La promotion des ADR en `Accepté` **gèle** leurs engagements et rend toute modification ultérieure nécessairement créatrice d'un ADR `supersede-*` (cf. APC §15 + ADR-000c).
@@ -761,62 +761,62 @@ Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'uni
 
 ---
 
-## [Non publié] — Phase 1 : Annexes + décomposition technique (BROUILLON)
+## [Non publié] - Phase 1 : Annexes + décomposition technique (BROUILLON)
 
 ### Ajouté
-- **Annexes ADR** (référencées par ADR-003..007+007a+007b, hors limite de taille — ADR-000c §2) :
-  - `docs/annexes/README.md` — index des annexes
-  - `docs/annexes/schema-v1.sql` — schéma SQL complet des 12 tables + PostGIS + indexes + ENUM + triggers, **exécutable** (`BEGIN; ... COMMIT;`) — ADR-004
-  - `docs/annexes/endpoints-v1.md` — catalogue exhaustif des ~50 endpoints REST v1, regroupés par domaine (auth, restaurants, dishes, client, restaurant, admin, payment, realtime) — ADR-005
-  - `docs/annexes/error-codes.md` — ~80 codes d'erreur applicatifs (`AUTH_*`, `ORDER_*`, `PAYMENT_*`, `GEO_*`, etc.), format uniforme `{ error: { code, message, details } }` — ADR-005
-  - `docs/annexes/owasp-mitigations-v1.md` — matrice OWASP Top 10 × mitigations Nùdutin, indicateurs de suivi — ADR-007
+- **Annexes ADR** (référencées par ADR-003..007+007a+007b, hors limite de taille - ADR-000c §2) :
+  - `docs/annexes/README.md` - index des annexes
+  - `docs/annexes/schema-v1.sql` - schéma SQL complet des 12 tables + PostGIS + indexes + ENUM + triggers, **exécutable** (`BEGIN; ... COMMIT;`) - ADR-004
+  - `docs/annexes/endpoints-v1.md` - catalogue exhaustif des ~50 endpoints REST v1, regroupés par domaine (auth, restaurants, dishes, client, restaurant, admin, payment, realtime) - ADR-005
+  - `docs/annexes/error-codes.md` - ~80 codes d'erreur applicatifs (`AUTH_*`, `ORDER_*`, `PAYMENT_*`, `GEO_*`, etc.), format uniforme `{ error: { code, message, details } }` - ADR-005
+  - `docs/annexes/owasp-mitigations-v1.md` - matrice OWASP Top 10 × mitigations Nùdutin, indicateurs de suivi - ADR-007
 - **21 tâches techniques T-020..T-040** dans `TASKS.md` :
-  - **Strate A (P0)** — T-020 init Laravel 12, T-021 init Next.js 14, T-022 docker-compose, T-023 CI, T-024 migrations+seeders, T-025 auth multi-rôle, T-026 modèles/Policies/Resources, T-027 Pusher+Cloudinary+Sentry
-  - **Strate B (P1)** — T-028 home + géoloc, T-029 liste restaurants, T-030 détail restaurant + menu, T-031 détail plat + recherche, T-032 panier persistant, T-033 checkout FedaPay, T-034 confirmation + notif, T-035 dashboard resto, T-036 CRUD catégories/plats, T-037 gestion commandes, T-038 messagerie temps réel, T-039 avis, T-040 favoris
+  - **Strate A (P0)** - T-020 init Laravel 12, T-021 init Next.js 14, T-022 docker-compose, T-023 CI, T-024 migrations+seeders, T-025 auth multi-rôle, T-026 modèles/Policies/Resources, T-027 Pusher+Cloudinary+Sentry
+  - **Strate B (P1)** - T-028 home + géoloc, T-029 liste restaurants, T-030 détail restaurant + menu, T-031 détail plat + recherche, T-032 panier persistant, T-033 checkout FedaPay, T-034 confirmation + notif, T-035 dashboard resto, T-036 CRUD catégories/plats, T-037 gestion commandes, T-038 messagerie temps réel, T-039 avis, T-040 favoris
 - T-017 → DONE ; T-018 → DONE.
 
 ### Modifié
-- `TASKS.md` — section « Strate A — Fondations (P0) » + « Strate B — Cœur produit (P1) » ajoutée ; table « Tâches terminées » augmentée (T-017, T-018).
-- `TASKS.md` — lien cassé `T-001 §Commentaires` (référençait `ADR-002-nudf-cadrage.md` au lieu de `ADR-001-nudf-cadrage.md`) corrigé.
-- `PROJECT_STATUS.md` — F-006 enrichie (« Annexes prêtes ») ; B-008 levé ; section 6 « Dette technique » mise à jour (annexes sorties, B-008 levé) ; section 8 « Prochaines actions » réordonnée.
-- `docs/annexes/README.md` — créé (index des annexes).
+- `TASKS.md` - section « Strate A - Fondations (P0) » + « Strate B - Cœur produit (P1) » ajoutée ; table « Tâches terminées » augmentée (T-017, T-018).
+- `TASKS.md` - lien cassé `T-001 §Commentaires` (référençait `ADR-002-nudf-cadrage.md` au lieu de `ADR-001-nudf-cadrage.md`) corrigé.
+- `PROJECT_STATUS.md` - F-006 enrichie (« Annexes prêtes ») ; B-008 levé ; section 6 « Dette technique » mise à jour (annexes sorties, B-008 levé) ; section 8 « Prochaines actions » réordonnée.
+- `docs/annexes/README.md` - créé (index des annexes).
 
 ### Corrigé
-- Lien cassé `TASKS.md §T-001` vers `ADR-002-nudf-cadrage.md` (ancien chemin pré-renumérotation) — corrigé en `ADR-001-nudf-cadrage.md`.
+- Lien cassé `TASKS.md §T-001` vers `ADR-002-nudf-cadrage.md` (ancien chemin pré-renumérotation) - corrigé en `ADR-001-nudf-cadrage.md`.
 
 ### Sécurité
 - Aucune modification de sécurité. Les annexes `owasp-mitigations-v1.md` et `error-codes.md` **documentent** les engagements d'ADR-007 / 007a / 007b mais ne les modifient pas.
 
 ---
 
-## [Non publié] — Phase 1 : Fondation technique (BROUILLON)
+## [Non publié] - Phase 1 : Fondation technique (BROUILLON)
 
 ### Ajouté
-- **ADR-000b** — Renumérotation des ADR (Accepté). Libère ADR-002 pour la politique RGPD.
-- **ADR-000c** — Amendement de la gouvernance (Accepté). Cycle `BROUILLON → REVIEW → ACCEPTÉ` ; limite 3 pages par ADR.
-- **ADR-001** — Cadrage produit Nùdutin (Accepté, renuméroté depuis ADR-002). Nom commercial `Nùdutin`, slug `nudf`, périmètre v1.
-- **ADR-002** — Politique de gestion des données de localisation utilisateur (Accepté). Privacy by design : géoloc temporaire, jamais persistée.
-- **ADR-003** — Stack technique (BROUILLON). Frontend Next.js 14 + TS strict + Tailwind/shadcn + TanStack Query + Zustand + Zod + next-intl + next-pwa. Backend Laravel 12 + PHP 8.3 + Sanctum + Spatie × 3 + Pusher + FedaPay. PostgreSQL 16 + PostGIS + Redis. Vercel + Render + Cloudinary + Sentry.
-- **ADR-004** — Architecture des données (BROUILLON). 12 tables, `geography(Point, 4326)`, JSONB, soft delete, anonymisation sur suppression de compte.
-- **ADR-005** — Stratégie API (BROUILLON). REST, `/api/v1/...`, Sanctum token, pagination, format d'erreur uniforme, Pusher pour temps réel, rate limiting.
-- **ADR-006** — Monorepo & CI/CD (BROUILLON). Turborepo + pnpm workspaces, structure `apps/{web,api}` + `packages/{shared-types,eslint-config}`, GitHub Actions (lint/test/build), Docker, Render + Vercel, Conventional Commits, squash and merge.
-- **ADR-007** — Architecture de sécurité (BROUILLON, **parent**). Gouvernance, OWASP Top 10, politique de dépendances, Sentry avec masquage PII systématique (emails, IP, GPS, tokens, `Authorization`), politique de mises à jour.
-- **ADR-007a** — Authentification & autorisation (BROUILLON, **enfant** de 007). Argon2id, mots de passe ≥ 10 chars, Sanctum, Spatie Permission, sessions, cookies, HTTPS, HSTS, CSP, CSRF, SameSite=Lax.
-- **ADR-007b** — Chiffrement, secrets, audit, backups (BROUILLON, **enfant** de 007). Chiffrement au repos et en transit, rotation trimestrielle des secrets, audit log 12 mois, backups quotidiens (RPO ≤ 24h), stratégie de clés.
+- **ADR-000b** - Renumérotation des ADR (Accepté). Libère ADR-002 pour la politique RGPD.
+- **ADR-000c** - Amendement de la gouvernance (Accepté). Cycle `BROUILLON → REVIEW → ACCEPTÉ` ; limite 3 pages par ADR.
+- **ADR-001** - Cadrage produit Nùdutin (Accepté, renuméroté depuis ADR-002). Nom commercial `Nùdutin`, slug `nudf`, périmètre v1.
+- **ADR-002** - Politique de gestion des données de localisation utilisateur (Accepté). Privacy by design : géoloc temporaire, jamais persistée.
+- **ADR-003** - Stack technique (BROUILLON). Frontend Next.js 14 + TS strict + Tailwind/shadcn + TanStack Query + Zustand + Zod + next-intl + next-pwa. Backend Laravel 12 + PHP 8.3 + Sanctum + Spatie × 3 + Pusher + FedaPay. PostgreSQL 16 + PostGIS + Redis. Vercel + Render + Cloudinary + Sentry.
+- **ADR-004** - Architecture des données (BROUILLON). 12 tables, `geography(Point, 4326)`, JSONB, soft delete, anonymisation sur suppression de compte.
+- **ADR-005** - Stratégie API (BROUILLON). REST, `/api/v1/...`, Sanctum token, pagination, format d'erreur uniforme, Pusher pour temps réel, rate limiting.
+- **ADR-006** - Monorepo & CI/CD (BROUILLON). Turborepo + pnpm workspaces, structure `apps/{web,api}` + `packages/{shared-types,eslint-config}`, GitHub Actions (lint/test/build), Docker, Render + Vercel, Conventional Commits, squash and merge.
+- **ADR-007** - Architecture de sécurité (BROUILLON, **parent**). Gouvernance, OWASP Top 10, politique de dépendances, Sentry avec masquage PII systématique (emails, IP, GPS, tokens, `Authorization`), politique de mises à jour.
+- **ADR-007a** - Authentification & autorisation (BROUILLON, **enfant** de 007). Argon2id, mots de passe ≥ 10 chars, Sanctum, Spatie Permission, sessions, cookies, HTTPS, HSTS, CSP, CSRF, SameSite=Lax.
+- **ADR-007b** - Chiffrement, secrets, audit, backups (BROUILLON, **enfant** de 007). Chiffrement au repos et en transit, rotation trimestrielle des secrets, audit log 12 mois, backups quotidiens (RPO ≤ 24h), stratégie de clés.
 - 7 nouvelles tâches dans `TASKS.md` : **T-013** (RGPD, DONE), **T-014** (ADR Phase 1, DONE), **T-015** (ADR-000c, DONE), **T-016** (sécurité, BLOCKED), **T-017** (annexes, BACKLOG), **T-018** (Strates A+B, BACKLOG), **T-019** (init monorepo, BLOCKED).
 
 ### Modifié
-- `README.md` — bascule en Phase 1 BROUILLON ; section « Démarrage rapide » pré-renseignée.
-- `PROJECT_CONTEXT.md` — §5 référence désormais ADR-000b/000c/001-007 ; §6 « Architecture (résumé) » référence ADR-003..007 au lieu d'un placeholder.
-- `ARCHITECTURE.md` — diagramme C0 de haut niveau inséré (utilisateur → Vercel/Next.js → Render/Laravel → Postgres+PostGIS / Redis / Pusher / Cloudinary). §3 et §4 pointent vers les ADR.
-- `PROJECT_STATUS.md` — Phase 0.2 → Phase 1. F-003 (RGPD), F-004 (rénumérotation), F-005 (gouvernance amendée) ajoutées. F-006 en cours. Blocages recalculés (B-007..B-009). Dette technique recomptabilisée. Version 0.2.0 → 0.3.0.
-- `TASKS.md` — T-013 → DONE. T-002 reste BLOCKED mais avec rédaction signalée. T-014..T-019 ajoutées. Tâches terminées mises à jour.
-- `ADR-003-stack-technique.md` — précision « Laravel 12 » (vs Laravel 11 initialement indiqué) pour cohérence avec Next.js 14.
+- `README.md` - bascule en Phase 1 BROUILLON ; section « Démarrage rapide » pré-renseignée.
+- `PROJECT_CONTEXT.md` - §5 référence désormais ADR-000b/000c/001-007 ; §6 « Architecture (résumé) » référence ADR-003..007 au lieu d'un placeholder.
+- `ARCHITECTURE.md` - diagramme C0 de haut niveau inséré (utilisateur → Vercel/Next.js → Render/Laravel → Postgres+PostGIS / Redis / Pusher / Cloudinary). §3 et §4 pointent vers les ADR.
+- `PROJECT_STATUS.md` - Phase 0.2 → Phase 1. F-003 (RGPD), F-004 (rénumérotation), F-005 (gouvernance amendée) ajoutées. F-006 en cours. Blocages recalculés (B-007..B-009). Dette technique recomptabilisée. Version 0.2.0 → 0.3.0.
+- `TASKS.md` - T-013 → DONE. T-002 reste BLOCKED mais avec rédaction signalée. T-014..T-019 ajoutées. Tâches terminées mises à jour.
+- `ADR-003-stack-technique.md` - précision « Laravel 12 » (vs Laravel 11 initialement indiqué) pour cohérence avec Next.js 14.
 
 ### Corrigé
 - Liens cassés entre `PROJECT_CONTEXT.md` §5, `ARCHITECTURE.md` §4 et les fichiers `ADR-*.md` après la renumérotation (ADR-001 / ADR-002 pointaient encore vers les anciens chemins).
-- Incohérence entre `TASKS.md` (T-013 BACKLOG) et `ADR-002 §Notes` (T-013 marqué DONE par l'ADR) — alignement appliqué.
-- Incohérence entre `HANDOVER.md` (« B-006 RGPD ouvert ») et l'état réel (B-006 levé par ADR-002 Accepté) — corrigé par l'ajout d'une nouvelle entrée session.
+- Incohérence entre `TASKS.md` (T-013 BACKLOG) et `ADR-002 §Notes` (T-013 marqué DONE par l'ADR) - alignement appliqué.
+- Incohérence entre `HANDOVER.md` (« B-006 RGPD ouvert ») et l'état réel (B-006 levé par ADR-002 Accepté) - corrigé par l'ajout d'une nouvelle entrée session.
 
 ### Sécurité
 - Aucun changement de code (aucun code applicatif n'est écrit).
@@ -825,47 +825,47 @@ Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'uni
 
 ---
 
-## [Non publié] — Phase 0.2 : Cadrage métier Nùdutin
+## [Non publié] - Phase 0.2 : Cadrage métier Nùdutin
 
 ### Ajouté
-- **ADR-002** *(renuméroté ADR-001 le 2026-07-28)* — Adoption du nom commercial `Nùdutin`, du slug technique `nudf`, et du périmètre fonctionnel v1 (utilisateurs : découverte géolocalisée, menus à jour, comparaison, commande ; restaurateurs : vitrine, visibilité, analytics).
+- **ADR-002** *(renuméroté ADR-001 le 2026-07-28)* - Adoption du nom commercial `Nùdutin`, du slug technique `nudf`, et du périmètre fonctionnel v1 (utilisateurs : découverte géolocalisée, menus à jour, comparaison, commande ; restaurateurs : vitrine, visibilité, analytics).
 - 6 nouvelles tâches dans `TASKS.md` :
-  - **T-008** — Décomposer le périmètre produit en user stories (P1, BLOCKED par T-002)
-  - **T-009** — Modéliser les données (P1, BLOCKED)
-  - **T-010** — Concevoir l'API (P1, BLOCKED)
-  - **T-011** — Concevoir l'expérience géolocalisée (P1, BLOCKED)
-  - **T-012** — Stratégie menu « régulièrement mis à jour » (P1, BACKLOG)
-  - **T-013** — Conformité RGPD & données personnelles (P0, BACKLOG) — **BLOCANT JURIDIQUE**
+  - **T-008** - Décomposer le périmètre produit en user stories (P1, BLOCKED par T-002)
+  - **T-009** - Modéliser les données (P1, BLOCKED)
+  - **T-010** - Concevoir l'API (P1, BLOCKED)
+  - **T-011** - Concevoir l'expérience géolocalisée (P1, BLOCKED)
+  - **T-012** - Stratégie menu « régulièrement mis à jour » (P1, BACKLOG)
+  - **T-013** - Conformité RGPD & données personnelles (P0, BACKLOG) - **BLOCANT JURIDIQUE**
 
 ### Modifié
-- `README.md` — adoption du nom `Nùdutin`, ajout d'une section « Description produit » synthétisant la proposition de valeur utilisateur et restaurateur. Version 0.1.0 → 0.2.0.
-- `PROJECT_CONTEXT.md` — §1 Vision, §2.1 Objectif principal, §2.2 Objectifs secondaires, §7 Glossaire (NUDF / Nùdutin) complétés. §2.3, §3, §6 restent dépendants de T-002.
-- `PROJECT_STATUS.md` — Phase 0 → Phase 0.2 « Cadrage métier ». B-001 levé. Ajout blocages B-003, B-004, B-005. Section 1.1 — F-002 ajoutée.
-- `TASKS.md` — T-001 → DONE. T-003 → CANCELLED (démarrage à zéro confirmé). T-008..T-013 ajoutées.
+- `README.md` - adoption du nom `Nùdutin`, ajout d'une section « Description produit » synthétisant la proposition de valeur utilisateur et restaurateur. Version 0.1.0 → 0.2.0.
+- `PROJECT_CONTEXT.md` - §1 Vision, §2.1 Objectif principal, §2.2 Objectifs secondaires, §7 Glossaire (NUDF / Nùdutin) complétés. §2.3, §3, §6 restent dépendants de T-002.
+- `PROJECT_STATUS.md` - Phase 0 → Phase 0.2 « Cadrage métier ». B-001 levé. Ajout blocages B-003, B-004, B-005. Section 1.1 - F-002 ajoutée.
+- `TASKS.md` - T-001 → DONE. T-003 → CANCELLED (démarrage à zéro confirmé). T-008..T-013 ajoutées.
 
 ### Corrigé
-- Chaîne de caractères parasites insérée involontairement dans une cellule du glossaire (`PROJECT_CONTEXT.md` §7) et dans `ADR-002 §Décision/1` — corrigée en relecture de phase VERIFY. Consignée ici pour transparence (AICP §10).
+- Chaîne de caractères parasites insérée involontairement dans une cellule du glossaire (`PROJECT_CONTEXT.md` §7) et dans `ADR-002 §Décision/1` - corrigée en relecture de phase VERIFY. Consignée ici pour transparence (AICP §10).
 
 ### Sécurité
 - Aucune modification de sécurité à ce stade. **Alerte** : la géolocalisation utilisateur déclenche la tâche **T-013** (conformité RGPD, P0).
 
 ---
 
-## [Non publié] — Phase 0 : Bootstrap documentaire
+## [Non publié] - Phase 0 : Bootstrap documentaire
 
 ### Ajouté
 - Création de l'infrastructure documentaire conforme à l'AICP et à l'APC :
-  - `README.md` — point d'entrée
-  - `PROJECT_CONTEXT.md` — vision, objectifs, contraintes
-  - `PROJECT_STATUS.md` — état d'avancement
-  - `CHANGELOG.md` — ce fichier
-  - `TASKS.md` — liste de tâches
-  - `ARCHITECTURE.md` — architecture technique
-  - `CONTRIBUTING.md` — guide de contribution
-  - `CODE_OF_CONDUCT.md` — règles de conduite
-  - `docs/README.md` — index documentaire
-  - `DECISIONS/ADR-000-bootstrap-gouvernance.md` — première décision
-  - `DECISIONS/ADR-001-stack-technique.md` — première décision technique (à compléter)
+  - `README.md` - point d'entrée
+  - `PROJECT_CONTEXT.md` - vision, objectifs, contraintes
+  - `PROJECT_STATUS.md` - état d'avancement
+  - `CHANGELOG.md` - ce fichier
+  - `TASKS.md` - liste de tâches
+  - `ARCHITECTURE.md` - architecture technique
+  - `CONTRIBUTING.md` - guide de contribution
+  - `CODE_OF_CONDUCT.md` - règles de conduite
+  - `docs/README.md` - index documentaire
+  - `DECISIONS/ADR-000-bootstrap-gouvernance.md` - première décision
+  - `DECISIONS/ADR-001-stack-technique.md` - première décision technique (à compléter)
   - `.ai/INDEX.md`, `.ai/AGENT_RULES.md`, `.ai/HANDOVER.md`, `.ai/SESSION_LOG.md`, `.ai/PROMPT_CONTEXT.md`
 - Création de l'arborescence `docs/`, `DECISIONS/`, `.ai/`
 
@@ -893,7 +893,7 @@ Décision propriétaire (2026-08-13) : **les migrations Laravel deviennent l'uni
 |---|---|---|---|
 | 2026-07-26 | 0.1.0 | Joker | Bootstrap documentaire initial conforme AICP + APC |
 | 2026-07-26 | 0.2.0 | Joker | Cadrage métier Nùdutin (vision, périmètre, nom) |
-| 2026-07-28 | 0.3.0 | Propriétaire (décision) + Joker | Phase 1 BROUILLON — Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
+| 2026-07-28 | 0.3.0 | Propriétaire (décision) + Joker | Phase 1 BROUILLON - Fondation technique : ADR-000b, ADR-000c, ADR-001..007 |
 | 2026-07-30 | 0.4.0 | Propriétaire (décision) + Joker | Acceptation ADR-003..007+007a+007b ; licence propriétaire P1 |
 | 2026-07-30 | 0.4.1 | Propriétaire (signal) + Joker | Initialisation du monorepo Git (T-019), 2 commits sur `main`, sans remote |
 | 2026-07-30 | 0.4.2 | Propriétaire (validation) + Joker | Charte d'ingénierie adoptée (`docs/standards/software-engineering-principles.md`, En vigueur) |

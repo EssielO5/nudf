@@ -1,5 +1,5 @@
 # =============================================================================
-# apps/api/.php-version — version PHP du backend
+# apps/api/.php-version - version PHP du backend
 # Source : ADR-008 (PHP 8.4). Aligner avec .php-version racine,
 # composer.json (require.php) et le Dockerfile en cas de changement.
 # =============================================================================

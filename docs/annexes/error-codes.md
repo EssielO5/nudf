@@ -3,11 +3,11 @@ Version      : 0.1
 Auteur       : Joker
 Date         : 2026-07-28
 Compatibilité: AICP 1.x · APC 1.x
-Statut       : Phase 1 BROUILLON — Annexes ADR
+Statut       : Phase 1 BROUILLON - Annexes ADR
 Parent       : DECISIONS/ADR-005-strategie-api.md
 ```
 
-# Annexe 3 — Catalogue des codes d'erreur applicatifs (v1)
+# Annexe 3 - Catalogue des codes d'erreur applicatifs (v1)
 
 > Référencé par **ADR-005 §6**. Format d'erreur uniforme :
 > ```json
@@ -24,7 +24,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ---
 
-## AUTH_* — Authentification
+## AUTH_* - Authentification
 
 | Code | HTTP | Message (FR) | Notes |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ---
 
-## USER_* — Utilisateurs
+## USER_* - Utilisateurs
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|

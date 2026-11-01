@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Réplique la fonction et le trigger `trg_*_updated_at` du schéma SQL
  * pour toutes les tables portant `updated_at`. Équivalent Laravel :
- * `$table->timestamps()` — mais PG ne déclenche pas automatiquement.
+ * `$table->timestamps()` - mais PG ne déclenche pas automatiquement.
  *
  * Tables concernées : users, restaurants, categories, dishes, orders,
  * order_items, reviews, conversations, subscriptions, payment_gateways.

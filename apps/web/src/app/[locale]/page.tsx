@@ -65,7 +65,7 @@ export default async function HomePage({
 
           <aside
             data-testid="evening-menu"
-            aria-label={`${t("evening_label")} — ${t("evening_title")}`}
+            aria-label={`${t("evening_label")} - ${t("evening_title")}`}
             className="w-full max-w-sm justify-self-start bg-card p-2 text-card-foreground shadow-[0_24px_60px_rgba(9,52,40,.35)] md:justify-self-end"
           >
             <div className="border border-border/80 p-4">

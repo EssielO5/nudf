@@ -1,4 +1,4 @@
-# TRASH — résidus et outils installés sur la machine
+# TRASH - résidus et outils installés sur la machine
 
 > Dernière mise à jour : **2026-10-31**
 > But : garder une trace de tout ce qui a été installé ou laissé hors du code applicatif, avec la commande de suppression. Cocher / supprimer la ligne quand c'est fait.
@@ -23,11 +23,11 @@
 | 🟢 | Commande Impeccable | `.opencode/commands/impeccable.md` | ~quelques Ko | Point d'entrée `/impeccable`. Peut rester versionné. |
 | 🟢 | Contexte produit | `apps/web/PRODUCT.md` | ~4 Ko | Brief durable du front. À garder et à corriger, pas à supprimer. |
 | 🟠 | État Impeccable | `.impeccable/` (à créer par `init`) | variable | Certains fichiers sont utiles (`config.json`, `design.json`, `surfaces/`, `critique/`), le reste est du cache. À trier après `init`. |
-| 🔴 | Binaire global Impeccable | `~/.impeccable/bin/` | — | **Absent** sur cette machine : l'installeur a posé le binaire dans `.opencode/`. Si un jour il apparaît, supprimer le dossier. |
+| 🔴 | Binaire global Impeccable | `~/.impeccable/bin/` | - | **Absent** sur cette machine : l'installeur a posé le binaire dans `.opencode/`. Si un jour il apparaît, supprimer le dossier. |
 
 ## Caches npm / npx (globaux, réutilisables)
 
-État après allègement du 2026-10-31 : **~298 Mo libérés** (cache AI-SDK 290 Mo, 2 caches du ticket `skills` supprimés — tout cela était retéléchargeable en secondes).
+État après allègement du 2026-10-31 : **~298 Mo libérés** (cache AI-SDK 290 Mo, 2 caches du ticket `skills` supprimés - tout cela était retéléchargeable en secondes).
 
 | État | Élément | Chemin | Taille | Pourquoi on garde / suppression |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@
 | 🟢 | Preuves du site MAQUIS | `C:\Users\Russell\AppData\Local\Temp\opencode\maquis-shots\*.png` + script `maquis-shots.js` | ~3 Mo | Captures avant/après possibles ; le script est réutilisable pour la prochaine passe design. |
 | 🟠 | « Avant » MAQUIS | `...\opencode\nud-*.png` | ~1 Mo | État du site avant le lot MAQUIS. Utile pour la comparaison, supprimables ensuite. |
 | 🟠 | Prototypes des 3 directions | `...\opencode\design-lab\` | ~12 Mo | ZEM / FRAÎCHEUR / MAQUIS. Gardées tant que le design peut évoluer. |
-| 🔴 | Impeccable JSON obsolètes | `...\opencode\impeccable-*.json` | — | **Supprimés le 31/10/2026.** |
+| 🔴 | Impeccable JSON obsolètes | `...\opencode\impeccable-*.json` | - | **Supprimés le 31/10/2026.** |
 
 ## Services locaux
 

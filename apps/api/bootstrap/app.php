@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // ─────────────────────────────────────────────────────────────
-        // Sanctum stateful — active la session cookie + CSRF pour SPA.
+        // Sanctum stateful - active la session cookie + CSRF pour SPA.
         // Sans cela, GET /api/v1/* perd la session et les requêtes auth
         // mobiles (Authorization: Bearer) restent OK ; le web non.
         // Cf. ADR-007a §Authentification SPA.
@@ -36,11 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // ─────────────────────────────────────────────────────────────
-        // CORS — origines autorisées par défaut (Next.js local).
+        // CORS - origines autorisées par défaut (Next.js local).
         // Les origins sont définies dans config/cors.php (lu depuis CORS_ALLOWED_ORIGINS).
         // ─────────────────────────────────────────────────────────────
         $middleware->validateCsrfTokens(except: [
-            // FedaPay webhook — appelé serveur-à-serveur, pas de cookie
+            // FedaPay webhook - appelé serveur-à-serveur, pas de cookie
             // (la signature est vérifiée en amont, cf. ADR-007b).
             'api/v1/payment/webhook',
             // Endpoints publics d'écriture SANS session ni cookie : la vérif
@@ -62,7 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // ─────────────────────────────────────────────────────────────
-        // Format d'erreur uniforme (cf. ADR-005 §Modèle d'erreur —
+        // Format d'erreur uniforme (cf. ADR-005 §Modèle d'erreur -
         // docs/annexes/error-codes.md).
         // Toute réponse d'erreur API renvoie :
         //   { "error": { "code": "...", "message": "...", "details": {} } }

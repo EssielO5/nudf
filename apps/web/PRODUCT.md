@@ -8,7 +8,7 @@ web
 
 ## Users
 
-**Primary:** a Cotonou resident deciding where to eat, usually on a phone, often while already out. They have a cuisine, a budget, and a distance in mind. They want a quick, trustworthy answer — not a directory to browse for ten minutes.
+**Primary:** a Cotonou resident deciding where to eat, usually on a phone, often while already out. They have a cuisine, a budget, and a distance in mind. They want a quick, trustworthy answer - not a directory to browse for ten minutes.
 
 **Secondary:** the restaurateur who needs a credible local presence and a reason to keep the menu current. In v1 this is handled through a signed magic link, not an account.
 
@@ -39,7 +39,7 @@ The product is not "another restaurant directory". Its mechanism is **freshness 
 ## Brand Commitments
 
 - Name: **Nùdutin**. French-language interface, Cotonou anchor.
-- Visual world: **MAQUIS** (validated 2026-10-31) — sand ground, palm green, hibiscus, mango; Bricolage Grotesque for display, Source Sans 3 for text. Warm, direct, local; never corporate or generic "food-tech".
+- Visual world: **MAQUIS** (validated 2026-10-31) - sand ground, palm green, hibiscus, mango; Bricolage Grotesque for display, Source Sans 3 for text. Warm, direct, local; never corporate or generic "food-tech".
 - Tone: warm, direct, local, never corporate or generic "food-tech".
 
 ## Evidence on Hand

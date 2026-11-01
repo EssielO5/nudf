@@ -19,7 +19,7 @@ test("le CSS est chargé (pas de HTML nu)", async ({ page }) => {
 
 /**
  * Structure visuelle (lot UI) : header/nav, footer, visuels placeholder,
- * notes réalistes — fini le HTML nu et les pages vides.
+ * notes réalistes - fini le HTML nu et les pages vides.
  */
 test("structure visuelle : header, footer, visuels, notes", async ({
   page,
@@ -41,7 +41,7 @@ test("structure visuelle : header, footer, visuels, notes", async ({
 /**
  * Direction MAQUIS (choix du propriétaire, 2026-10-31) : le hero parle de
  * Cotonou, le menu du soir est un vrai objet de page, et les cartes montrent
- * une photo — pas un dégradé générique.
+ * une photo - pas un dégradé générique.
  */
 test("direction Maquis : hero, carte du soir, photos", async ({ page }) => {
   await page.goto("/fr");

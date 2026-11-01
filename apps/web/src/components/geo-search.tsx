@@ -9,7 +9,7 @@ type GeoStatus = "idle" | "loading" | "denied" | "unsupported";
 
 /**
  * Accueil : recherche par ville + géoloc (coordonnées en query uniquement,
- * jamais persistées — ADR-002). Le bouton géoloc est nommé « Autour de moi »
+ * jamais persistées - ADR-002). Le bouton géoloc est nommé « Autour de moi »
  * pour rester explicite et testable.
  */
 export function GeoSearch(): React.JSX.Element {

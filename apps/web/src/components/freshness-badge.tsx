@@ -7,7 +7,7 @@ interface FreshnessBadgeProps {
 
 /**
  * Badge « menu vérifié il y a X jours » (ADR-010) : palmier si ≤ 7 j,
- * hibiscus si 8–30 j, rien au-delà ou si jamais vérifié (null).
+ * hibiscus si 8-30 j, rien au-delà ou si jamais vérifié (null).
  */
 export function FreshnessBadge({
   days,
@@ -45,7 +45,7 @@ interface FreshnessMeterProps {
 }
 
 /**
- * Jauge de fraîcheur (signature MAQUIS) : 3 segments = ≤ 7 j, 8–30 j, +30 j.
+ * Jauge de fraîcheur (signature MAQUIS) : 3 segments = ≤ 7 j, 8-30 j, +30 j.
  * Elle rend l'âge du menu lisible sans dépendre uniquement de la couleur.
  */
 export function FreshnessMeter({

@@ -49,7 +49,7 @@ class RestaurantController extends Controller
         }
 
         // Tri par défaut (Spatie ne résout defaultSort() que vers des
-        // colonnes — les tris customs exigent un tri explicite) : distance
+        // colonnes - les tris customs exigent un tri explicite) : distance
         // si geo, note moyenne sinon. Appliqué seulement sans ?sort= .
         if ($request->input('sort') === null) {
             if ($geo) {

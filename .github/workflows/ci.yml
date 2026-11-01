@@ -1,8 +1,8 @@
 # =============================================================================
-# CI — Nùdutin
+# CI - Nùdutin
 # Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · Charte §5
 # Trigger : pull_request + workflow_dispatch uniquement
-# (push sur main/develop retiré au lot 0-B — économie de minutes Actions ;
+# (push sur main/develop retiré au lot 0-B - économie de minutes Actions ;
 # la branche principale reçoit via PR, cf. plan_test.md §0.6).
 # =============================================================================
 
@@ -14,7 +14,7 @@ on:
   # workflow_dispatch DÉSACTIVÉ le 2026-10-02 (décision propriétaire : CI rangée
   # après 3 runs verts sur russ_playground). Pour relancer : décommenter puis
   # `gh workflow run ci.yml --ref russ_playground`.
-  # NOTE : aucun trigger `push` — les pushs (y compris sur russ_playground)
+  # NOTE : aucun trigger `push` - les pushs (y compris sur russ_playground)
   # ne déclenchent jamais la CI.
 
 # Annulation auto des exécutions antérieures sur la même PR
@@ -31,7 +31,7 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────
-  # 1. Lint — Apps + packages
+  # 1. Lint - Apps + packages
   #    Web : ESLint + Prettier (via eslint-config-next)
   #    API : Laravel Pint (dry-run)
   #    Bloqueur : warnings interdits (--max-warnings 0 côté ESLint)
@@ -44,7 +44,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        # version lue depuis packageManager (package.json) — cf. lot 0-B
+        # version lue depuis packageManager (package.json) - cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -73,12 +73,12 @@ jobs:
       - name: TypeScript (apps/web)
         run: pnpm --filter web typecheck
 
-      - name: Laravel Pint — dry-run (apps/api)
+      - name: Laravel Pint - dry-run (apps/api)
         working-directory: apps/api
         run: vendor/bin/pint --test
 
   # ─────────────────────────────────────────────────────────────────────────
-  # 2. Test — Migrations + seeders + tests Feature/Unit
+  # 2. Test - Migrations + seeders + tests Feature/Unit
   #    PG + PostGIS + Redis en service containers (cf. ADR-006 §6)
   # ─────────────────────────────────────────────────────────────────────────
   test-api:
@@ -151,7 +151,7 @@ jobs:
         run: vendor/bin/phpunit --testdox
 
   # ─────────────────────────────────────────────────────────────────────────
-  # 3. Build — Turbo + composer install + tsc
+  # 3. Build - Turbo + composer install + tsc
   #    Bloqueur : tout warning considéré échec (chaîne §6)
   # ─────────────────────────────────────────────────────────────────────────
   build:
@@ -162,7 +162,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        # version lue depuis packageManager (package.json) — cf. lot 0-B
+        # version lue depuis packageManager (package.json) - cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -200,7 +200,7 @@ jobs:
         run: pnpm build
 
   # ─────────────────────────────────────────────────────────────────────────
-  # 4. Audit — Vulnérabilités connues (Dependabot / OSV)
+  # 4. Audit - Vulnérabilités connues (Dependabot / OSV)
   #    NON-BLOQUANT (décision propriétaire 2026-10-01, lot 0-D2) : les 11
   #    high/critical restants (next@14, serialize-javascript 6) exigent des
   #    majeures (Next 15) → upgrade planifié Phase 1 avec ADR. Le signal reste
@@ -215,7 +215,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        # version lue depuis packageManager (package.json) — cf. lot 0-B
+        # version lue depuis packageManager (package.json) - cf. lot 0-B
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

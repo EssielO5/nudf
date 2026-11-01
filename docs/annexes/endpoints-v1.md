@@ -3,11 +3,11 @@ Version      : 0.1
 Auteur       : Joker
 Date         : 2026-07-28
 Compatibilité: AICP 1.x · APC 1.x
-Statut       : Phase 1 BROUILLON — Annexes ADR
+Statut       : Phase 1 BROUILLON - Annexes ADR
 Parent       : DECISIONS/ADR-005-strategie-api.md
 ```
 
-# Annexe 2 — Endpoints API v1 (catalogue exhaustif)
+# Annexe 2 - Endpoints API v1 (catalogue exhaustif)
 
 > Référencé par **ADR-005 §4**. Tous les endpoints sont préfixés par `/api/v1/`.
 > Auth par **Sanctum token bearer** sauf mention « Public ».
@@ -20,7 +20,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 - 🧑 = `auth:sanctum` + rôle `client`
 - 🏪 = `auth:sanctum` + rôle `restaurant`
 - 🛡️ = `auth:sanctum` + rôle `admin`
-- `📍` = géolocalisation utilisée (cf. ADR-002 — pas de persistance serveur)
+- `📍` = géolocalisation utilisée (cf. ADR-002 - pas de persistance serveur)
 
 ---
 
@@ -30,22 +30,22 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 |---|---|---|---|---|
 | POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone?, password, password_confirmation, role: client\|restaurant }` | `{ user, token }` (201) |
 | POST | `/api/v1/auth/login` | 🔓 | `{ email, password, device_name? }` | `{ user, token }` (200) |
-| POST | `/api/v1/auth/logout` | 👤 | — | `{ ok: true }` (200) ; révoque le token courant |
+| POST | `/api/v1/auth/logout` | 👤 | - | `{ ok: true }` (200) ; révoque le token courant |
 | POST | `/api/v1/auth/forgot-password` | 🔓 | `{ email }` | `{ ok: true }` (200) ; envoie lien |
 | POST | `/api/v1/auth/reset-password` | 🔓 | `{ token, email, password, password_confirmation }` | `{ ok: true }` (200) |
-| POST | `/api/v1/auth/email/verify/{id}/{hash}` | 👤 | — | `{ ok: true }` (200) |
-| POST | `/api/v1/auth/email/resend` | 👤 | — | `{ ok: true }` (200) ; rate limited |
-| GET  | `/api/v1/auth/me` | 👤 | — | `{ user }` (200) |
+| POST | `/api/v1/auth/email/verify/{id}/{hash}` | 👤 | - | `{ ok: true }` (200) |
+| POST | `/api/v1/auth/email/resend` | 👤 | - | `{ ok: true }` (200) ; rate limited |
+| GET  | `/api/v1/auth/me` | 👤 | - | `{ user }` (200) |
 
 ---
 
-## 2. Restaurants (public) — implémentés au lot 1-API
+## 2. Restaurants (public) - implémentés au lot 1-API
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
 | GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&city=&price_range=1..4&is_verified=&fresh=` (menus à jour, ≤ 7 j) `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` + `freshness_days` présents si dispo |
-| GET | `/api/v1/restaurants/{slug}` | 🔓 | — | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
-| GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | — | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
+| GET | `/api/v1/restaurants/{slug}` | 🔓 | - | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
+| GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | - | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
 | POST | `/api/v1/restaurants/{slug}/click` | 🔓 | `{ target: phone\|address }` | `{ ok: true }` ; +1 `clicks_count` (ADR-013, fire-and-forget) |
 
 Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
@@ -53,7 +53,7 @@ Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route d�
 menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits en
 `filter[]` côté serveur (whitelist stricte `cuisine_type`, `price_range`, `is_verified`).
 
-### À venir (lots suivants — contrat inchangé, non implémenté)
+### À venir (lots suivants - contrat inchangé, non implémenté)
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
@@ -66,8 +66,8 @@ menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j) | — | `{ restaurant }` (`menu_updated_at` = maintenant) |
-| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée) | — | `{ dish }` (`is_available` inversé) ; 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
+| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j) | - | `{ restaurant }` (`menu_updated_at` = maintenant) |
+| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée) | - | `{ dish }` (`is_available` inversé) ; 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
 
 Signature invalide ou expirée → 403. Liens générés via `php artisan restaurant:link {slug}` (distribution manuelle, onboarding concierge).
 
@@ -77,7 +77,7 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/dishes/{id}` | 🔓 | — | `{ dish }` |
+| GET | `/api/v1/dishes/{id}` | 🔓 | - | `{ dish }` |
 | GET | `/api/v1/dishes/featured` | 🔓 | `?city=&limit=20` | `{ data: [dish] }` ; plats `is_featured = true` |
 | GET | `/api/v1/dishes/search` | 🔓 | `?q=&restaurant_id=&page=&per_page=` | `{ data: [dish], meta }` ; full-text sur `name`, `description` |
 
@@ -89,29 +89,29 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/orders` | 🧑 | — | `{ data: [order], meta }` ; paginé |
+| GET  | `/api/v1/client/orders` | 🧑 | - | `{ data: [order], meta }` ; paginé |
 | POST | `/api/v1/client/orders` | 🧑 | `{ restaurant_id, items: [{ dish_id, quantity, special_instructions? }], delivery_address, delivery_phone, delivery_notes? }` | `{ order }` (201) ; `status = pending` |
-| GET  | `/api/v1/client/orders/{id}` | 🧑 | — | `{ order, items, restaurant }` |
+| GET  | `/api/v1/client/orders/{id}` | 🧑 | - | `{ order, items, restaurant }` |
 | POST | `/api/v1/client/orders/{id}/cancel` | 🧑 | `{ reason? }` | `{ order }` ; autorisé si `status ∈ {pending, confirmed}` |
-| GET  | `/api/v1/client/orders/{id}/track` | 🧑 | — | `{ order, status, timeline: [{status, at}] }` |
+| GET  | `/api/v1/client/orders/{id}/track` | 🧑 | - | `{ order, status, timeline: [{status, at}] }` |
 
 ### Favoris
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/favorites` | 🧑 | — | `{ data: [restaurant], meta }` |
+| GET  | `/api/v1/client/favorites` | 🧑 | - | `{ data: [restaurant], meta }` |
 | POST | `/api/v1/client/favorites` | 🧑 | `{ restaurant_id }` | `{ favorited: true }` (201) |
-| DELETE | `/api/v1/client/favorites/{restaurant_id}` | 🧑 | — | `{ favorited: false }` (200) |
+| DELETE | `/api/v1/client/favorites/{restaurant_id}` | 🧑 | - | `{ favorited: false }` (200) |
 
 ### Messagerie
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/conversations` | 🧑 | — | `{ data: [conversation], meta }` |
+| GET  | `/api/v1/client/conversations` | 🧑 | - | `{ data: [conversation], meta }` |
 | POST | `/api/v1/client/conversations` | 🧑 | `{ restaurant_id }` | `{ conversation }` (201/200) ; idempotent |
 | GET  | `/api/v1/client/conversations/{id}/messages` | 🧑 | `?page=&per_page=` | `{ data: [message], meta }` |
 | POST | `/api/v1/client/conversations/{id}/messages` | 🧑 | `{ content }` | `{ message }` (201) ; broadcast Pusher |
-| POST | `/api/v1/client/conversations/{id}/read` | 🧑 | — | `{ ok: true }` ; marque `is_read = true` |
+| POST | `/api/v1/client/conversations/{id}/read` | 🧑 | - | `{ ok: true }` ; marque `is_read = true` |
 
 ### Avis
 
@@ -131,7 +131,7 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/profile` | 🧑 | — | `{ user }` |
+| GET  | `/api/v1/client/profile` | 🧑 | - | `{ user }` |
 | PUT  | `/api/v1/client/profile` | 🧑 | `{ name?, phone? }` | `{ user }` |
 | PUT  | `/api/v1/client/password` | 🧑 | `{ current_password, new_password, new_password_confirmation }` | `{ ok: true }` |
 | POST | `/api/v1/client/account/delete` | 🧑 | `{ password, reason? }` | `{ ok: true }` ; déclenche anonymisation (cf. ADR-002, ADR-004 §5) |
@@ -151,18 +151,18 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 | Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
 | GET  | `/api/v1/restaurant/orders` | 🏪 | `?status=&from=&to=&page=&per_page=` | `{ data: [order], meta }` |
-| GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | — | `{ order, items, client }` |
+| GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | - | `{ order, items, client }` |
 | PATCH | `/api/v1/restaurant/orders/{id}/status` | 🏪 | `{ status: confirmed\|preparing\|ready\|delivered\|cancelled }` | `{ order }` ; transition valide uniquement |
 
 ### Catégories (CRUD)
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET    | `/api/v1/restaurant/categories` | 🏪 | — | `{ data: [category] }` |
+| GET    | `/api/v1/restaurant/categories` | 🏪 | - | `{ data: [category] }` |
 | POST   | `/api/v1/restaurant/categories` | 🏪 | `{ name, description?, display_order? }` | `{ category }` (201) |
-| GET    | `/api/v1/restaurant/categories/{id}` | 🏪 | — | `{ category }` |
+| GET    | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ category }` |
 | PUT    | `/api/v1/restaurant/categories/{id}` | 🏪 | `{ name?, description?, display_order? }` | `{ category }` |
-| DELETE | `/api/v1/restaurant/categories/{id}` | 🏪 | — | `{ ok: true }` (200) ; soft delete |
+| DELETE | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete |
 
 ### Plats (CRUD)
 
@@ -170,9 +170,9 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 |---|---|---|---|---|
 | GET    | `/api/v1/restaurant/dishes` | 🏪 | `?category_id=&page=&per_page=` | `{ data: [dish], meta }` |
 | POST   | `/api/v1/restaurant/dishes` | 🏪 | `{ category_id, name, description?, price, ingredients?, allergens?, is_available?, is_featured?, preparation_time?, image? }` | `{ dish }` (201) |
-| GET    | `/api/v1/restaurant/dishes/{id}` | 🏪 | — | `{ dish }` |
+| GET    | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ dish }` |
 | PUT    | `/api/v1/restaurant/dishes/{id}` | 🏪 | (mêmes champs que POST, tous optionnels) | `{ dish }` |
-| DELETE | `/api/v1/restaurant/dishes/{id}` | 🏪 | — | `{ ok: true }` (200) ; soft delete |
+| DELETE | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete |
 | POST   | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | `multipart/form-data` | `{ dish }` ; upload Cloudinary |
 
 ### Avis
@@ -186,16 +186,16 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/restaurant/conversations` | 🏪 | — | `{ data: [conversation], meta }` |
+| GET  | `/api/v1/restaurant/conversations` | 🏪 | - | `{ data: [conversation], meta }` |
 | GET  | `/api/v1/restaurant/conversations/{id}/messages` | 🏪 | `?page=&per_page=` | `{ data: [message], meta }` |
 | POST | `/api/v1/restaurant/conversations/{id}/messages` | 🏪 | `{ content }` | `{ message }` (201) ; broadcast Pusher |
-| POST | `/api/v1/restaurant/conversations/{id}/read` | 🏪 | — | `{ ok: true }` |
+| POST | `/api/v1/restaurant/conversations/{id}/read` | 🏪 | - | `{ ok: true }` |
 
 ### Profil
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/restaurant/profile` | 🏪 | — | `{ restaurant }` |
+| GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant }` |
 | PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, opening_hours? }` | `{ restaurant }` |
 | POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data` | `{ restaurant }` |
 | POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data` | `{ restaurant }` |
@@ -204,10 +204,10 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/restaurant/payment-gateway` | 🏪 | — | `{ gateway }` ou `null` |
+| GET  | `/api/v1/restaurant/payment-gateway` | 🏪 | - | `{ gateway }` ou `null` |
 | POST | `/api/v1/restaurant/payment-gateway` | 🏪 | `{ provider: fedapay, public_key, secret_key, mode: sandbox\|live }` | `{ gateway }` (201) |
 | PUT  | `/api/v1/restaurant/payment-gateway` | 🏪 | (mêmes champs) | `{ gateway }` |
-| DELETE | `/api/v1/restaurant/payment-gateway` | 🏪 | — | `{ ok: true }` |
+| DELETE | `/api/v1/restaurant/payment-gateway` | 🏪 | - | `{ ok: true }` |
 
 ### Abonnement
 
@@ -225,21 +225,21 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
 | GET    | `/api/v1/admin/users` | 🛡️ | `?role=&email=&page=&per_page=` | `{ data: [user], meta }` |
-| GET    | `/api/v1/admin/users/{id}` | 🛡️ | — | `{ user }` |
+| GET    | `/api/v1/admin/users/{id}` | 🛡️ | - | `{ user }` |
 | PATCH  | `/api/v1/admin/users/{id}/role` | 🛡️ | `{ role: client\|restaurant\|admin }` | `{ user }` ; audité (cf. ADR-007b §5) |
 | POST   | `/api/v1/admin/users/{id}/ban` | 🛡️ | `{ reason }` | `{ user }` ; `email_verified_at = NULL`, `is_active = false` côté restaurant |
-| POST   | `/api/v1/admin/users/{id}/unban` | 🛡️ | — | `{ user }` |
+| POST   | `/api/v1/admin/users/{id}/unban` | 🛡️ | - | `{ user }` |
 
 ### Restaurants
 
 | Méthode | Path | Auth | Query / Corps | Réponse |
 |---|---|---|---|---|
 | GET   | `/api/v1/admin/restaurants` | 🛡️ | `?is_verified=&is_active=&city=&page=&per_page=` | `{ data: [restaurant], meta }` |
-| GET   | `/api/v1/admin/restaurants/{id}` | 🛡️ | — | `{ restaurant, owner, stats }` |
-| POST  | `/api/v1/admin/restaurants/{id}/verify` | 🛡️ | — | `{ restaurant }` ; `is_verified = true` |
+| GET   | `/api/v1/admin/restaurants/{id}` | 🛡️ | - | `{ restaurant, owner, stats }` |
+| POST  | `/api/v1/admin/restaurants/{id}/verify` | 🛡️ | - | `{ restaurant }` ; `is_verified = true` |
 | POST  | `/api/v1/admin/restaurants/{id}/unverify` | 🛡️ | `{ reason }` | `{ restaurant }` |
 | POST  | `/api/v1/admin/restaurants/{id}/deactivate` | 🛡️ | `{ reason }` | `{ restaurant }` ; `is_active = false` |
-| POST  | `/api/v1/admin/restaurants/{id}/reactivate` | 🛡️ | — | `{ restaurant }` |
+| POST  | `/api/v1/admin/restaurants/{id}/reactivate` | 🛡️ | - | `{ restaurant }` |
 
 ### Dashboard global
 
@@ -261,7 +261,7 @@ Signature invalide ou expirée → 403. Liens générés via `php artisan restau
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
 | POST | `/api/v1/payment/init` | 👤 | `{ order_id, gateway: fedapay }` | `{ transaction_id, payment_url, expires_at }` |
-| GET  | `/api/v1/payment/{id}/status` | 👤 | — | `{ status: pending\|authorized\|captured\|failed, payment }` |
+| GET  | `/api/v1/payment/{id}/status` | 👤 | - | `{ status: pending\|authorized\|captured\|failed, payment }` |
 | POST | `/api/v1/payment/webhook/fedapay` | 🔓 (signature HMAC) | payload FedaPay | `{ ok: true }` ; vérifie signature, met à jour `orders.payment_status` |
 
 ---

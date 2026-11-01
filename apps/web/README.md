@@ -1,8 +1,8 @@
-# apps/web — Frontend Nùdutin
+# apps/web - Frontend Nùdutin
 
 Frontend Next.js 14 (App Router) de la plateforme **Nùdutin** (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-> **Source de vérité :** [ADR-003 §Frontend](../../DECISIONS/ADR-003-stack-technique.md) — Next.js 14 + TypeScript strict + Tailwind + shadcn/ui + TanStack Query + Zustand + Zod + next-intl + next-pwa.
+> **Source de vérité :** [ADR-003 §Frontend](../../DECISIONS/ADR-003-stack-technique.md) - Next.js 14 + TypeScript strict + Tailwind + shadcn/ui + TanStack Query + Zustand + Zod + next-intl + next-pwa.
 
 ---
 
@@ -26,8 +26,8 @@ L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compos
 - **TanStack Query 5** (fetching / cache serveur)
 - **Zustand 5** (state global léger)
 - **Zod 3** (validation runtime, schémas partagés côté client)
-- **next-intl 3** (i18n — français par défaut, anglais)
-- **next-pwa** (PWA installable — `@ducanh2912/next-pwa`)
+- **next-intl 3** (i18n - français par défaut, anglais)
+- **next-pwa** (PWA installable - `@ducanh2912/next-pwa`)
 
 ---
 
@@ -84,7 +84,7 @@ apps/web/
 │   ├── i18n/
 │   │   └── request.ts          # config next-intl (locales fr/en, default fr)
 │   ├── lib/
-│   │   ├── utils.ts            # cn() — clsx + tailwind-merge
+│   │   ├── utils.ts            # cn() - clsx + tailwind-merge
 │   │   └── query-client.ts     # instance TanStack Query partagée
 │   ├── stores/
 │   │   └── use-ui-store.ts     # store Zustand minimal (sidebar, theme)
@@ -115,7 +115,7 @@ La PWA est gérée par `@ducanh2912/next-pwa` (wrapper App Router du projet orig
 
 ## Conventions
 
-- **TypeScript strict** : `noUncheckedIndexedAccess` activé — accès à un index d'array retourne `T | undefined` et doit être narrowé.
+- **TypeScript strict** : `noUncheckedIndexedAccess` activé - accès à un index d'array retourne `T | undefined` et doit être narrowé.
 - **Composants** : préfixer les composants shadcn/ui par `ui/` (`@/components/ui/button`), les composants applicatifs directement dans `@/components/`.
 - **i18n** : tout texte visible **doit** passer par `useTranslations` / `getTranslations`. Aucune string en dur dans le JSX.
 - **State global** : Zustand pour le state transverse (UI, session). TanStack Query pour le state serveur (cache, fetching). Ne pas dupliquer.
@@ -125,9 +125,9 @@ La PWA est gérée par `@ducanh2912/next-pwa` (wrapper App Router du projet orig
 
 ## Liens utiles
 
-- [ARCHITECTURE.md](../../ARCHITECTURE.md) — Vue d'ensemble
-- [ADR-003 — Stack technique](../../DECISIONS/ADR-003-stack-technique.md)
-- [ADR-006 — Monorepo & CI/CD](../../DECISIONS/ADR-006-monorepo-cicd.md)
+- [ARCHITECTURE.md](../../ARCHITECTURE.md) - Vue d'ensemble
+- [ADR-003 - Stack technique](../../DECISIONS/ADR-003-stack-technique.md)
+- [ADR-006 - Monorepo & CI/CD](../../DECISIONS/ADR-006-monorepo-cicd.md)
 - [Next.js App Router](https://nextjs.org/docs/app)
 - [next-intl docs](https://next-intl-docs.vercel.app/)
 - [shadcn/ui](https://ui.shadcn.com/)

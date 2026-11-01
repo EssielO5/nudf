@@ -1,4 +1,4 @@
-# AGENTS.md — Point d'entrée des agents (humains et IA)
+# AGENTS.md - Point d'entrée des agents (humains et IA)
 
 > Source : ADR-009. Ce fichier remplace `CONTRIBUTING.md`, `.ai/AGENT_RULES.md`
 > et `docs/standards/software-engineering-principles.md` (fusionnés ici le 2026-09-30, lot 0-A).
@@ -8,24 +8,24 @@
 
 ```
 nudf/                          Monorepo Turborepo + pnpm (ADR-006)
-├── apps/web/                  Next.js 14 (App Router) + PWA — discovery + menus
-├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) — ADR-003
+├── apps/web/                  Next.js 14 (App Router) + PWA - discovery + menus
+├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) - ADR-003
 ├── packages/shared-types/     Types TS partagés (générés depuis l'API, cf. plan Phase 1)
 ├── docs/annexes/              Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1
 ├── DECISIONS/                 ADR immuables (ne jamais éditer ; nouvel ADR en cas de revirement)
 ├── docker-compose.yml         Postgres 16 + PostGIS, Redis 7, mailhog (dev local)
 ├── plan_test.md               Plan d'exécution par lots (0-Z → 0-A → … → 2)
-└── analyse_russ_v1.md         Audit + pièges connus (§1) — à archiver une fois soldé
+└── analyse_russ_v1.md         Audit + pièges connus (§1) - à archiver une fois soldé
 ```
 
 `examples/` (clones d'étude : CoopCycle, OpenOrder, restaurants, TastyIgniter) est
-**non versionné** (cf. `.gitignore`) — s'en inspirer, ne jamais en importer tel quel
+**non versionné** (cf. `.gitignore`) - s'en inspirer, ne jamais en importer tel quel
 (licences tierces).
 
 ## 2. Commandes exactes
 
 Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 · pnpm 12.8 · Node 24
-(`.nvmrc`/CI = Node 20 LTS per ADR-006 ; local 24 = écart accepté — tranché lot 0-D).
+(`.nvmrc`/CI = Node 20 LTS per ADR-006 ; local 24 = écart accepté - tranché lot 0-D).
 
 ```powershell
 docker compose up -d                 # postgres:5432, redis:6379, mailhog:1025/8025
@@ -52,7 +52,7 @@ pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexed
 pnpm --filter web build
 ```
 
-E2E Playwright (lot 1-Tests, via `npx` — pas de dépendance workspace tant que
+E2E Playwright (lot 1-Tests, via `npx` - pas de dépendance workspace tant que
 pnpm est bloqué) : API + web allumés, puis depuis `apps/web`
 (`NODE_PATH` vers le cache npx pour résoudre `@playwright/test`,
 navigateur = Edge installé via `channel: msedge`, cf. `playwright.config.ts`) :
@@ -65,7 +65,7 @@ Lighthouse mobile (même prérequis serveurs, Edge via `CHROME_PATH`) :
 Seuil Phase 1 : ≥ 90 (perf/a11y/best-practices/seo).
 
 Scripts racine `pnpm build|lint|test|dev` (turbo, installé au lot 0-B).
-Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) — lot 0-E.
+Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; milestones `P0|P1|P2`) - lot 0-E.
 
 ## 3. Conventions
 
@@ -75,7 +75,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 - **`main` intouchable** (décision propriétaire 2026-10-01, absolue, tout le plan) :
   tout le travail se fait sur `russ_playground` ; ni push, ni PR, ni merge vers `main`.
   La CI est **rangée** depuis le 2026-10-02 (`workflow_dispatch` commenté dans
-  `ci.yml` après 3 runs verts — les pushs ne déclenchent rien ; réactiver en
+  `ci.yml` après 3 runs verts - les pushs ne déclenchent rien ; réactiver en
   décommentant).
 - **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
 - **TDD, toujours** (décision propriétaire 2026-10-03) : test écrit AVANT le code,
@@ -83,7 +83,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   aucun lot sans tests verts.
 - **SDD = document du propriétaire, jamais de l'agent** (2026-10-03) : avant toute
   grosse tâche, exiger une spec claire (ADR, annexe, issue avec critères). Si elle
-  manque, **rappeler au propriétaire de fournir le SDD et attendre** — ne jamais
+  manque, **rappeler au propriétaire de fournir le SDD et attendre** - ne jamais
   l'inventer à sa place.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
@@ -115,14 +115,14 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 | Contrat API / sécu | `docs/annexes/` (endpoints, error-codes, owasp) | Toute déviation du code appelle un ADR |
 | Tâches | GitHub Issues/Projects (labels `P0..P3` + zone, milestones `P0..P2`) | Source unique depuis le lot 0-E (`TASKS.md` supprimé) |
 | Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
-| Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | — |
+| Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | - |
 
 ## 5. Definition of Done (par lot)
 
 1. Tests **écrits avant le code** (TDD, toujours : rouge → vert → refactor), verts
    en local (`vendor/bin/phpunit`, `pnpm --filter web …`) ; critères de test dans chaque spec/issue.
 2. CI verte sur le périmètre du lot (déclencheurs resserrés au lot 0-B ; `workflow_dispatch`
-   désactivé le 2026-10-02 — CI relancée manuellement sur demande).
+   désactivé le 2026-10-02 - CI relancée manuellement sur demande).
 3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
 4. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
 5. Commit unique du lot + rapport **fait / bloqué / reste**.
@@ -138,7 +138,7 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - Job CI `audit` en non-bloquant depuis 0-D2 : 11 high/critical (next@14,
   serialize-js 6) incorrigibles sans majeures → upgrade Next 15 en Phase 1 + ADR.
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
-  (accents corrompus — incident lot 0-E). Textes accentués vers `gh` : uniquement
+  (accents corrompus - incident lot 0-E). Textes accentués vers `gh` : uniquement
   via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.
 - Binaires natifs bloqués par Device Guard depuis le lot 1-Web (`pnpm.exe`,
   `php_*.dll`, `turbo`) : `pnpm install` remplacé par 2 jonctions locales
@@ -146,7 +146,7 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
   PHP via `docker compose exec api`, `next build` direct). Lockfile régénérable
   via conteneur (`node:24-alpine` + corepack, `--lockfile-only`).
 - `.env` local sur noms compose (`postgres`…) : `php artisan serve` semble ignorer
-  les `-e` Docker — CLI Windows = repasser en `127.0.0.1` (cf. §2).
+  les `-e` Docker - CLI Windows = repasser en `127.0.0.1` (cf. §2).
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).
 
 <!-- BEGIN:turborepo-agent-rules -->

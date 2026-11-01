@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\Schema;
  * Source    : docs/annexes/schema-v1.sql (ADR-004)
  *
  * Dépendances : users (FK owner_id)
- * Particularité : geography(Point, 4326) — colonne créée via SQL brut
+ * Particularité : geography(Point, 4326) - colonne créée via SQL brut
  * car le Schema Builder Laravel ne supporte pas PostGIS nativement.
  *
- * Note (lot 0-C) : `restaurants.subscription_plan` SUPPRIMÉ — doublon de
+ * Note (lot 0-C) : `restaurants.subscription_plan` SUPPRIMÉ - doublon de
  * `subscriptions.plan`, seule source prévue par ADR-004. Le TYPE
  * `subscription_plan` est donc créé dans 000011 (subscriptions), pas ici.
  */
@@ -23,7 +23,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // ENUM price_range (1, 2, 3, 4) — fourchette de prix.
+        // ENUM price_range (1, 2, 3, 4) - fourchette de prix.
         DB::statement("
             DO $$
             BEGIN
@@ -43,12 +43,12 @@ return new class extends Migration
             $table->string('address', 255)->nullable();
             $table->string('city', 120)->nullable();
             $table->char('country', 2)->default('BJ');
-            // location = geography(Point, 4326) — voir SQL brut ci-dessous.
+            // location = geography(Point, 4326) - voir SQL brut ci-dessous.
             $table->string('cuisine_type', 80)->nullable();
             $table->string('price_range')->nullable(); // casté en ENUM via SQL.
             $table->string('cover_image', 500)->nullable();
             $table->string('logo', 500)->nullable();
-            $table->jsonb('opening_hours')->default('{}'); // JSONB (ADR-004) — pas json.
+            $table->jsonb('opening_hours')->default('{}'); // JSONB (ADR-004) - pas json.
             $table->boolean('is_verified')->default(false);
             $table->boolean('is_active')->default(true);
             $table->decimal('rating_average', 3, 2)->default(0.00);

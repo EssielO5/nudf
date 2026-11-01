@@ -1,5 +1,5 @@
 # =============================================================================
-# .php-version — version PHP requise
+# .php-version - version PHP requise
 # Source : ADR-008 (PHP 8.4, supersède ADR-003 §Backend) + ADR-006 §7
 # Note : 8.4 imposée partout (local, CI, Dockerfile). L'écart historique
 # Node/PHP était tracé dans docs/annexes/adr-divergences-locales.md,

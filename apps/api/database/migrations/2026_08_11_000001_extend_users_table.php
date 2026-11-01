@@ -32,7 +32,7 @@ return new class extends Migration
     public function up(): void
     {
         // ─────────────────────────────────────────────────────────────────
-        // Extensions PostgreSQL — DOIVENT précéder toute création de table
+        // Extensions PostgreSQL - DOIVENT précéder toute création de table
         // qui les utilise (PostGIS, uuid-ossp, pgcrypto).
         // Équivalent de l'ancien auto-chargement via docs/annexes/schema-v1.sql
         // (initdb.d/), désormais désactivé. La source de vérité applicative
@@ -52,19 +52,19 @@ return new class extends Migration
         ");
 
         Schema::table('users', function (Blueprint $table) {
-            // Passage BIGINT (le `id()` Laravel est UNSIGNED BIGINT — alignement
+            // Passage BIGINT (le `id()` Laravel est UNSIGNED BIGINT - alignement
             // avec le schéma SQL `BIGSERIAL` via conversion PG).
             $table->string('phone', 20)->nullable()->after('email');
             $table->timestamp('phone_verified_at')->nullable()->after('phone');
             $table->timestamp('deleted_at')->nullable()->after('remember_token');
         });
 
-        // Colonne role en ENUM typé (PG) — contrainte + défaut.
+        // Colonne role en ENUM typé (PG) - contrainte + défaut.
         DB::statement("ALTER TABLE users ADD COLUMN role user_role NOT NULL DEFAULT 'client'");
         DB::statement('CREATE INDEX idx_users_role ON users(role) WHERE deleted_at IS NULL');
         DB::statement('CREATE INDEX idx_users_email_verified ON users(email_verified_at) WHERE email_verified_at IS NOT NULL');
 
-        // Trigger updated_at — géré globalement dans migration dédiée
+        // Trigger updated_at - géré globalement dans migration dédiée
         // (database/migrations/2026_08_11_999999_create_updated_at_trigger.php).
     }
 

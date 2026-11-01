@@ -1,7 +1,7 @@
 # Crédits photos
 
 Photos de démonstration téléchargées depuis **Unsplash** pour le lot UI Maquis.
-Licence : [Unsplash License](https://unsplash.com/license) — usage commercial
+Licence : [Unsplash License](https://unsplash.com/license) - usage commercial
 autorisé, attribution appréciée mais non obligatoire. **À remplacer par les
 photos réelles des restaurateurs** avant mise en production.
 

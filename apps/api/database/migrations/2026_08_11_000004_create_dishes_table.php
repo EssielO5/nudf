@@ -23,9 +23,9 @@ return new class extends Migration
             $table->foreignId('category_id')->nullable()->constrained('categories')->nullOnDelete();
             $table->string('name', 180);
             $table->text('description')->nullable();
-            $table->integer('price'); // centimes XOF — CHECK constraint via SQL brut.
+            $table->integer('price'); // centimes XOF - CHECK constraint via SQL brut.
             $table->string('image', 500)->nullable();
-            $table->jsonb('ingredients')->default('[]'); // JSONB (ADR-004) — pas json.
+            $table->jsonb('ingredients')->default('[]'); // JSONB (ADR-004) - pas json.
             $table->jsonb('allergens')->default('[]'); // idem.
             $table->boolean('is_available')->default(true);
             $table->boolean('is_featured')->default(false);

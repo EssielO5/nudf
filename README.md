@@ -18,7 +18,7 @@ Marché pilote : Cotonou.
 
 Trouver un bon restaurant à proximité est frustrant : infos dispersées, menus pas à jour,
 restos locaux sans présence numérique. **Nùdutin** lève ces deux frictions symétriques :
-- **utilisateurs** : un point d'entrée unique, géolocalisé — découvrir, consulter des
+- **utilisateurs** : un point d'entrée unique, géolocalisé - découvrir, consulter des
   menus fiables et à jour, comparer, commander ;
 - **restaurateurs** : visibilité locale, vitrine numérique pérenne (fiche, menu, photos,
   horaires), mini-stats d'activité.
@@ -29,7 +29,7 @@ Détail produit : `DECISIONS/ADR-001-nudf-cadrage.md` (fait foi).
 
 - **Modèle éco v1 : abonnement, zéro commission** (pas de prise sur les commandes).
 - **Priorité : découverte + fraîcheur des menus** (pas commande/paiement d'abord).
-- **Turbo conservé** ; `apps/api/package.json` + Vite supprimés — API pure JSON (ADR-003).
+- **Turbo conservé** ; `apps/api/package.json` + Vite supprimés - API pure JSON (ADR-003).
 - Géoloc utilisateur **jamais persistée** (ADR-002) ; v1 **francophone**, PWA avant tout natif.
 
 ## Stack
@@ -40,11 +40,11 @@ Détail produit : `DECISIONS/ADR-001-nudf-cadrage.md` (fait foi).
 | API | Laravel 12, PHP 8.4, Sanctum, Spatie (Permission, QueryBuilder, MediaLibrary, ActivityLog) | ADR-003, ADR-008 |
 | Données | PostgreSQL 16 + PostGIS (`geography`), Redis 7 | ADR-004 |
 | Monorepo | pnpm workspaces + Turborepo, CI GitHub Actions | ADR-006 |
-| Services | Pusher, Cloudinary, FedaPay, Sentry (à partir de la Phase 2 — inutiles avant) | ADR-003 |
+| Services | Pusher, Cloudinary, FedaPay, Sentry (à partir de la Phase 2 - inutiles avant) | ADR-003 |
 
 ## Démarrage rapide
 
-> Procédure prescrite — validation runtime au lot 0-C (`migrate --seed` sur volume vierge).
+> Procédure prescrite - validation runtime au lot 0-C (`migrate --seed` sur volume vierge).
 
 ```powershell
 docker compose up -d     # postgres+PostGIS :5432, redis :6379, mailhog :1025/:8025
@@ -68,7 +68,7 @@ Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart lo
 Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (garde-fou des
 tirets à l'étape de commit : `pre-commit` + `commit-msg`).
 
-## Documentation (~8 docs suivis — ADR-009)
+## Documentation (~8 docs suivis - ADR-009)
 
 | Document | Rôle |
 |---|---|
@@ -79,13 +79,13 @@ tirets à l'étape de commit : `pre-commit` + `commit-msg`).
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
 | `plan_test.md` | Plan d'exécution par lots |
 | `analyse_russ_v1.md` | Audit + pièges (à archiver une fois soldé) |
-| [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) — importées de `TASKS.md` au lot 0-E |
+| [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) - importées de `TASKS.md` au lot 0-E |
 
 Suivi des tâches : GitHub Issues (labels `P0..P3` + zones, milestones). Le board
 Projects reste à activer côté propriétaire (token `gh` sans scope `project`).
 
 ## Licence
 
-**Propriétaire — Tous droits réservés.** Copyright © 2026 Nùdutin.
+**Propriétaire - Tous droits réservés.** Copyright © 2026 Nùdutin.
 Voir [`LICENSE`](./LICENSE). Aucune redistribution, modification ou utilisation
 concurrentielle sans autorisation écrite. Contact : **contact@nudutin.com**

@@ -1,6 +1,6 @@
-# Plan d'exécution Nùdutin — P0 → P1 → P2
+# Plan d'exécution Nùdutin - P0 → P1 → P2
 
-> **Statut : PLAN — en attente du top du propriétaire. Rien n'est exécuté.**
+> **Statut : PLAN - en attente du top du propriétaire. Rien n'est exécuté.**
 > Créé : 2026-09-30. Propriétaire : Russ.
 > Document de référence : `analyse_russ_v1.md` (audit + recherches + directives).
 
@@ -14,23 +14,23 @@
 
 ---
 
-## Phase 0 — Assainissement (aucune feature avant sa fin)
+## Phase 0 - Assainissement (aucune feature avant sa fin)
 
-### Étape 0.1 — Créer `analyse_russ_v1.md` — FAIT
+### Étape 0.1 - Créer `analyse_russ_v1.md` - FAIT
 
 Contenu : audit des incohérences (preuves `fichier:ligne`), décisions actées,
 enseignements externes, veille concurrentielle, projets open source à piller,
 directives inspirées des recherches, décisions à trancher plus tard, sources.
 
-### Étape 0.2 — `.gitignore` : ignorer `examples/`
+### Étape 0.2 - `.gitignore` : ignorer `examples/`
 
 - Fichier : `.gitignore` → ajouter un bloc `# ----- Dépôts d'étude (non versionnés) -----` avec `examples/`.
 - Contexte : le dossier contient 4 clones avec leurs `.git` imbriqués
-  (`coopcycle-web`, `openorder`, `restaurants`, `TastyIgniter`) — sans ignore,
+  (`coopcycle-web`, `openorder`, `restaurants`, `TastyIgniter`) - sans ignore,
   git tenterait de les traiter comme sous-modules.
 - Vérification : `git status --short` ne doit plus afficher `?? examples/`.
 
-### Étape 0.3 — ADR-009 « Simplification documentaire & suivi GitHub Issues »
+### Étape 0.3 - ADR-009 « Simplification documentaire & suivi GitHub Issues »
 
 - Créer `DECISIONS/ADR-009-simplification-gouvernance.md` (les ADR sont immuables,
   on n'édite jamais ADR-000/000c).
@@ -40,7 +40,7 @@ directives inspirées des recherches, décisions à trancher plus tard, sources.
   - GitHub Issues/Projects comme source unique des tâches ;
   - l'allègement du cérémonial AICP/APC local (la rigueur reste : ADR + CHANGELOG + CI).
 
-### Étape 0.4 — Nettoyage docs (dans cet ordre, après ADR-009)
+### Étape 0.4 - Nettoyage docs (dans cet ordre, après ADR-009)
 
 | Fichier | Action | Raison |
 |---|---|---|
@@ -48,7 +48,7 @@ directives inspirées des recherches, décisions à trancher plus tard, sources.
 | `ARCHITECTURE.md` | Réécrire (garder le diagramme) | + section « données et évolution » |
 | `DECISIONS/*.md` | Garder | mémoire immuable |
 | `CHANGELOG.md` | Garder | on arrête d'y dupliquer les statuts de tâches |
-| `LICENSE` | Garder | — |
+| `LICENSE` | Garder | - |
 | `AGENTS.md` | **Créer** (voir 0.5) | contexte agent IA |
 | `analyse_russ_v1.md` | **Créé** (voir 0.1) | audit + recherches |
 | `PROJECT_CONTEXT.md` | Supprimer après report de la vision dans README/ADR | redondant avec ADR-001 |
@@ -63,7 +63,7 @@ directives inspirées des recherches, décisions à trancher plus tard, sources.
 | `docs/annexes/endpoints-v1.md` | Garder | contrat API |
 | `docs/annexes/error-codes.md` | Garder | contrat API |
 | `docs/annexes/owasp-mitigations-v1.md` | Garder | contrat sécurité |
-| `docs/annexes/README.md` | Réécrire (index des 3 annexes restantes) | — |
+| `docs/annexes/README.md` | Réécrire (index des 3 annexes restantes) | - |
 | `packages/eslint-config/` | Supprimer | dossier vide, inutilisé |
 | `packages/shared-types/` | Garder | servira en Phase 1 |
 | `apps/api/README.md`, `apps/web/README.md` | Garder et mettre à jour | setup local par app |
@@ -72,7 +72,7 @@ directives inspirées des recherches, décisions à trancher plus tard, sources.
 Résultat visé : ~8 documents suivis au lieu de 20+, sans perte d'information
 (les renvois vers `.ai/` disparaissent avec CONTRIBUTING).
 
-### Étape 0.5 — Créer `AGENTS.md`
+### Étape 0.5 - Créer `AGENTS.md`
 
 Sections :
 1. Carte du repo (où est quoi : `apps/web`, `apps/api`, `packages/`, `docs/annexes/`, `DECISIONS/`).
@@ -85,7 +85,7 @@ Sections :
 5. Definition of Done : tests ajoutés/mis à jour, CI verte, doc/ADR mise à jour si besoin.
 6. Pièges connus (renvoi vers `analyse_russ_v1.md` §1).
 
-### Étape 0.6 — Build & CI
+### Étape 0.6 - Build & CI
 
 1. Créer `package.json` racine :
    - `private: true`, `name: "nudf"`,
@@ -107,7 +107,7 @@ Sections :
    - Garder les 4 jobs : `lint`, `test-api` (migrate + PHPUnit), `build`, `audit`.
 6. **Acceptation** : `pnpm build` passe en local ; premier run CI vert sur une PR de test.
 
-### Étape 0.7 — Base de données réellement exécutable
+### Étape 0.7 - Base de données réellement exécutable
 
 1. Prérequis outils (voir 0.10) : `php`, `composer`, `pnpm` doivent exister dans le shell.
 2. Recréer à blanc et migrer :
@@ -136,7 +136,7 @@ Sections :
 5. **Acceptation** : `migrate --seed` vert sur volume vierge + test vert ;
    ensuite seulement, supprimer `schema-v1.sql` et `adr-divergences-locales.md`.
 
-### Étape 0.8 — Sécurité & versions
+### Étape 0.8 - Sécurité & versions
 
 - Créer `apps/api/config/hashing.php` (driver `argon2id`, paramètres mémoire/coût
   selon ADR-007a) + `HASH_DRIVER=argon2id` dans `.env.example`
@@ -150,7 +150,7 @@ Sections :
 - Node : `.nvmrc` et CI sur la même version (22 LTS recommandé) ;
   à défaut, documenter l'écart réel.
 
-### Étape 0.9 — Suivi GitHub Issues
+### Étape 0.9 - Suivi GitHub Issues
 
 - `gh` n'est pas installé dans le shell d'exécution → soit
   `winget install GitHub.cli` + `gh auth login` (action propriétaire),
@@ -162,7 +162,7 @@ Sections :
 - Puis supprimer `TASKS.md`.
 - Activer Issues + Projects sur le dépôt distant (interface GitHub).
 
-### Étape 0.10 — Vérifier les outils locaux
+### Étape 0.10 - Vérifier les outils locaux
 
 - Constat du 2026-09-30 : dans le shell d'exécution, `git` et `docker` OK,
   mais `php`, `composer`, `pnpm` introuvables (`node` v24 présent).
@@ -171,7 +171,7 @@ Sections :
 
 ---
 
-## Phase 1 — Première tranche verticale (MVP Cotonou)
+## Phase 1 - Première tranche verticale (MVP Cotonou)
 
 **Périmètre** : visiteur → géoloc → liste des restos proches → fiche + menu.
 Pas d'auth client, pas de panier, pas de paiement.
@@ -181,7 +181,7 @@ Backend (`apps/api`) :
   (relations, casts `opening_hours` JSONB / `location` geography,
   API Resources, Policies minimales).
 - Routes publiques :
-  - `GET /api/v1/restaurants?lat&lng&radius&cuisine` — validation Form Request,
+  - `GET /api/v1/restaurants?lat&lng&radius&cuisine` - validation Form Request,
     `ST_DWithin` + tri distance KNN (`<->`), pagination Spatie QueryBuilder ;
   - `GET /api/v1/restaurants/{slug}` ;
   - `GET /api/v1/restaurants/{slug}/menu` (structure `{ categories: [ {category, dishes} ] }`).
@@ -194,14 +194,14 @@ Web (`apps/web`) :
   (conforme ADR-002 : coordonnées jamais persistées).
 - Liste avec tri distance, filtres cuisine/prix ; fiche resto + menu groupé,
   badge « menu à jour » ; i18n `fr` uniquement.
-- États loading/empty/error soignés ; OG tags (fiche partageable WhatsApp —
+- États loading/empty/error soignés ; OG tags (fiche partageable WhatsApp -
   outil anti cold-start côté restaurateur).
 
 Tests : Feature par endpoint (géoloc, filtres, 404, pagination) + 1 E2E
 Playwright (géoloc → fiche → menu). Lighthouse ≥ 90 mobile.
 **Acceptation** : parcours complet en local et en preview, CI verte.
 
-## Phase 2 — Différenciation « fraîcheur des menus »
+## Phase 2 - Différenciation « fraîcheur des menus »
 
 - Migration `restaurants.menu_updated_at` via **ADR-010** (ADR-004 immuable) ;
   badge public « vérifié il y a X jours » + filtre « menus à jour ».
@@ -229,4 +229,4 @@ Playwright (géoloc → fiche → menu). Lighthouse ≥ 90 mobile.
 1. Régler le PATH / installer `php`, `composer`, `pnpm` (et éventuellement `gh`).
 2. Activer Issues + Projects sur le dépôt GitHub distant.
 3. Fournir les secrets à partir de la Phase 2 seulement
-   (Pusher, Cloudinary, Sentry, FedaPay) — inutiles avant.
+   (Pusher, Cloudinary, Sentry, FedaPay) - inutiles avant.

@@ -46,10 +46,10 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${name} — Nùdutin`,
+    title: `${name} - Nùdutin`,
     description,
     openGraph: {
-      title: `${name} — Nùdutin`,
+      title: `${name} - Nùdutin`,
       description,
       type: "website",
       locale: "fr_FR",
@@ -263,8 +263,8 @@ export default async function RestaurantPage({
                       <dt className="capitalize text-muted-foreground">{day}</dt>
                       <dd className="font-medium">
                         {hours.open !== null && hours.close !== null
-                          ? `${hours.open} – ${hours.close}`
-                          : "—"}
+                          ? `${hours.open} - ${hours.close}`
+                          : "-"}
                       </dd>
                     </div>
                   );

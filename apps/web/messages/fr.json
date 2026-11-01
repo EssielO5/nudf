@@ -20,7 +20,7 @@
     "hero_note": "4 menus vérifiés cette semaine",
     "cta_geo": "Autour de moi",
     "geo_loading": "Localisation en cours…",
-    "geo_denied_hint": "Géolocalisation refusée ou indisponible — saisissez une ville ci-dessous.",
+    "geo_denied_hint": "Géolocalisation refusée ou indisponible - saisissez une ville ci-dessous.",
     "geo_unsupported": "Ce navigateur ne gère pas la géolocalisation.",
     "city_label": "Ville ou quartier",
     "city_placeholder": "Ex. Cotonou",

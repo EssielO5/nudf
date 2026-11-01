@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * E2E lot 1-Tests (Playwright 1.63.0 via npx — pas de dépendance workspace,
+ * E2E lot 1-Tests (Playwright 1.63.0 via npx - pas de dépendance workspace,
  * Device Guard bloque pnpm ; version à épingler en devDependency quand pnpm
  * refonctionne : `pnpm add -D @playwright/test@1.63.0 --filter web`).
  * Navigateur : Edge installé (canal msedge, signé Microsoft).

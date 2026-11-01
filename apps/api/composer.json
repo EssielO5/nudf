@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "nudutin/api",
     "type": "project",
-    "description": "Nùdutin API — backend Laravel 12 (découverte géolocalisée de restaurants).",
+    "description": "Nùdutin API - backend Laravel 12 (découverte géolocalisée de restaurants).",
     "keywords": ["nudutin", "laravel", "api"],
     "license": "proprietary",
     "require": {

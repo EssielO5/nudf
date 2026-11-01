@@ -12,7 +12,7 @@ interface RestaurantVisualProps {
 }
 
 /**
- * Photo de restaurant (démo) — remplace le dégradé générique du lot UI.
+ * Photo de restaurant (démo) - remplace le dégradé générique du lot UI.
  * L'image est décorative : le nom du restaurant est toujours dans le texte
  * adjacent, donc `alt=""` évite une répétition pour les lecteurs d'écran.
  */

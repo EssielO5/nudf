@@ -17,7 +17,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // ENUM subscription_plan — créé ici (seule table qui l'utilise :
+        // ENUM subscription_plan - créé ici (seule table qui l'utilise :
         // subscriptions.plan ; restaurants.subscription_plan supprimé au lot 0-C,
         // cf. ADR-004). IF NOT EXISTS : rejouable après un down().
         DB::statement("

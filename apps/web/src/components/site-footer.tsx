@@ -8,7 +8,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
     <footer className="bg-primary text-primary-foreground">
       <div className="container flex flex-col gap-1 py-7 text-sm text-primary-foreground/70">
         <p>
-          © {year} Nùdutin — {t("tagline")}.
+          © {year} Nùdutin - {t("tagline")}.
         </p>
         <a
           href="mailto:contact@nudutin.com"

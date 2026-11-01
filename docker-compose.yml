@@ -1,5 +1,5 @@
 # =============================================================================
-# docker-compose.yml — Environnement de développement local
+# docker-compose.yml - Environnement de développement local
 # Source : ADR-006 §4 + ADR-003 §Données + ADR-004 §Géolocalisation
 # =============================================================================
 # Usage : docker compose up -d
@@ -25,7 +25,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Auto-init SQL désactivé — voir commentaire d'en-tête.
+      # Auto-init SQL désactivé - voir commentaire d'en-tête.
       # - ./docs/annexes/schema-v1.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nudutin -d nudutin"]

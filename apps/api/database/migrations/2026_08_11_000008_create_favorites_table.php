@@ -22,7 +22,7 @@ return new class extends Migration
             $table->foreignId('client_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('restaurant_id')->constrained('restaurants')->cascadeOnDelete();
             $table->timestamp('created_at')->useCurrent();
-            // UNIQUE(client_id, restaurant_id) — assure l'idempotence du toggle.
+            // UNIQUE(client_id, restaurant_id) - assure l'idempotence du toggle.
             $table->unique(['client_id', 'restaurant_id']);
         });
 

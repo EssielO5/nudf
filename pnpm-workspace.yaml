@@ -1,6 +1,6 @@
 # =============================================================================
 # pnpm-workspace.yaml
-# Source : ADR-006 §1 — Turborepo + pnpm workspaces
+# Source : ADR-006 §1 - Turborepo + pnpm workspaces
 # =============================================================================
 
 packages:

@@ -1,4 +1,4 @@
-# apps/api — Backend Nùdutin
+# apps/api - Backend Nùdutin
 
 Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
@@ -13,7 +13,7 @@ Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de rest
 | PostgreSQL | 16 + extension PostGIS | `psql -c "SELECT postgis_version();"` |
 | Redis | 7+ | `redis-cli ping` |
 
-Node n'est **pas** requis pour l'API (pure JSON — le reliquat `package.json`/Vite du
+Node n'est **pas** requis pour l'API (pure JSON - le reliquat `package.json`/Vite du
 squelette Laravel est supprimé au lot 0-B, cf. ADR-003).
 
 L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compose.yml` à la racine du monorepo.
@@ -46,20 +46,20 @@ L'API est alors servie sur `http://localhost:8000`.
 | Couche | Rôle | Référence |
 |---|---|---|
 | `app/Http/Controllers/Api/V1/` | Endpoints REST versionnés | ADR-005 §3, `docs/annexes/endpoints-v1.md` |
-| `app/Http/Requests/` | Validation Form Request (entrée) | — |
-| `app/Http/Resources/` | Sérialisation JSON (sortie) | — |
+| `app/Http/Requests/` | Validation Form Request (entrée) | - |
+| `app/Http/Resources/` | Sérialisation JSON (sortie) | - |
 | `app/Models/` | 12 modèles Eloquent | ADR-004, `docs/annexes/schema-v1.sql` |
 | `app/Policies/` | Autorisation par ressource | ADR-007a §3 |
 | `app/Events/` + `app/Listeners/` | Broadcast Pusher | ADR-005 §6 |
 | `routes/api.php` | Routes `/api/v1/*` | ADR-005 §3 |
 | `database/migrations/` | Schéma DB (réplique exacte de `docs/annexes/schema-v1.sql`) | ADR-004 |
-| `config/` | Configuration par environnement | — |
+| `config/` | Configuration par environnement | - |
 | `tests/Feature/` + `tests/Unit/` | Tests PHPUnit (≥ 80 % couverture cible) | ADR-007 §2 |
 
 ## Conventions
 
 - **Code style :** `vendor/bin/pint` (PSR-12).
-- **Tests :** `php artisan test` (PHPUnit 11, base `nudutin_test` — à créer une fois, cf. `AGENTS.md`).
+- **Tests :** `php artisan test` (PHPUnit 11, base `nudutin_test` - à créer une fois, cf. `AGENTS.md`).
 - **Pas de Blade, pas de Livewire** : API pure retournant du JSON (ADR-003).
 - **Pas de table de tracking géoloc** : `?lat=&lng=` uniquement (ADR-002, privacy by design).
 - **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*`, masquage PII Sentry (ADR-007, ADR-007a, ADR-007b).
@@ -81,11 +81,11 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 
 - Vision produit : [`README.md`](../../README.md) + [`ADR-001`](../../DECISIONS/ADR-001-nudf-cadrage.md)
 - Suivi : GitHub Issues/Projects (source unique depuis le lot 0-E)
-- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) — ADR-003 à ADR-009
-- Annexes techniques : [`docs/annexes/`](../../docs/annexes/) — endpoints, codes d'erreur, mitigations OWASP
+- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) - ADR-003 à ADR-009
+- Annexes techniques : [`docs/annexes/`](../../docs/annexes/) - endpoints, codes d'erreur, mitigations OWASP
 - Conventions agents : [`AGENTS.md`](../../AGENTS.md) (remplace `CONTRIBUTING.md` et la charte, cf. ADR-009)
-- Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte — © 2026 Nùdutin)
+- Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte - © 2026 Nùdutin)
 
 ## Licence
 
-© 2026 Nùdutin — Tous droits réservés. Licence propriétaire stricte. Voir [`LICENSE`](../../LICENSE).
+© 2026 Nùdutin - Tous droits réservés. Licence propriétaire stricte. Voir [`LICENSE`](../../LICENSE).

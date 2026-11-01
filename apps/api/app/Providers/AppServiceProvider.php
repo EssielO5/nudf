@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Définit les limiteurs de débit utilisés dans routes/api.php.
-     * - `auth` : 10 req/min/IP (cf. ADR-007a — protection brute-force).
+     * - `auth` : 10 req/min/IP (cf. ADR-007a - protection brute-force).
      * - `api`  : 60 req/min/IP (défaut raisonnable pour MVP).
      */
     private function configureRateLimiting(): void

@@ -12,14 +12,14 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
         │                                       │                              │
         ▼                                       ▼                              ▼
 ┌────────────────────────────────────────────────────────────────────────────────────┐
-│                              Vercel — apps/web (Next.js 14)                        │
+│                              Vercel - apps/web (Next.js 14)                        │
 │   App Router · TanStack Query · Zustand · Zod · next-intl · next-pwa · shadcn/ui   │
 └────────────────────────────────────────────────────────────────────────────────────┘
         │                       │                                │
         │ HTTPS / Bearer        │ HTTPS / Bearer + rôle          │
         ▼                       ▼                                ▼
 ┌────────────────────────────────────────────────────────────────────────────────────┐
-│                         Render — apps/api (Laravel 12)                             │
+│                         Render - apps/api (Laravel 12)                             │
 │   Sanctum · Spatie Permission · Spatie QueryBuilder · Pusher · FedaPay · Sentry    │
 └────────────────────────────────────────────────────────────────────────────────────┘
         │                       │                                │
@@ -37,7 +37,7 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
                      └─────────────────────────┘
 ```
 
-Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) — cf. `README.md`.
+Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) - cf. `README.md`.
 **Sources de vérité :** ADR-003 (stack) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4).
 
 ---
@@ -47,9 +47,9 @@ Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) — cf. `REA
 - **Documentation** : toute PR qui change un comportement met à jour la doc associée
   (`README.md` / `ARCHITECTURE.md` / annexes) + entrée `CHANGELOG.md`.
 - **Traçabilité** : toute décision d'architecture (langage, framework, BDD, protocole,
-  déploiement, sécu, perf) crée un **ADR** dans `DECISIONS/` — immuables, revirement =
+  déploiement, sécu, perf) crée un **ADR** dans `DECISIONS/` - immuables, revirement =
   nouvel ADR `*-supersede-*`.
-- **Interopérabilité** : Markdown brut, diagrammes en texte, formats ouverts — aucune
+- **Interopérabilité** : Markdown brut, diagrammes en texte, formats ouverts - aucune
   dépendance à un outil d'agent particulier.
 - **Reproductibilité** : reconstruction complète depuis un clone via `README.md` (validée lot 0-C).
 - **Sécurité** : aucun secret commité ; dépendances épinglées ; vulnérabilités suivies
@@ -59,23 +59,23 @@ Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) — cf. `REA
 
 ## 3. Architecture cible
 
-- **3.1 Données** — ADR-004 (12 tables métier, PostGIS, JSONB) ; source unique : §5.
-- **3.2 API** — ADR-005 (REST, Sanctum, `/api/v1/…`, pagination, erreurs) ; contrat : `docs/annexes/`.
-- **3.3 Sécurité** — ADR-007 (parent) · ADR-007a (auth, mots de passe argon2id, sessions, CSP, HSTS) · ADR-007b (chiffrement, secrets, audit, backups).
-- **3.4 Déploiement** — ADR-006 (Vercel + Render + Postgres/Redis managés + Cloudinary + Pusher).
+- **3.1 Données** - ADR-004 (12 tables métier, PostGIS, JSONB) ; source unique : §5.
+- **3.2 API** - ADR-005 (REST, Sanctum, `/api/v1/…`, pagination, erreurs) ; contrat : `docs/annexes/`.
+- **3.3 Sécurité** - ADR-007 (parent) · ADR-007a (auth, mots de passe argon2id, sessions, CSP, HSTS) · ADR-007b (chiffrement, secrets, audit, backups).
+- **3.4 Déploiement** - ADR-006 (Vercel + Render + Postgres/Redis managés + Cloudinary + Pusher).
 
 ---
 
 ## 4. Données et évolution
 
 **Source unique de vérité : `apps/api/database/migrations/`** (jamais `migrate:fresh`,
-jamais de pré-remplissage de `migrations` — lot 0-C). `docs/annexes/schema-v1.sql`
+jamais de pré-remplissage de `migrations` - lot 0-C). `docs/annexes/schema-v1.sql`
 a été supprimé au lot 0-C après validation : les migrations sont la seule vérité.
 
 | Tables | Statut | Lots |
 |---|---|---|
-| `users`, `restaurants`, `categories`, `dishes` (+ infra auth : tokens, permissions) | **Actives v1** — modèles, Resources, Policies | Phase 1 |
-| `orders`, `order_items`, `reviews`, `favorites`, `conversations`, `messages`, `subscriptions`, `payment_gateways` (+ media, activity) | **Dormantes** — migrations conservées comme contrat de roadmap, aucun modèle tant que le besoin n'existe pas | Phase 2+ |
+| `users`, `restaurants`, `categories`, `dishes` (+ infra auth : tokens, permissions) | **Actives v1** - modèles, Resources, Policies | Phase 1 |
+| `orders`, `order_items`, `reviews`, `favorites`, `conversations`, `messages`, `subscriptions`, `payment_gateways` (+ media, activity) | **Dormantes** - migrations conservées comme contrat de roadmap, aucun modèle tant que le besoin n'existe pas | Phase 2+ |
 
 Règles d'évolution (rappel `AGENTS.md`) : migrations **additives uniquement** ·
 index sur chaque FK · `timestamps` + soft delete partout · montants en centimes ·
@@ -86,21 +86,21 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 
 ## 5. Décisions liées
 
-- [ADR-000 — Bootstrap gouvernance](./DECISIONS/ADR-000-bootstrap-gouvernance.md)
-- [ADR-000b — Renumérotation](./DECISIONS/ADR-000b-renumerotation-adr.md)
-- [ADR-000c — Cycle 3 états + limite 3 pages](./DECISIONS/ADR-000c-gouvernance-amendement.md)
-- [ADR-001 — Cadrage produit](./DECISIONS/ADR-001-nudf-cadrage.md) *(Accepté)*
-- [ADR-002 — Géoloc / RGPD](./DECISIONS/ADR-002-rgpd-geolocalisation.md) *(Accepté)*
-- [ADR-003 — Stack technique](./DECISIONS/ADR-003-stack-technique.md) · [ADR-008 — PHP 8.4 (supersède 003)](./DECISIONS/ADR-008-supersede-003.md)
-- [ADR-004 — Données](./DECISIONS/ADR-004-architecture-donnees.md)
-- [ADR-005 — API](./DECISIONS/ADR-005-strategie-api.md)
-- [ADR-006 — Monorepo & CI/CD](./DECISIONS/ADR-006-monorepo-cicd.md)
-- [ADR-007 — Sécurité](./DECISIONS/ADR-007-architecture-securite.md) · [ADR-007a — Auth](./DECISIONS/ADR-007a-authentification-autorisation.md) · [ADR-007b — Secrets](./DECISIONS/ADR-007b-chiffrement-secrets-audit-backups.md)
-- [ADR-009 — Simplification gouvernance](./DECISIONS/ADR-009-simplification-gouvernance.md) *(Accepté)*
-- [ADR-010 — Fraîcheur des menus](./DECISIONS/ADR-010-fraicheur-menus.md) *(Accepté)*
-- [ADR-011 — Modèle éco (abonnement, zéro commission)](./DECISIONS/ADR-011-modele-eco.md) *(Accepté)*
-- [ADR-012 — Hors-scope v1](./DECISIONS/ADR-012-hors-scope-v1.md) *(Accepté)*
-- [ADR-013 — Mini-stats (compteurs)](./DECISIONS/ADR-013-mini-stats.md) *(Accepté)*
+- [ADR-000 - Bootstrap gouvernance](./DECISIONS/ADR-000-bootstrap-gouvernance.md)
+- [ADR-000b - Renumérotation](./DECISIONS/ADR-000b-renumerotation-adr.md)
+- [ADR-000c - Cycle 3 états + limite 3 pages](./DECISIONS/ADR-000c-gouvernance-amendement.md)
+- [ADR-001 - Cadrage produit](./DECISIONS/ADR-001-nudf-cadrage.md) *(Accepté)*
+- [ADR-002 - Géoloc / RGPD](./DECISIONS/ADR-002-rgpd-geolocalisation.md) *(Accepté)*
+- [ADR-003 - Stack technique](./DECISIONS/ADR-003-stack-technique.md) · [ADR-008 - PHP 8.4 (supersède 003)](./DECISIONS/ADR-008-supersede-003.md)
+- [ADR-004 - Données](./DECISIONS/ADR-004-architecture-donnees.md)
+- [ADR-005 - API](./DECISIONS/ADR-005-strategie-api.md)
+- [ADR-006 - Monorepo & CI/CD](./DECISIONS/ADR-006-monorepo-cicd.md)
+- [ADR-007 - Sécurité](./DECISIONS/ADR-007-architecture-securite.md) · [ADR-007a - Auth](./DECISIONS/ADR-007a-authentification-autorisation.md) · [ADR-007b - Secrets](./DECISIONS/ADR-007b-chiffrement-secrets-audit-backups.md)
+- [ADR-009 - Simplification gouvernance](./DECISIONS/ADR-009-simplification-gouvernance.md) *(Accepté)*
+- [ADR-010 - Fraîcheur des menus](./DECISIONS/ADR-010-fraicheur-menus.md) *(Accepté)*
+- [ADR-011 - Modèle éco (abonnement, zéro commission)](./DECISIONS/ADR-011-modele-eco.md) *(Accepté)*
+- [ADR-012 - Hors-scope v1](./DECISIONS/ADR-012-hors-scope-v1.md) *(Accepté)*
+- [ADR-013 - Mini-stats (compteurs)](./DECISIONS/ADR-013-mini-stats.md) *(Accepté)*
 
 ---
 
