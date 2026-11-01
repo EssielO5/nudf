@@ -21,6 +21,7 @@ interface ApiOpeningHoursDay {
 interface ApiRestaurant {
   name: string;
   slug: string;
+  description: string | null;
   city: string | null;
   cuisine_type: string | null;
   freshness_days: number | null;
@@ -239,7 +240,10 @@ test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
     await expect(card).toContainText(featured.cuisine_type);
   }
 
-  // Plats et prix lus depuis le menu réel : au moins un plat, aucun indisponible.
+  // Plats et prix lus depuis le menu réel : plats disponibles affichés, aucun
+  // indisponible. Si aucune des tables essayées n'a de plat disponible, la page
+  // retombe sur la description du restaurant : c'est ce fallback honnête que
+  // le test vérifie, plutôt que d'exiger un plat qui n'existe pas.
   const menu = await apiGet<ApiMenuResponse>(
     request,
     `/restaurants/${slug}/menu`,
@@ -250,18 +254,24 @@ test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
   const unavailable = menu.categories.flatMap(({ dishes }) =>
     dishes.filter((dish) => !dish.is_available),
   );
-  expect(available.length).toBeGreaterThan(0);
 
-  let shownDishes = 0;
-  for (const dish of available) {
-    if ((await card.getByText(dish.name, { exact: true }).count()) > 0) {
-      shownDishes += 1;
-      await expect(
-        card.getByText(priceLabel(dish.price), { exact: true }).first(),
-      ).toBeVisible();
+  if (available.length === 0) {
+    await expect(card).toContainText(
+      featured.description ??
+        "Le détail du menu n'est pas disponible pour le moment.",
+    );
+  } else {
+    let shownDishes = 0;
+    for (const dish of available) {
+      if ((await card.getByText(dish.name, { exact: true }).count()) > 0) {
+        shownDishes += 1;
+        await expect(
+          card.getByText(priceLabel(dish.price), { exact: true }).first(),
+        ).toBeVisible();
+      }
     }
+    expect(shownDishes).toBeGreaterThan(0);
   }
-  expect(shownDishes).toBeGreaterThan(0);
 
   for (const dish of unavailable) {
     await expect(card.getByText(dish.name, { exact: true })).toHaveCount(0);
@@ -436,17 +446,23 @@ test("accueil : la preuve en 3 temps reprend les données du restaurant vedette"
     await expect(addressProof).not.toContainText("téléphone");
   }
 
-  // Horaires du jour, lus dans `opening_hours` à Cotonou (A1).
+  // Horaires du jour, lus dans `opening_hours` à Cotonou (A1). Même règle que
+  // `formatTodayHours` : un jour non décrit ou une ligne incomplète ne conclut
+  // ni ouvert ni fermé, et n'affiche donc aucun fragment.
   const todayHours = featured.opening_hours?.[todayKey()];
   if (todayHours === undefined) {
     await expect(addressProof).not.toContainText(/Ouvert|Fermé/);
-  } else if (
-    (todayHours.open ?? "").trim() !== "" &&
-    (todayHours.close ?? "").trim() !== ""
-  ) {
-    await expect(addressProof).toContainText("Ouvert aujourd'hui");
   } else {
-    await expect(addressProof).toContainText("Fermé aujourd'hui");
+    const open = (todayHours.open ?? "").trim();
+    const close = (todayHours.close ?? "").trim();
+
+    if (open !== "" && close !== "") {
+      await expect(addressProof).toContainText("Ouvert aujourd'hui");
+    } else if (open === "" && close === "") {
+      await expect(addressProof).toContainText("Fermé aujourd'hui");
+    } else {
+      await expect(addressProof).not.toContainText(/Ouvert|Fermé/);
+    }
   }
 
   // Le lien de fiche accompagne la copie qui nomme la vedette.
