@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const AMPERSAND = String.fromCharCode(38);
+const IMMUTABLE_ADR = /^DECISIONS\/ADR-.*\.md$/;
 
 const BANNED = [
   { code: 0x2014, label: "tiret cadratin" },
@@ -113,8 +114,14 @@ function checkAll() {
     .filter(Boolean);
 
   let failed = false;
+  let ignoredAdr = 0;
 
   for (const file of files) {
+    if (IMMUTABLE_ADR.test(file)) {
+      ignoredAdr += 1;
+      continue;
+    }
+
     const content = readFileSync(file);
 
     if (content.includes(0)) {
@@ -122,6 +129,10 @@ function checkAll() {
     }
 
     failed = report(file, findBanned(content.toString("utf8"))) || failed;
+  }
+
+  if (ignoredAdr > 0) {
+    console.log(`ADRs immuables ignores: ${ignoredAdr}`);
   }
 
   return failed;

@@ -15,6 +15,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Hygiène tirets et garde-fous de lot
+
+- Purge de 508 tirets cadratins et demi-cadratins dans 56 fichiers texte, hors
+  ADRs immuables.
+- `check:dashes` global, hook `pre-push`, activation des hooks via `prepare`.
+- `check:lot` vérifie l'arbre propre et la branche poussée.
+- Règle « un lot = un commit final » précisée dans `AGENTS.md`.
+
+---
+
 ## [Non publié] : Lot réparations MVP local (filtre fraîcheur, 404, E2E liste)
 
 ### Contexte

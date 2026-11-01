@@ -66,7 +66,8 @@ pnpm --filter web dev    # Web : http://localhost:3000
 Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
 
 Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (garde-fou des
-tirets à l'étape de commit : `pre-commit` + `commit-msg`).
+tirets : `pre-commit`, `commit-msg` et `pre-push`). Scan global :
+`pnpm check:dashes`. Fin de lot : `pnpm check:lot`.
 
 ## Documentation (~8 docs suivis - ADR-009)
 

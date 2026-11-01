@@ -10,7 +10,10 @@
     "test": "turbo run test",
     "dev": "turbo run dev",
     "hooks": "node scripts/setup-git-hooks.mjs",
-    "test:hooks": "node --test scripts/check-no-dashes.test.mjs"
+    "test:hooks": "node --test scripts/check-no-dashes.test.mjs",
+    "check:dashes": "node scripts/check-no-dashes.mjs --all",
+    "check:lot": "node scripts/check-lot-clean.mjs",
+    "prepare": "node scripts/setup-git-hooks.mjs"
   },
   "devDependencies": {
     "turbo": "^2"

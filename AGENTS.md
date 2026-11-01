@@ -77,7 +77,9 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   La CI est **rangée** depuis le 2026-10-02 (`workflow_dispatch` commenté dans
   `ci.yml` après 3 runs verts - les pushs ne déclenchent rien ; réactiver en
   décommentant).
-- **Un lot = un commit** ; revue requise avant fusion ; changement d'architecture = ADR préalable.
+- **Un lot = un commit final** ; les tickets d'un lot sont des étapes de travail
+  et seul le ticket de finalisation commite ; revue requise avant fusion ;
+  changement d'architecture = ADR préalable.
 - **TDD, toujours** (décision propriétaire 2026-10-03) : test écrit AVANT le code,
   cycle rouge → vert → refactor ; toute spec/issue inclut ses critères de test ;
   aucun lot sans tests verts.
@@ -102,9 +104,10 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   géoloc utilisateur **jamais persistée** (ADR-002) · PostGIS : `ST_DWithin` + GiST + `geography`, tri KNN `<->`.
 - **Tirets interdits** : jamais de tiret cadratin ni demi-cadratin dans les
   fichiers produits (points de code U+2014 et U+2013). Garde-fou :
-  `node scripts/setup-git-hooks.mjs` active `.githooks/` (pre-commit +
-  commit-msg). Les anciens docs peuvent encore en contenir ; le garde-fou
-  bloque les nouvelles lignes.
+  `node scripts/setup-git-hooks.mjs` active `.githooks/` (pre-commit,
+  commit-msg et pre-push) ; `pnpm check:dashes` scanne tout le projet. Les ADRs
+  immuables sont exclus du scan global ; le pre-commit couvre leurs nouvelles
+  lignes.
 - **Secrets** : aucun `.env` commité (cf. `.gitignore`, ADR-007b).
 
 ## 4. Où vivent les décisions et les tâches
@@ -126,6 +129,8 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
 4. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
 5. Commit unique du lot + rapport **fait / bloqué / reste**.
+6. Lot propre : arbre de travail vide et branche poussée
+   (`node scripts/check-lot-clean.mjs`).
 
 ## 6. Pièges connus
 
