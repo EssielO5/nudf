@@ -426,8 +426,13 @@ test("accueil : tampon, photo de preuve et révélation légère", async ({
 
   const stamp = card.getByTestId("featured-stamp");
   await expect(stamp).toBeVisible();
-  await expect(stamp).toHaveAttribute("aria-label", /Vérifié/);
+  await expect(stamp).toHaveAttribute("aria-label", /^Vérifié /);
   await expect(stamp).toContainText("Vérifié");
+  // Nom accessible et texte visible disent la même chose (mêmes messages i18n).
+  // Le `uppercase` CSS majuscule le texte rendu : la comparaison ignore la casse.
+  const stampVisibleText = (await stamp.innerText()).replace(/\s+/g, " ").trim();
+  const stampAccessibleName = (await stamp.getAttribute("aria-label")) ?? "";
+  expect(stampAccessibleName.toLowerCase()).toBe(stampVisibleText.toLowerCase());
 
   const section = page.getByRole("region", { name: "La preuve en 3 temps" });
   const photo = section.getByTestId("proof-photo").locator("img");

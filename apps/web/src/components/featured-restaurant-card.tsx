@@ -11,7 +11,7 @@ interface FeaturedRestaurantCardProps {
 
 /**
  * Carte « À la une » : un restaurant réellement frais, sa photo de démo, son
- * menu disponible et le lien vers sa fiche. Le badge de fraîcheur porte la
+ * menu disponible et le lien vers sa fiche. Le tampon de vérification porte la
  * preuve de mise à jour (ADR-010) ; aucune date n'est calculée côté front.
  */
 export function FeaturedRestaurantCard({
@@ -40,7 +40,7 @@ export function FeaturedRestaurantCard({
             <div
               data-testid="featured-stamp"
               role="img"
-              aria-label={t("verified_date", { days: verifiedDays })}
+              aria-label={`${t("stamp_verified")} ${t("stamp_days", { days: verifiedDays })}`}
               className="absolute right-3 top-3 grid h-20 w-20 -rotate-6 place-items-center rounded-full border-2 border-secondary/80 bg-card/95 px-2 text-center text-secondary shadow-md ring-1 ring-secondary/30"
             >
               <div aria-hidden="true" className="leading-none">
