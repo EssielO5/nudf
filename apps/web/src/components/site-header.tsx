@@ -35,8 +35,8 @@ export async function SiteHeader({
           <a className="transition-colors hover:text-foreground" href={`/${locale}/restaurants`}>
             {t("tables")}
           </a>
-          <a className="transition-colors hover:text-foreground" href={`/${locale}#comment`}>
-            {t("how")}
+          <a className="transition-colors hover:text-foreground" href={`/${locale}#preuve`}>
+            {t("preuve")}
           </a>
           <a
             href={`/${locale}/restaurants`}

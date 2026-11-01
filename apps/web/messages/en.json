@@ -8,6 +8,22 @@
     "featured_link": "View the menu",
     "featured_empty_hint": "Restaurateurs confirm their menu every week. Come back soon to see new tables.",
     "featured_no_menu": "The menu detail is not available right now.",
+    "preuve_title": "The proof in 3 steps",
+    "preuve_heading": "The proof in 3 steps.",
+    "verified_date": "{days, plural, =0 {Verified today} one {Verified # day ago} other {Verified # days ago}}",
+    "preuve1_title": "A dated menu",
+    "preuve1_data": "At {restaurant}, \"{dish}\" for {price}. {date}.",
+    "preuve1_fallback": "A real dish, its price in FCFA and the verification date. When a table updates its menu, we show it as is.",
+    "preuve2_title": "A restaurateur who confirms",
+    "preuve2_data": "{restaurant} confirms its menu every week. {date}.",
+    "preuve2_fallback": "Every week, restaurateurs confirm their menu. As soon as a table is up to date, its verification date becomes public.",
+    "preuve3_title": "An address to go to",
+    "preuve3_data": "At {restaurant}: {place}. {contact}",
+    "preuve3_contact_phone": "Call {phone}. The detail page has the rest: opening hours and prices.",
+    "preuve3_contact_none": "The detail page has the rest: opening hours, phone and prices.",
+    "preuve3_fallback": "Neighborhood, opening hours, contact: as soon as a table is up to date, we give you everything to go.",
+    "preuve3_link": "See their page",
+    "cta_fresh": "See up-to-date menus",
     "cta_all": "See all restaurants"
   }
 }

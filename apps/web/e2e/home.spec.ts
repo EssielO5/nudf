@@ -56,6 +56,13 @@ function counterLabel(total: number): string {
   return `${total} menus vérifiés cette semaine`;
 }
 
+/** Libellé de la liste (ICU fr : un, plusieurs). */
+function resultsLabel(total: number): string {
+  return total === 1
+    ? "1 restaurant trouvé"
+    : `${total} restaurants trouvés`;
+}
+
 /** Centimes XOF → "2 500 FCFA" (même format que l'écran). */
 function priceLabel(centimes: number): string {
   return `${new Intl.NumberFormat("fr-FR").format(centimes / 100)} FCFA`;
@@ -179,4 +186,148 @@ test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: featured.name }),
   ).toBeVisible();
+});
+
+/**
+ * Lot accueil vivant (#30) : la section « La preuve en 3 temps » remplace
+ * « Comment ça marche ». Trois preuves ordonnées, nourries du restaurant
+ * vedette quand il existe, copie générique honnête sinon. Aucune valeur du
+ * seed n'est figée : la liste `fresh=1` et le menu du vedette servent
+ * d'oracle.
+ */
+test("accueil : la preuve en 3 temps affiche le restaurant vedette", async ({
+  page,
+  request,
+}) => {
+  const fresh = await apiGet<ApiListResponse>(
+    request,
+    "/restaurants?fresh=1&per_page=100",
+  );
+  test.skip(
+    fresh.meta.total === 0,
+    "Seed sans menu frais : la section ne peut pas afficher de vedette.",
+  );
+  expect(fresh.data.length).toBeGreaterThan(0);
+
+  const featured = expectedFeatured(fresh.data);
+  expect(featured).not.toBeNull();
+  if (featured === null) {
+    return;
+  }
+
+  // Plat réel affiché en preuve 01 : le premier disponible, les plats mis
+  // en avant puis la catégorie des plats devant les autres (stable).
+  const menu = await apiGet<ApiMenuResponse>(
+    request,
+    `/restaurants/${featured.slug}/menu`,
+  );
+  const available = menu.categories
+    .flatMap((entry) =>
+      entry.dishes.map((dish) => ({
+        dish,
+        rank: dish.is_featured
+          ? 0
+          : /^plats?\b/i.test(entry.category.name.trim())
+            ? 1
+            : 2,
+      })),
+    )
+    .filter((entry) => entry.dish.is_available)
+    .sort((left, right) => left.rank - right.rank);
+  const dish = available[0]?.dish;
+  test.skip(
+    dish === undefined,
+    "Menu du vedette sans plat disponible : la preuve 01 reste générique.",
+  );
+
+  await page.goto("/fr");
+
+  // Le lien du header mène à l'ancre de la section.
+  const navProof = page.getByRole("link", { name: "La preuve", exact: true });
+  await expect(navProof).toHaveCount(1);
+  expect(await navProof.getAttribute("href")).toBe("/fr#preuve");
+  await navProof.click();
+  await expect(page).toHaveURL(/\/fr#preuve$/);
+
+  const section = page.getByRole("region", { name: "La preuve en 3 temps" });
+  await expect(section).toBeVisible();
+  await expect(
+    section.getByRole("heading", { level: 2, name: "La preuve en 3 temps." }),
+  ).toBeVisible();
+
+  // Trois preuves h3, dans cet ordre.
+  const proofHeadings = section.getByRole("heading", { level: 3 });
+  await expect(proofHeadings).toHaveText([
+    "Un menu daté",
+    "Un restaurateur qui confirme",
+    "Une adresse où aller",
+  ]);
+
+  const proofs = section.getByRole("listitem");
+  await expect(proofs).toHaveCount(3);
+
+  /**
+   * Fragment « Vérifié » portant la date publique (ICU fr : jour(s)).
+   * `freshness_days` vient de l'API, jamais du seed figé.
+   */
+  function verifiedDateLabel(days: number): string {
+    if (days === 0) {
+      return "Vérifié aujourd'hui";
+    }
+    return `Vérifié il y a ${new Intl.NumberFormat("fr-FR").format(days)} jour${days > 1 ? "s" : ""}`;
+  }
+
+  // Preuve 01 : le plat réel, son prix, la date de vérification.
+  const menuProof = proofs.nth(0);
+  await expect(menuProof).toContainText(featured.name);
+  if (dish !== undefined) {
+    await expect(menuProof).toContainText(dish.name);
+    await expect(menuProof).toContainText(priceLabel(dish.price));
+  }
+  const days = featured.freshness_days;
+  expect(days).not.toBeNull();
+  if (days !== null) {
+    await expect(menuProof).toContainText(verifiedDateLabel(days));
+  }
+
+  // Preuve 02 : le restaurateur confirme, la date est publique.
+  const ritualProof = proofs.nth(1);
+  await expect(ritualProof).toContainText(featured.name);
+  if (days !== null) {
+    await expect(ritualProof).toContainText(verifiedDateLabel(days));
+  }
+
+  // Preuve 03 : l'adresse où aller, avec le lien vers la fiche.
+  const place = [featured.city, featured.address].filter(
+    (value) => value !== null && value.trim() !== "",
+  );
+  const addressProof = proofs.nth(2);
+  if (place.length > 0) {
+    for (const value of place) {
+      await expect(addressProof).toContainText(value);
+    }
+  }
+  if (featured.phone !== null && featured.phone.trim() !== "") {
+    await expect(addressProof).toContainText(featured.phone);
+  }
+  const detailLink = addressProof.getByRole("link", {
+    name: "Voir sa fiche",
+  });
+  await expect(detailLink).toHaveCount(1);
+  expect(await detailLink.getAttribute("href")).toBe(
+    `/fr/restaurants/${featured.slug}`,
+  );
+
+  // Le CTA mène à la liste filtrée, dont le total correspond à l'API.
+  const cta = page.getByRole("link", {
+    name: "Voir les menus à jour",
+    exact: true,
+  });
+  const ctaHref = await cta.getAttribute("href");
+  expect(ctaHref).toBe("/fr/restaurants?fresh=1");
+  await cta.click();
+  await expect(page).toHaveURL(/\/fr\/restaurants\?fresh=1$/);
+  await expect(page.getByRole("status")).toHaveText(
+    resultsLabel(fresh.meta.total),
+  );
 });
