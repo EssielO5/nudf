@@ -1,6 +1,12 @@
 {
   "Home": {
     "title": "Nudf",
-    "subtitle": "Discover restaurants around you and order in a few clicks."
+    "subtitle": "Discover restaurants around you and order in a few clicks.",
+    "fresh_counter": "{count, plural, =0 {No menu verified this week} one {# menu verified this week} other {# menus verified this week}}",
+    "menus_unavailable": "Verified menus are temporarily unavailable.",
+    "featured_label": "Featured",
+    "featured_link": "View the menu",
+    "featured_empty_hint": "Restaurateurs confirm their menu every week. Come back soon to see new tables.",
+    "featured_no_menu": "The menu detail is not available right now."
   }
 }

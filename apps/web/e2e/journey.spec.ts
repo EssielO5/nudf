@@ -40,16 +40,20 @@ test("structure visuelle : header, footer, visuels, notes", async ({
 
 /**
  * Direction MAQUIS (choix du propriétaire, 2026-10-31) : le hero parle de
- * Cotonou, le menu du soir est un vrai objet de page, et les cartes montrent
+ * Cotonou, la carte vedette est un vrai objet de page, et les cartes montrent
  * une photo - pas un dégradé générique.
  */
-test("direction Maquis : hero, carte du soir, photos", async ({ page }) => {
+test("direction Maquis : hero, carte vedette, photos", async ({ page }) => {
   await page.goto("/fr");
 
   await expect(
     page.getByRole("heading", { name: "Cotonou a bon goût." }),
   ).toBeVisible();
-  await expect(page.getByTestId("evening-menu")).toBeVisible();
+  const featured = page.getByTestId("featured-card");
+  await expect(featured).toBeVisible();
+  await expect(
+    featured.getByTestId("restaurant-visual").locator("img"),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Autour de moi" }),
   ).toBeVisible();

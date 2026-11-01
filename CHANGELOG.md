@@ -15,6 +15,34 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Accueil vivant, carte vedette et compteur (#29)
+
+### Contexte
+Ticket #29 (parent #26) : l'accueil affichait « 4 menus vérifiés » et une carte
+« Ce soir » figés dans le code. Le compteur et la carte sont désormais branchés
+sur la fraîcheur réelle de l'API, sans changement de contrat.
+
+### Modifié
+- Accueil rendu à la demande (`force-dynamic`) : la fraîcheur est lue à chaque
+  visite et `next build` n'appelle plus l'API.
+- Compteur `fresh=1` : « X menus vérifiés cette semaine » vient de `meta.total`
+  (ICU zéro, un, plusieurs).
+- Carte « À la une » : restaurant frais choisi par nombre de coordonnées
+  publiques, puis note, puis ordre de l'API. Photo de démo, nom, cuisine, ville,
+  jusqu'à trois plats disponibles (mis en avant, puis catégorie des plats, puis
+  le reste), prix FCFA, badge de fraîcheur et lien vers la fiche.
+- API indisponible : hero et recherche conservés, compteur et carte retirés,
+  message discret. Aucun menu frais : état vide honnête avec lien vers les
+  tables. Menu vide ou illisible : description du restaurant.
+
+### Vérifié
+- Playwright 14/14 (dont le nouveau scénario accueil, Edge headless).
+- `tsc --noEmit`, ESLint 0 warning, `next build` vert sans API.
+- API arrêtée et base à zéro menu frais vérifiées manuellement : HTTP 200,
+  aucune donnée inventée.
+
+---
+
 ## [Non publié] : Hygiène tirets et garde-fous de lot
 
 - Purge de 508 tirets cadratins et demi-cadratins dans 56 fichiers texte, hors

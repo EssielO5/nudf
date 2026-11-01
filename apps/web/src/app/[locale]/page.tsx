@@ -1,13 +1,18 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import {
+  getHomeSpotlight,
+  type HomeSpotlight,
+} from "@/lib/featured-restaurant";
+import {
+  FeaturedRestaurantCard,
+  FeaturedRestaurantEmpty,
+} from "@/components/featured-restaurant-card";
 import { GeoSearch } from "@/components/geo-search";
 
-const EVENING_DISHES = [
-  { name: "Amiwo poulet", price: "2 500 FCFA" },
-  { name: "Garba revisité", price: "1 800 FCFA" },
-  { name: "Poisson braisé + attiéké", price: "3 500 FCFA" },
-  { name: "Ananas rôti au miel", price: "1 200 FCFA" },
-] as const;
+// L'accueil reflète la fraîcheur au moment de la visite et n'appelle jamais
+// l'API pendant `next build` (CI sans API). Il reste rendu côté serveur (SEO).
+export const dynamic = "force-dynamic";
 
 export default async function HomePage({
   params,
@@ -15,11 +20,36 @@ export default async function HomePage({
   params: { locale: string };
 }): Promise<React.JSX.Element> {
   const t = await getTranslations("Home");
+
+  let spotlight: HomeSpotlight | null = null;
+  try {
+    spotlight = await getHomeSpotlight();
+  } catch (error) {
+    // API indisponible : hero et recherche restent, la preuve chiffrée
+    // disparaît sans inventer de valeur. Le journal garde la cause visible.
+    console.error("Accueil : menus vérifiés indisponibles", error);
+    spotlight = null;
+  }
+
   const steps = [
     { title: t("how1_title"), text: t("how1_text") },
     { title: t("how2_title"), text: t("how2_text") },
     { title: t("how3_title"), text: t("how3_text") },
   ];
+
+  let featuredCard: React.JSX.Element | null = null;
+  if (spotlight !== null) {
+    if (spotlight.freshMenuCount === 0) {
+      featuredCard = <FeaturedRestaurantEmpty locale={params.locale} />;
+    } else if (spotlight.featured !== null) {
+      featuredCard = (
+        <FeaturedRestaurantCard
+          featured={spotlight.featured}
+          locale={params.locale}
+        />
+      );
+    }
+  }
 
   return (
     <main className="flex flex-col">
@@ -57,57 +87,23 @@ export default async function HomePage({
             <div className="mt-7">
               <GeoSearch />
             </div>
-            <p className="mt-4 flex items-center gap-2 text-sm text-primary-foreground/75">
-              <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-              {t("hero_note")}
-            </p>
+            {spotlight === null ? (
+              <p className="mt-4 flex items-center gap-2 text-sm text-primary-foreground/75">
+                <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                {t("menus_unavailable")}
+              </p>
+            ) : (
+              <p
+                data-testid="fresh-counter"
+                className="mt-4 flex items-center gap-2 text-sm text-primary-foreground/75"
+              >
+                <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                {t("fresh_counter", { count: spotlight.freshMenuCount })}
+              </p>
+            )}
           </div>
 
-          <aside
-            data-testid="evening-menu"
-            aria-label={`${t("evening_label")} - ${t("evening_title")}`}
-            className="w-full max-w-sm justify-self-start bg-card p-2 text-card-foreground shadow-[0_24px_60px_rgba(9,52,40,.35)] md:justify-self-end"
-          >
-            <div className="border border-border/80 p-4">
-              <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-secondary">
-                    {t("evening_label")}
-                  </p>
-                  <h2 className="mt-1 font-display text-2xl font-bold leading-none">
-                    {t("evening_title")}
-                  </h2>
-                </div>
-                <span className="shrink-0 border border-secondary px-2 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-secondary">
-                  Vérifié
-                  <br />
-                  il y a 2 j
-                </span>
-              </div>
-              <div className="mt-2">
-                {EVENING_DISHES.map((dish) => (
-                  <div
-                    key={dish.name}
-                    className="flex items-baseline justify-between gap-4 border-b border-dashed border-border py-2 text-sm last:border-b-0"
-                  >
-                    <span className="font-semibold">{dish.name}</span>
-                    <span className="shrink-0 text-muted-foreground">
-                      {dish.price}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-                <span>{t("evening_distance")}</span>
-                <a
-                  href={`/${params.locale}/restaurants/le-palais-beninois`}
-                  className="font-bold text-secondary underline underline-offset-4"
-                >
-                  {t("evening_link")}
-                </a>
-              </div>
-            </div>
-          </aside>
+          {featuredCard}
         </div>
       </section>
 
