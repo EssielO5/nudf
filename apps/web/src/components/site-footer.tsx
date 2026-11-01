@@ -12,7 +12,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
         </p>
         <a
           href="mailto:contact@nudutin.com"
-          className="w-fit underline decoration-primary-foreground/30 underline-offset-4 hover:text-primary-foreground"
+          className="inline-flex min-h-11 w-fit items-center underline decoration-primary-foreground/30 underline-offset-4 hover:text-primary-foreground"
         >
           contact@nudutin.com
         </a>

@@ -18,7 +18,7 @@ export async function SiteHeader({
       <div className="container flex h-16 items-center justify-between gap-6">
         <a
           href={`/${locale}`}
-          className="inline-flex items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-foreground"
+          className="inline-flex min-h-11 items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-foreground"
         >
           <span
             aria-hidden="true"
@@ -32,22 +32,28 @@ export async function SiteHeader({
           aria-label={t("main")}
           className="hidden items-center gap-7 text-sm font-semibold text-muted-foreground md:flex"
         >
-          <a className="transition-colors hover:text-foreground" href={`/${locale}/restaurants`}>
+          <a
+            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
+            href={`/${locale}/restaurants`}
+          >
             {t("tables")}
           </a>
-          <a className="transition-colors hover:text-foreground" href={`/${locale}#preuve`}>
+          <a
+            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
+            href={`/${locale}#preuve`}
+          >
             {t("preuve")}
           </a>
           <a
             href={`/${locale}/restaurants`}
-            className="bg-secondary px-4 py-2 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            className="inline-flex min-h-11 items-center bg-secondary px-4 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             {t("cta")}
           </a>
         </nav>
         <a
           href={`/${locale}/restaurants`}
-          className="bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground md:hidden"
+          className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground md:hidden"
         >
           {t("cta")}
         </a>

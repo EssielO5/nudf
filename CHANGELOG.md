@@ -15,6 +15,50 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Accueil vivant, finition carnet de quartier (#30, #31)
+
+### Contexte
+Le lot #26 a remplacé la carte statique et « Comment ça marche » par une
+preuve en 3 temps branchée sur l'API (#30). La finition #31 donne à l'accueil
+sa direction carnet de quartier et ferme les points mobile et accessibilité,
+sans nouvelle palette ni nouvelle typographie.
+
+### Ajouté
+- Carte vedette : tampon de vérification circulaire sur la photo, lisible par
+  les technologies d'assistance (`role="img"`, date publique en `aria-label`),
+  avec le ticket de menu à filets pointillés.
+- Preuve en 3 temps : composition asymétrique avec grande photo de
+  démonstration légendée « Photo de démonstration, pas la table vedette » et
+  accent mangue sous le titre. Les trois preuves restent une liste ordonnée de
+  données réelles.
+- Révélation CSS à l'entrée dans le viewport (`animation-timeline: view()`),
+  sans JavaScript. Sans support du navigateur, le contenu reste visible.
+- Clés i18n `stamp_verified`, `stamp_days`, `preuve_photo_alt` et
+  `preuve_photo_caption` en français et en anglais.
+
+### Corrigé
+- Accueil à 360 px : la colonne du hero et le formulaire de recherche peuvent
+  rétrécir (`min-w-0`) ; plus de bouton « Chercher » hors écran ni de
+  débordement horizontal.
+- Cibles tactiles de 44 px minimum : wordmark, liens de navigation, CTA mobile,
+  lien « Voir tous les restaurants » du hero et contact du pied de page.
+- Ancre `#preuve` : `scroll-mt-20` pour que la section ne passe pas sous
+  l'en-tête collant.
+- `prefers-reduced-motion: reduce` supprime la révélation (aucune animation,
+  opacité 1, pas de translation) ; `@media print` force aussi le contenu
+  visible.
+
+### Vérifié
+- Playwright 20/20 sur l'application et l'API réelles (dont 4 nouveaux
+  scénarios : 360 px, tampon et photo de preuve, reduced motion, hiérarchie et
+  focus).
+- Vitest 35/35, `tsc --noEmit`, ESLint 0 warning, `next build` vert API
+  arrêtée.
+- Lighthouse mobile accueil : performance 95, accessibilité 100,
+  bonnes pratiques 100, SEO 100.
+
+---
+
 ## [Non publié] : Carte vedette, règle de saut et clé anglaise (#29)
 
 ### Contexte

@@ -1,8 +1,7 @@
-import { MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { FeaturedRestaurant } from "@/lib/featured-restaurant";
 import { formatPriceFcfa } from "@/lib/format";
-import { FreshnessBadge } from "@/components/freshness-badge";
 import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface FeaturedRestaurantCardProps {
@@ -21,23 +20,44 @@ export function FeaturedRestaurantCard({
 }: FeaturedRestaurantCardProps): React.JSX.Element {
   const t = useTranslations("Home");
   const { restaurant, dishes } = featured;
+  const verifiedDays = restaurant.freshness_days;
 
   return (
     <aside
       data-testid="featured-card"
       aria-label={`${t("featured_label")} - ${restaurant.name}`}
-      className="w-full max-w-sm justify-self-start bg-card p-2 text-card-foreground shadow-[0_24px_60px_rgba(9,52,40,.35)] md:justify-self-end"
+      className="relative w-full min-w-0 max-w-sm justify-self-start bg-card p-2 text-card-foreground shadow-[0_24px_60px_rgba(9,52,40,.35)] md:justify-self-end"
     >
       <div className="border border-border/80">
-        <RestaurantVisual
-          slug={restaurant.slug}
-          name={restaurant.name}
-          className="aspect-[16/10]"
-          sizes="(max-width: 768px) 100vw, 384px"
-        />
+        <div className="relative">
+          <RestaurantVisual
+            slug={restaurant.slug}
+            name={restaurant.name}
+            className="aspect-[16/10]"
+            sizes="(max-width: 768px) 100vw, 384px"
+          />
+          {verifiedDays !== null ? (
+            <div
+              data-testid="featured-stamp"
+              role="img"
+              aria-label={t("verified_date", { days: verifiedDays })}
+              className="absolute right-3 top-3 grid h-20 w-20 -rotate-6 place-items-center rounded-full border-2 border-secondary/80 bg-card/95 px-2 text-center text-secondary shadow-md ring-1 ring-secondary/30"
+            >
+              <div aria-hidden="true" className="leading-none">
+                <Check size={14} strokeWidth={3} className="mx-auto" />
+                <span className="mt-1 block font-display text-[11px] font-extrabold uppercase tracking-[0.08em]">
+                  {t("stamp_verified")}
+                </span>
+                <span className="mt-1 block text-[10px] font-semibold leading-tight">
+                  {t("stamp_days", { days: verifiedDays })}
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
         <div className="p-4">
-          <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-            <div>
+          <div className="border-b border-border pb-3">
+            <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-secondary">
                 {t("featured_label")}
               </p>
@@ -56,7 +76,6 @@ export function FeaturedRestaurantCard({
                 ) : null}
               </p>
             </div>
-            <FreshnessBadge days={restaurant.freshness_days} />
           </div>
 
           <div className="mt-2">

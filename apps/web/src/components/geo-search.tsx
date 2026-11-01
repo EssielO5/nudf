@@ -43,10 +43,10 @@ export function GeoSearch(): React.JSX.Element {
   };
 
   return (
-    <div className="flex w-full max-w-xl flex-col gap-3">
+    <div className="flex w-full min-w-0 max-w-xl flex-col gap-3">
       <form
         onSubmit={handleCity}
-        className="flex items-stretch gap-1 border border-border bg-card p-1.5"
+        className="flex w-full min-w-0 items-stretch gap-1 border border-border bg-card p-1.5"
       >
         <label htmlFor="city" className="sr-only">
           {t("city_label")}
@@ -80,7 +80,7 @@ export function GeoSearch(): React.JSX.Element {
         </button>
         <a
           href={`/${locale}/restaurants`}
-          className="text-sm font-semibold text-primary-foreground/80 underline decoration-primary-foreground/40 underline-offset-4 transition-colors hover:text-primary-foreground"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-foreground/80 underline decoration-primary-foreground/40 underline-offset-4 transition-colors hover:text-primary-foreground"
         >
           {t("cta_all")}
         </a>

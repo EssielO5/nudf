@@ -335,6 +335,209 @@ test("accueil : la preuve en 3 temps, structure de la section", async ({
 });
 
 /**
+ * Finition carnet de quartier (#31) : à 360 px, la page ne déborde pas
+ * horizontalement et chaque action visible reste dans la fenêtre avec une
+ * cible tactile d'au moins 44 px (PRODUCT.md, WCAG 2.2 AA).
+ */
+test("accueil mobile 360 : pas de débordement, actions complètes, cibles 44 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/fr");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Cotonou a bon goût." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Autour de moi" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chercher" })).toBeVisible();
+
+  const section = page.getByRole("region", { name: "La preuve en 3 temps" });
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.getByRole("listitem")).toHaveCount(3);
+  await expect(
+    page.getByRole("link", { name: "Voir les menus à jour", exact: true }),
+  ).toBeVisible();
+
+  // Aucun débordement horizontal du document.
+  const width = await page.evaluate(() => ({
+    client: document.documentElement.clientWidth,
+    scroll: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+  expect(width.body).toBeLessThanOrEqual(width.client);
+
+  // Toutes les actions visibles : dans la fenêtre et assez grandes au doigt.
+  const tooSmall = await page.evaluate(() => {
+    const viewportWidth = document.documentElement.clientWidth;
+
+    return Array.from(
+      document.querySelectorAll<HTMLElement>("a[href], button"),
+    )
+      .filter((element) => element.offsetParent !== null)
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          label: (element.getAttribute("aria-label") ?? element.textContent ?? "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 40),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        };
+      })
+      .filter(
+        (action) =>
+          action.height < 44 ||
+          action.width < 44 ||
+          action.left < -1 ||
+          action.right > viewportWidth + 1,
+      );
+  });
+  expect(tooSmall).toEqual([]);
+});
+
+/**
+ * Carnet de quartier (#31) : la carte vedette porte son tampon de vérification
+ * et la preuve s'appuie sur une photo de démonstration assumée. Le mouvement
+ * n'existe que si le navigateur sait le faire, sans jamais masquer le contenu.
+ */
+test("accueil : tampon, photo de preuve et révélation légère", async ({
+  page,
+  request,
+}) => {
+  const fresh = await apiGet<ApiListResponse>(
+    request,
+    "/restaurants?fresh=1&per_page=100",
+  );
+  test.skip(
+    fresh.meta.total === 0,
+    "Seed sans menu frais : aucune carte vedette à tamponner.",
+  );
+
+  await page.goto("/fr");
+
+  const card = page.getByTestId("featured-card");
+  await expect(card).toBeVisible();
+
+  const stamp = card.getByTestId("featured-stamp");
+  await expect(stamp).toBeVisible();
+  await expect(stamp).toHaveAttribute("aria-label", /Vérifié/);
+  await expect(stamp).toContainText("Vérifié");
+
+  const section = page.getByRole("region", { name: "La preuve en 3 temps" });
+  const photo = section.getByTestId("proof-photo").locator("img");
+  await expect(photo).toBeVisible();
+  expect((await photo.getAttribute("alt"))?.trim().length).toBeGreaterThan(0);
+  await expect(section).toContainText("Photo de démonstration");
+
+  const reveals = page.locator("[data-reveal]");
+  expect(await reveals.count()).toBeGreaterThan(0);
+
+  const supportsScrollTimeline = await page.evaluate(() =>
+    CSS.supports("animation-timeline: view()"),
+  );
+  if (supportsScrollTimeline) {
+    // La révélation est portée par la CSS : pas de script dédié.
+    const name = await reveals
+      .first()
+      .evaluate((element) => getComputedStyle(element).animationName);
+    expect(name).toBe("reveal-up");
+  }
+});
+
+/**
+ * Accessibilité (#31) : prefers-reduced-motion supprime la révélation et le
+ * contenu reste pleinement lisible, sans translation ni fondu.
+ */
+test("accueil : prefers-reduced-motion supprime le mouvement", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/fr");
+
+  const section = page.getByRole("region", { name: "La preuve en 3 temps" });
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.getByRole("listitem")).toHaveCount(3);
+
+  const reveals = page.locator("[data-reveal]");
+  expect(await reveals.count()).toBeGreaterThan(0);
+
+  const styles = await reveals.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return {
+        animationName: style.animationName,
+        opacity: style.opacity,
+        transform: style.transform,
+      };
+    }),
+  );
+
+  for (const style of styles) {
+    expect(style.animationName).toBe("none");
+    expect(style.opacity).toBe("1");
+    expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(style.transform);
+  }
+});
+
+/**
+ * Accessibilité (#31) : un seul h1, des textes alternatifs honnêtes (ou
+ * décoratifs), des actions nommées et un focus clavier visible.
+ */
+test("accueil : hiérarchie, textes alternatifs et focus visible", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+
+  const imagesWithoutAlt = await page.evaluate(() =>
+    Array.from(document.images)
+      .filter((image) => image.getAttribute("alt") === null)
+      .map((image) => image.currentSrc),
+  );
+  expect(imagesWithoutAlt).toEqual([]);
+
+  const unnamedActions = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>("a[href], button"))
+      .filter((element) => element.offsetParent !== null)
+      .filter(
+        (element) =>
+          (
+            element.getAttribute("aria-label") ??
+            element.textContent ??
+            ""
+          ).trim() === "",
+      )
+      .map((element) => element.outerHTML.slice(0, 120)),
+  );
+  expect(unnamedActions).toEqual([]);
+
+  await page.keyboard.press("Tab");
+  const focus = await page.evaluate(() => {
+    const element = document.activeElement;
+    if (element === null) {
+      return null;
+    }
+    const style = getComputedStyle(element);
+    return {
+      tag: element.tagName,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: Number.parseFloat(style.outlineWidth),
+    };
+  });
+
+  expect(focus).not.toBeNull();
+  expect(focus?.outlineStyle).not.toBe("none");
+  expect(focus?.outlineWidth ?? 0).toBeGreaterThanOrEqual(2);
+});
+
+/**
  * Données de « La preuve en 3 temps » (#30) : les trois preuves reprennent le
  * restaurant réellement affiché dans la carte vedette (B2), avec son plat, sa
  * date, son adresse sans doublon (A4), son contact et ses horaires du jour

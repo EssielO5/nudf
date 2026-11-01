@@ -79,7 +79,7 @@ export default async function HomePage({
           }}
         />
         <div className="container relative z-10 grid gap-10 py-14 md:grid-cols-[1.02fr_.98fr] md:items-center md:py-20">
-          <div>
+          <div className="min-w-0">
             <h1 className="max-w-2xl font-display text-5xl font-bold leading-[0.94] tracking-tight sm:text-6xl lg:text-7xl">
               {t("hero_title_1")}
               <br />
@@ -114,53 +114,82 @@ export default async function HomePage({
       <section
         id="preuve"
         aria-label={t("preuve_title")}
-        className="container grid gap-8 border-t border-border py-12 md:grid-cols-[1fr_1fr] md:gap-16 md:py-16"
+        className="scroll-mt-20 border-t border-border"
       >
-        <h2 className="max-w-md font-display text-4xl font-bold leading-none sm:text-5xl">
-          {t("preuve_heading")}
-        </h2>
-        <div className="flex flex-col">
-          <ol>
-            {proofs.map((proof, index) => (
-              <li
-                key={proof.title}
-                className="grid grid-cols-[2rem_1fr] gap-4 border-b border-border py-4 last:border-b-0"
+        <div className="container grid gap-10 py-12 md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] md:items-start md:gap-14 md:py-20">
+          <div className="flex min-w-0 flex-col gap-7">
+            <h2 className="max-w-md font-display text-4xl font-bold leading-none sm:text-5xl">
+              {t("preuve_heading")}
+            </h2>
+            <div
+              aria-hidden="true"
+              className="h-1.5 w-16 bg-accent"
+            />
+            <div data-reveal>
+              <figure
+                data-testid="proof-photo"
+                className="relative -rotate-1 border border-border bg-card p-2 shadow-[0_18px_40px_rgba(9,52,40,.16)]"
               >
-                <span className="font-display text-lg font-bold text-secondary">
-                  0{index + 1}
-                </span>
-                <div>
-                  <h3 className="font-display text-lg font-bold leading-tight">
-                    {proof.title}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    {proof.text}
-                  </p>
-                  {proof.detailSlug !== null ? (
-                    <a
-                      href={`/${locale}/restaurants/${proof.detailSlug}`}
-                      className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
-                    >
-                      {t("preuve3_link")}
-                    </a>
-                  ) : null}
+                <div className="relative aspect-[4/3] overflow-hidden bg-primary">
+                  <Image
+                    src="/images/restaurants/le-teranga.jpg"
+                    alt={t("preuve_photo_alt")}
+                    fill
+                    sizes="(max-width: 768px) calc(100vw - 4rem), 520px"
+                    className="object-cover"
+                  />
                 </div>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-col items-start gap-4 pt-6">
-            <a
-              href={`/${locale}/restaurants?fresh=1`}
-              className="inline-flex min-h-11 items-center bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/85"
-            >
-              {t("cta_fresh")}
-            </a>
-            <a
-              href={`/${locale}/restaurants`}
-              className="inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
-            >
-              {t("cta_all")}
-            </a>
+                <figcaption className="mt-2 text-xs text-muted-foreground">
+                  {t("preuve_photo_caption")}
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col">
+            <ol>
+              {proofs.map((proof, index) => (
+                <li
+                  key={proof.title}
+                  data-reveal
+                  className="grid grid-cols-[2rem_1fr] gap-4 border-b border-border py-4 last:border-b-0"
+                >
+                  <span className="font-display text-lg font-bold text-secondary">
+                    0{index + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg font-bold leading-tight">
+                      {proof.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                      {proof.text}
+                    </p>
+                    {proof.detailSlug !== null ? (
+                      <a
+                        href={`/${locale}/restaurants/${proof.detailSlug}`}
+                        className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
+                      >
+                        {t("preuve3_link")}
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-col items-start gap-4 pt-6">
+              <a
+                href={`/${locale}/restaurants?fresh=1`}
+                className="inline-flex min-h-11 items-center bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/85"
+              >
+                {t("cta_fresh")}
+              </a>
+              <a
+                href={`/${locale}/restaurants`}
+                className="inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
+              >
+                {t("cta_all")}
+              </a>
+            </div>
           </div>
         </div>
       </section>

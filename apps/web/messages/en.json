@@ -8,6 +8,8 @@
     "featured_link": "View the menu",
     "featured_empty_hint": "Restaurateurs confirm their menu every week. Come back soon to see new tables.",
     "featured_no_menu": "The menu detail is not available right now.",
+    "stamp_verified": "Verified",
+    "stamp_days": "{days, plural, =0 {today} one {# day ago} other {# days ago}}",
     "preuve_title": "The proof in 3 steps",
     "preuve_heading": "The proof in 3 steps.",
     "verified_date": "{days, plural, =0 {Verified today} one {Verified # day ago} other {Verified # days ago}}",
@@ -26,6 +28,8 @@
     "preuve3_contact_none": "The detail page has the available information.",
     "preuve3_fallback": "Neighborhood, contact and opening hours when they are known: as soon as a table updates its menu, its page gathers what we know to get you there.",
     "preuve3_link": "See their page",
+    "preuve_photo_alt": "Demo photo: grilled skewers and sauces served on a table.",
+    "preuve_photo_caption": "Demo photo, not the featured table.",
     "cta_fresh": "See up-to-date menus",
     "cta_all": "See all restaurants"
   }

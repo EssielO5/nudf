@@ -113,6 +113,51 @@ La PWA est gérée par `@ducanh2912/next-pwa` (wrapper App Router du projet orig
 
 ---
 
+## Accueil (direction carnet de quartier)
+
+L'accueil de `src/app/[locale]/page.tsx` porte la promesse de fraîcheur. Il est
+rendu à la demande (`force-dynamic`) et lit l'API à chaque visite, sans appel
+pendant `next build`.
+
+- **Hero MAQUIS** : photo `maquis-hero.jpg`, recherche par ville et
+  géolocalisation, compteur de menus vérifiés.
+- **Carte « À la une »** : papier crème, photo de démonstration, ticket de menu
+  à filets pointillés et tampon de vérification circulaire
+  (`data-testid="featured-stamp"`). La vedette vient de `fresh=1` et son menu
+  de l'endpoint existant ; aucun plat indisponible n'est affiché.
+- **Preuve en 3 temps** : composition asymétrique, grande photo de
+  démonstration légendée, numéros 01/02/03 et accent mangue. Les preuves
+  reprennent la vedette quand elle existe ; sans API, la copie reste générique
+  et honnête.
+
+Mouvement et accessibilité :
+
+- révélation CSS à l'entrée dans le viewport (`[data-reveal]`), sans
+  JavaScript, via `animation-timeline: view()` ; sans support, le contenu
+  reste visible ;
+- `prefers-reduced-motion: reduce` supprime la révélation et le défilement
+  doux ; `@media print` force le contenu visible ;
+- cibles tactiles de 44 px minimum, focus visible, textes alternatifs
+  honnêtes (les photos de démo sont annoncées comme telles) ;
+- aucun débordement horizontal à 360 px.
+
+Les photos restent des démos Unsplash, créditées dans
+`public/images/CREDITS.md`. Aucune nouvelle palette, aucune nouvelle
+typographie, aucun carrousel, aucune vidéo.
+
+Vérification locale (API et web démarrés) :
+
+```bash
+cd apps/web
+npx playwright test                 # E2E sur l'application et l'API réelles
+npx vitest run                      # unités hors navigateur
+npx tsc --noEmit && npx next lint
+# Lighthouse mobile, seuil 90 sur les 4 catégories (Edge via CHROME_PATH)
+npx -y lighthouse@13.5.0 http://localhost:3000/fr --locale=fr-FR --output=json --quiet --chrome-flags="--headless=new --no-sandbox"
+```
+
+---
+
 ## Conventions
 
 - **TypeScript strict** : `noUncheckedIndexedAccess` activé - accès à un index d'array retourne `T | undefined` et doit être narrowé.

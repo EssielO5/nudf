@@ -31,6 +31,8 @@
     "featured_link": "Voir le menu",
     "featured_empty_hint": "Les restaurateurs confirment leur menu chaque semaine. Reviens bientôt voir les nouvelles tables.",
     "featured_no_menu": "Le détail du menu n'est pas disponible pour le moment.",
+    "stamp_verified": "Vérifié",
+    "stamp_days": "{days, plural, =0 {aujourd'hui} one {il y a # jour} other {il y a # jours}}",
     "preuve_title": "La preuve en 3 temps",
     "preuve_heading": "La preuve en 3 temps.",
     "verified_date": "{days, plural, =0 {Vérifié aujourd'hui} one {Vérifié il y a # jour} other {Vérifié il y a # jours}}",
@@ -49,6 +51,8 @@
     "preuve3_contact_none": "La fiche donne les informations disponibles.",
     "preuve3_fallback": "Quartier, contact et horaires quand ils sont connus : dès qu'une table met son menu à jour, sa fiche rassemble ce qu'on sait pour y aller.",
     "preuve3_link": "Voir sa fiche",
+    "preuve_photo_alt": "Photo de démonstration : brochettes grillées et sauces servies sur une table.",
+    "preuve_photo_caption": "Photo de démonstration, pas la table vedette.",
     "cta_fresh": "Voir les menus à jour"
   },
   "Restaurants": {

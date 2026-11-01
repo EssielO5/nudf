@@ -89,3 +89,38 @@
     }
   }
 }
+
+/* Finition carnet de quartier (#31) : révélation légère à l'entrée dans le
+   viewport, sans JavaScript. Les navigateurs sans `animation-timeline` et les
+   visiteurs qui demandent `prefers-reduced-motion` gardent le contenu visible
+   et immobile. */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    [data-reveal] {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 45%;
+    }
+  }
+}
+
+/* Impression et export : aucun contenu ne doit rester masqué par la
+   révélation, qui n'a de sens qu'à l'écran. */
+@media print {
+  [data-reveal] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
