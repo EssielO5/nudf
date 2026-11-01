@@ -20,7 +20,9 @@
 # note : @ducanh2912/next-pwa (v10) génère en plus swe-worker-*.js
 /next-pwa-cache/
 /public/sw.js
+/public/sw.js.map
 /public/workbox-*.js
+/public/workbox-*.js.map
 /public/swe-worker-*.js
 /public/worker-*.js
 /public/fallback-*.js
