@@ -7,6 +7,7 @@
     "featured_label": "Featured",
     "featured_link": "View the menu",
     "featured_empty_hint": "Restaurateurs confirm their menu every week. Come back soon to see new tables.",
-    "featured_no_menu": "The menu detail is not available right now."
+    "featured_no_menu": "The menu detail is not available right now.",
+    "cta_all": "See all restaurants"
   }
 }
