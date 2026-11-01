@@ -9,13 +9,7 @@ import {
   FeaturedRestaurantEmpty,
 } from "@/components/featured-restaurant-card";
 import { GeoSearch } from "@/components/geo-search";
-import { formatPriceFcfa } from "@/lib/format";
-
-interface Proof {
-  title: string;
-  text: string;
-  link?: React.JSX.Element | null;
-}
+import { buildProofData } from "@/lib/proof";
 
 // L'accueil reflète la fraîcheur au moment de la visite et n'appelle jamais
 // l'API pendant `next build` (CI sans API). Il reste rendu côté serveur (SEO).
@@ -41,77 +35,11 @@ export default async function HomePage({
 
   // La preuve en 3 temps (#30) : les trois preuves mordent sur les données du
   // restaurant vedette quand elles existent, copie générique honnête sinon.
-  // Aucun nom, prix ou date n'est inventé quand l'API est absente ou vide.
-  const featured = spotlight?.featured ?? null;
-  // Premier plat retenu par la règle du lib (plats mis en avant d'abord).
-  const firstDish =
-    featured !== null ? (featured.dishes[0] ?? null) : null;
-  const verifiedDate =
-    featured !== null && featured.restaurant.freshness_days !== null
-      ? t("verified_date", { days: featured.restaurant.freshness_days })
-      : null;
-  const place =
-    featured !== null
-      ? [featured.restaurant.city, featured.restaurant.address]
-          .filter(
-            (value): value is string =>
-              value !== null && value.trim() !== "",
-          )
-          .join(", ")
-      : "";
-
-  const proofs: Proof[] = [
-    {
-      title: t("preuve1_title"),
-      text:
-        featured !== null &&
-        firstDish !== null &&
-        verifiedDate !== null
-          ? t("preuve1_data", {
-              restaurant: featured.restaurant.name,
-              dish: firstDish.name,
-              price: formatPriceFcfa(firstDish.price),
-              date: verifiedDate,
-            })
-          : t("preuve1_fallback"),
-    },
-    {
-      title: t("preuve2_title"),
-      text:
-        featured !== null && verifiedDate !== null
-          ? t("preuve2_data", {
-              restaurant: featured.restaurant.name,
-              date: verifiedDate,
-            })
-          : t("preuve2_fallback"),
-    },
-    {
-      title: t("preuve3_title"),
-      text:
-        featured !== null && place !== ""
-          ? t("preuve3_data", {
-              restaurant: featured.restaurant.name,
-              place,
-              contact:
-                featured.restaurant.phone !== null &&
-                featured.restaurant.phone.trim() !== ""
-                  ? t("preuve3_contact_phone", {
-                      phone: featured.restaurant.phone,
-                    })
-                  : t("preuve3_contact_none"),
-            })
-          : t("preuve3_fallback"),
-      link:
-        featured !== null ? (
-          <a
-            href={`/${locale}/restaurants/${featured.restaurant.slug}`}
-            className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
-          >
-            {t("preuve3_link")}
-          </a>
-        ) : null,
-    },
-  ];
+  // Aucun nom, prix, date ou horaire n'est inventé quand l'API est absente.
+  const { items: proofs } = buildProofData(spotlight?.featured ?? null, {
+    t: (key, values) => t(key, values),
+    now: new Date(),
+  });
 
   let featuredCard: React.JSX.Element | null = null;
   if (spotlight !== null) {
@@ -208,7 +136,14 @@ export default async function HomePage({
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {proof.text}
                   </p>
-                  {proof.link}
+                  {proof.detailSlug !== null ? (
+                    <a
+                      href={`/${locale}/restaurants/${proof.detailSlug}`}
+                      className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
+                    >
+                      {t("preuve3_link")}
+                    </a>
+                  ) : null}
                 </div>
               </li>
             ))}

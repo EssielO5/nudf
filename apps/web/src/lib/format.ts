@@ -1,3 +1,94 @@
+import type { OpeningHours } from "@nudf/shared-types";
+
+/** "11:00" → "11h", "11:30" → "11h30" (format lu sur l'accueil). */
+export function formatHour(time: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (match === null) {
+    return time;
+  }
+  const hours = match[1] ?? "";
+  const minutes = match[2] ?? "";
+  return minutes === "00" ? `${hours}h` : `${hours}h${minutes}`;
+}
+
+/**
+ * Adresse affichable, sans répéter la ville qu'elle contient déjà (A4).
+ * L'adresse prime : la ville n'est ajoutée que si elle manque.
+ */
+export function formatAddress(
+  address: string | null,
+  city: string | null,
+): string {
+  const cleanAddress = address?.trim() ?? "";
+  const cleanCity = city?.trim() ?? "";
+
+  if (cleanAddress === "") {
+    return cleanCity;
+  }
+  if (
+    cleanCity === "" ||
+    cleanAddress.toLowerCase().includes(cleanCity.toLowerCase())
+  ) {
+    return cleanAddress;
+  }
+  return `${cleanAddress}, ${cleanCity}`;
+}
+
+/** Horaires du jour courant, tels que lus dans `opening_hours`. */
+export type TodayHours =
+  | { state: "open"; open: string; close: string }
+  | { state: "closed" };
+
+const DAY_KEYS: Record<string, string> = {
+  monday: "lundi",
+  tuesday: "mardi",
+  wednesday: "mercredi",
+  thursday: "jeudi",
+  friday: "vendredi",
+  saturday: "samedi",
+  sunday: "dimanche",
+};
+
+/** Clé `opening_hours` du jour courant, calculée à Cotonou (jamais serveur). */
+function todayOpeningHoursKey(now: Date): string {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Porto-Novo",
+    weekday: "long",
+  })
+    .format(now)
+    .toLowerCase();
+
+  return DAY_KEYS[weekday] ?? "";
+}
+
+/**
+ * Horaires du jour (A1) : `null` quand la donnée manque réellement, `closed`
+ * quand le jour est décrit sans ouverture. L'appelant n'affiche alors aucun
+ * fragment plutôt que de promettre un horaire inconnu.
+ */
+export function formatTodayHours(
+  openingHours: OpeningHours | null,
+  now: Date,
+): TodayHours | null {
+  if (openingHours === null) {
+    return null;
+  }
+
+  const day = todayOpeningHoursKey(now);
+  const hours = day === "" ? undefined : openingHours[day];
+  if (hours === undefined) {
+    return null;
+  }
+
+  const open = hours.open?.trim() ?? "";
+  const close = hours.close?.trim() ?? "";
+  if (open === "" || close === "") {
+    return { state: "closed" };
+  }
+
+  return { state: "open", open, close };
+}
+
 /** Mètres → "850 m" / "2,4 km". */
 export function formatDistance(meters: number): string {
   if (!Number.isFinite(meters) || meters < 0) {

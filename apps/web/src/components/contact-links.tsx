@@ -2,6 +2,7 @@
 
 import { MapPin, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { formatAddress } from "@/lib/format";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -21,8 +22,9 @@ export function ContactLinks({
   city,
 }: ContactLinksProps): React.JSX.Element | null {
   const t = useTranslations("Restaurants");
+  const place = formatAddress(address, city);
 
-  if (phone === null && address === null) {
+  if (phone === null && place === "") {
     return null;
   }
 
@@ -41,16 +43,13 @@ export function ContactLinks({
 
   return (
     <dl className="flex flex-col gap-1 text-sm">
-      {address !== null ? (
+      {place !== "" ? (
         <div className="flex gap-2">
           <dt className="inline-flex items-center gap-1 text-muted-foreground">
             <MapPin size={14} aria-hidden />
             {t("address")}
           </dt>
-          <dd>
-            {address}
-            {city !== null && !address.includes(city) ? `, ${city}` : ""}
-          </dd>
+          <dd>{place}</dd>
         </div>
       ) : null}
       {phone !== null ? (

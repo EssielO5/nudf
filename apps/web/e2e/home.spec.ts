@@ -2,12 +2,21 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
 /**
- * Lot accueil vivant (#29) : le compteur et la carte vedette sont branchés sur
- * la fraîcheur réelle de l'API. Aucune valeur du seed n'est figée : le test lit
- * la liste `fresh=1` et le menu du restaurant vedette avant d'ouvrir la page.
+ * Lot accueil vivant (#29, #30) : le compteur, la carte vedette et « La preuve
+ * en 3 temps » sont branchés sur la fraîcheur réelle de l'API. Aucune valeur du
+ * seed n'est figée : la liste `fresh=1`, le menu de la vedette et ses horaires
+ * servent d'oracle.
  */
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/** Même borne que `MAX_FEATURED_ATTEMPTS` du lib. */
+const MAX_FEATURED_ATTEMPTS = 3;
+
+interface ApiOpeningHoursDay {
+  open: string | null;
+  close: string | null;
+}
 
 interface ApiRestaurant {
   name: string;
@@ -19,6 +28,7 @@ interface ApiRestaurant {
   email: string | null;
   address: string | null;
   rating_average: number;
+  opening_hours: Record<string, ApiOpeningHoursDay> | null;
 }
 
 interface ApiListResponse {
@@ -30,10 +40,11 @@ interface ApiDish {
   name: string;
   price: number;
   is_available: boolean;
+  is_featured: boolean;
 }
 
 interface ApiMenuResponse {
-  categories: Array<{ dishes: ApiDish[] }>;
+  categories: Array<{ category: { name: string }; dishes: ApiDish[] }>;
 }
 
 async function apiGet<T>(
@@ -68,6 +79,17 @@ function priceLabel(centimes: number): string {
   return `${new Intl.NumberFormat("fr-FR").format(centimes / 100)} FCFA`;
 }
 
+/**
+ * Fragment « Vérifié » portant la date publique (ICU fr : jour(s)).
+ * `freshness_days` vient de l'API, jamais du seed figé.
+ */
+function verifiedDateLabel(days: number): string {
+  if (days === 0) {
+    return "Vérifié aujourd'hui";
+  }
+  return `Vérifié il y a ${new Intl.NumberFormat("fr-FR").format(days)} jour${days > 1 ? "s" : ""}`;
+}
+
 /** Nombre de coordonnées publiques exploitables (téléphone, e-mail, adresse). */
 function contactCount(restaurant: ApiRestaurant): number {
   return [restaurant.phone, restaurant.email, restaurant.address].filter(
@@ -76,30 +98,90 @@ function contactCount(restaurant: ApiRestaurant): number {
 }
 
 /**
- * Oracle de la règle du ticket : plus de coordonnées, puis meilleure note,
+ * Classement de la règle du ticket : plus de coordonnées, puis meilleure note,
  * puis ordre de l'API (l'itération conserve le premier ex aequo).
  */
-function expectedFeatured(
+function rankRestaurants(
   restaurants: readonly ApiRestaurant[],
-): ApiRestaurant | null {
-  let best: ApiRestaurant | null = null;
-  let bestContacts = -1;
-  let bestRating = Number.NEGATIVE_INFINITY;
+): ApiRestaurant[] {
+  return restaurants
+    .map((restaurant, index) => ({
+      restaurant,
+      index,
+      contacts: contactCount(restaurant),
+      rating: restaurant.rating_average,
+    }))
+    .sort(
+      (left, right) =>
+        right.contacts - left.contacts ||
+        right.rating - left.rating ||
+        left.index - right.index,
+    )
+    .map(({ restaurant }) => restaurant);
+}
 
-  for (const restaurant of restaurants) {
-    const contacts = contactCount(restaurant);
-    const better =
-      contacts > bestContacts ||
-      (contacts === bestContacts && restaurant.rating_average > bestRating);
+/** Au moins un plat disponible : même critère que `selectFeaturedDishes`. */
+function hasAvailableDish(menu: ApiMenuResponse): boolean {
+  return menu.categories.some(({ dishes }) =>
+    dishes.some((dish) => dish.is_available),
+  );
+}
 
-    if (better) {
-      best = restaurant;
-      bestContacts = contacts;
-      bestRating = restaurant.rating_average;
+/**
+ * Vedette attendue : le premier classé dont le menu expose au moins un plat
+ * disponible, trois tables essayées au plus, puis le premier classé (B2).
+ * Le test #29 garde la responsabilité du classement et du saut.
+ */
+async function expectedFeatured(
+  request: APIRequestContext,
+  restaurants: readonly ApiRestaurant[],
+): Promise<ApiRestaurant | null> {
+  const ranked = rankRestaurants(restaurants);
+
+  for (const restaurant of ranked.slice(0, MAX_FEATURED_ATTEMPTS)) {
+    const menu = await apiGet<ApiMenuResponse>(
+      request,
+      `/restaurants/${restaurant.slug}/menu`,
+    );
+    if (hasAvailableDish(menu)) {
+      return restaurant;
     }
   }
 
-  return best;
+  return ranked[0] ?? null;
+}
+
+/**
+ * Adresse affichable attendue, sans répéter la ville déjà contenue (A4).
+ * Oracle indépendant de `formatAddress`, qui garde son test Vitest.
+ */
+function addressLabel(
+  address: string | null,
+  city: string | null,
+): string {
+  const cleanAddress = address?.trim() ?? "";
+  const cleanCity = city?.trim() ?? "";
+
+  if (cleanAddress === "") {
+    return cleanCity;
+  }
+  if (
+    cleanCity === "" ||
+    cleanAddress.toLowerCase().includes(cleanCity.toLowerCase())
+  ) {
+    return cleanAddress;
+  }
+  return `${cleanAddress}, ${cleanCity}`;
+}
+
+/** Clé `opening_hours` du jour, calculée à Cotonou (jamais fuseau serveur). */
+function todayKey(): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Africa/Porto-Novo",
+    weekday: "long",
+  })
+    .format(new Date())
+    .toLowerCase();
 }
 
 test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
@@ -133,7 +215,7 @@ test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
   const slug = (href ?? "").split("/").pop() ?? "";
   expect(freshSlugs).toContain(slug);
 
-  const featured = expectedFeatured(fresh.data);
+  const featured = await expectedFeatured(request, fresh.data);
   expect(featured).not.toBeNull();
   if (featured === null) {
     return;
@@ -189,57 +271,13 @@ test("accueil : compteur et carte vedette branchés sur la fraîcheur", async ({
 });
 
 /**
- * Lot accueil vivant (#30) : la section « La preuve en 3 temps » remplace
- * « Comment ça marche ». Trois preuves ordonnées, nourries du restaurant
- * vedette quand il existe, copie générique honnête sinon. Aucune valeur du
- * seed n'est figée : la liste `fresh=1` et le menu du vedette servent
- * d'oracle.
+ * Structure de « La preuve en 3 temps » (#30) : header, ancre, section, ordre
+ * des preuves et CTA. Aucune donnée fraîche n'est nécessaire, donc ce test ne
+ * saute jamais sur un seed vide (C2).
  */
-test("accueil : la preuve en 3 temps affiche le restaurant vedette", async ({
+test("accueil : la preuve en 3 temps, structure de la section", async ({
   page,
-  request,
 }) => {
-  const fresh = await apiGet<ApiListResponse>(
-    request,
-    "/restaurants?fresh=1&per_page=100",
-  );
-  test.skip(
-    fresh.meta.total === 0,
-    "Seed sans menu frais : la section ne peut pas afficher de vedette.",
-  );
-  expect(fresh.data.length).toBeGreaterThan(0);
-
-  const featured = expectedFeatured(fresh.data);
-  expect(featured).not.toBeNull();
-  if (featured === null) {
-    return;
-  }
-
-  // Plat réel affiché en preuve 01 : le premier disponible, les plats mis
-  // en avant puis la catégorie des plats devant les autres (stable).
-  const menu = await apiGet<ApiMenuResponse>(
-    request,
-    `/restaurants/${featured.slug}/menu`,
-  );
-  const available = menu.categories
-    .flatMap((entry) =>
-      entry.dishes.map((dish) => ({
-        dish,
-        rank: dish.is_featured
-          ? 0
-          : /^plats?\b/i.test(entry.category.name.trim())
-            ? 1
-            : 2,
-      })),
-    )
-    .filter((entry) => entry.dish.is_available)
-    .sort((left, right) => left.rank - right.rank);
-  const dish = available[0]?.dish;
-  test.skip(
-    dish === undefined,
-    "Menu du vedette sans plat disponible : la preuve 01 reste générique.",
-  );
-
   await page.goto("/fr");
 
   // Le lien du header mène à l'ancre de la section.
@@ -256,66 +294,161 @@ test("accueil : la preuve en 3 temps affiche le restaurant vedette", async ({
   ).toBeVisible();
 
   // Trois preuves h3, dans cet ordre.
-  const proofHeadings = section.getByRole("heading", { level: 3 });
-  await expect(proofHeadings).toHaveText([
+  await expect(section.getByRole("heading", { level: 3 })).toHaveText([
     "Un menu daté",
     "Un restaurateur qui confirme",
     "Une adresse où aller",
   ]);
+  await expect(section.getByRole("listitem")).toHaveCount(3);
 
-  const proofs = section.getByRole("listitem");
+  // Le CTA principal mène à la liste filtrée sur la fraîcheur ; le secondaire
+  // garde toutes les tables.
+  const cta = section.getByRole("link", {
+    name: "Voir les menus à jour",
+    exact: true,
+  });
+  await expect(cta).toBeVisible();
+  expect(await cta.getAttribute("href")).toBe("/fr/restaurants?fresh=1");
+
+  const allCta = section.getByRole("link", {
+    name: "Voir tous les restaurants",
+    exact: true,
+  });
+  expect(await allCta.getAttribute("href")).toBe("/fr/restaurants");
+});
+
+/**
+ * Données de « La preuve en 3 temps » (#30) : les trois preuves reprennent le
+ * restaurant réellement affiché dans la carte vedette (B2), avec son plat, sa
+ * date, son adresse sans doublon (A4), son contact et ses horaires du jour
+ * (A1). Seul ce test dépend d'un menu frais.
+ */
+test("accueil : la preuve en 3 temps reprend les données du restaurant vedette", async ({
+  page,
+  request,
+}) => {
+  const fresh = await apiGet<ApiListResponse>(
+    request,
+    "/restaurants?fresh=1&per_page=100",
+  );
+  test.skip(
+    fresh.meta.total === 0,
+    "Seed sans menu frais : aucune vedette à prouver.",
+  );
+
+  await page.goto("/fr");
+
+  const card = page.getByTestId("featured-card");
+  await expect(card).toBeVisible();
+
+  // La vedette est celle que la page affiche : le test ne rejoue pas la règle
+  // de sélection, déjà couverte par les tests du lib et #29.
+  const menuLink = card.getByRole("link", { name: "Voir le menu" });
+  const href = await menuLink.getAttribute("href");
+  const slug = (href ?? "").split("/").pop() ?? "";
+  expect(slug).not.toBe("");
+
+  const featured = fresh.data.find(
+    (restaurant) => restaurant.slug === slug,
+  );
+  expect(featured).toBeDefined();
+  if (featured === undefined) {
+    return;
+  }
+
+  // Plat réel attendu en preuve 01 : le premier disponible, les plats mis en
+  // avant puis la catégorie des plats devant les autres (stable).
+  const menu = await apiGet<ApiMenuResponse>(
+    request,
+    `/restaurants/${slug}/menu`,
+  );
+  const available = menu.categories
+    .flatMap((entry) =>
+      entry.dishes.map((dish) => ({
+        dish,
+        rank: dish.is_featured
+          ? 0
+          : /^plats?\b/i.test(entry.category.name.trim())
+            ? 1
+            : 2,
+      })),
+    )
+    .filter((entry) => entry.dish.is_available)
+    .sort((left, right) => left.rank - right.rank);
+  const dish = available[0]?.dish;
+
+  const proofs = page
+    .getByRole("region", { name: "La preuve en 3 temps" })
+    .getByRole("listitem");
   await expect(proofs).toHaveCount(3);
 
-  /**
-   * Fragment « Vérifié » portant la date publique (ICU fr : jour(s)).
-   * `freshness_days` vient de l'API, jamais du seed figé.
-   */
-  function verifiedDateLabel(days: number): string {
-    if (days === 0) {
-      return "Vérifié aujourd'hui";
-    }
-    return `Vérifié il y a ${new Intl.NumberFormat("fr-FR").format(days)} jour${days > 1 ? "s" : ""}`;
-  }
+  const days = featured.freshness_days;
 
   // Preuve 01 : le plat réel, son prix, la date de vérification.
   const menuProof = proofs.nth(0);
-  await expect(menuProof).toContainText(featured.name);
-  if (dish !== undefined) {
+  if (dish !== undefined && days !== null) {
+    await expect(menuProof).toContainText(featured.name);
     await expect(menuProof).toContainText(dish.name);
     await expect(menuProof).toContainText(priceLabel(dish.price));
-  }
-  const days = featured.freshness_days;
-  expect(days).not.toBeNull();
-  if (days !== null) {
     await expect(menuProof).toContainText(verifiedDateLabel(days));
   }
 
   // Preuve 02 : le restaurateur confirme, la date est publique.
-  const ritualProof = proofs.nth(1);
-  await expect(ritualProof).toContainText(featured.name);
   if (days !== null) {
+    const ritualProof = proofs.nth(1);
+    await expect(ritualProof).toContainText(featured.name);
     await expect(ritualProof).toContainText(verifiedDateLabel(days));
   }
 
-  // Preuve 03 : l'adresse où aller, avec le lien vers la fiche.
-  const place = [featured.city, featured.address].filter(
-    (value) => value !== null && value.trim() !== "",
-  );
+  // Preuve 03 : la vedette est nommée, l'adresse ne répète pas la ville.
   const addressProof = proofs.nth(2);
-  if (place.length > 0) {
-    for (const value of place) {
-      await expect(addressProof).toContainText(value);
-    }
+  await expect(addressProof).toContainText(featured.name);
+
+  const place = addressLabel(featured.address, featured.city);
+  if (place !== "") {
+    await expect(addressProof).toContainText(place);
   }
-  if (featured.phone !== null && featured.phone.trim() !== "") {
-    await expect(addressProof).toContainText(featured.phone);
+  if (
+    featured.address !== null &&
+    featured.city !== null &&
+    featured.address
+      .toLowerCase()
+      .includes(featured.city.toLowerCase())
+  ) {
+    await expect(addressProof).not.toContainText(
+      `${featured.address}, ${featured.city}`,
+    );
   }
+
+  // Contact : présent quand la donnée existe, jamais promis sinon (A3).
+  const phone = featured.phone?.trim() ?? "";
+  if (phone !== "") {
+    await expect(addressProof).toContainText(phone);
+  } else {
+    await expect(addressProof).not.toContainText("Tél.");
+    await expect(addressProof).not.toContainText("téléphone");
+  }
+
+  // Horaires du jour, lus dans `opening_hours` à Cotonou (A1).
+  const todayHours = featured.opening_hours?.[todayKey()];
+  if (todayHours === undefined) {
+    await expect(addressProof).not.toContainText(/Ouvert|Fermé/);
+  } else if (
+    (todayHours.open ?? "").trim() !== "" &&
+    (todayHours.close ?? "").trim() !== ""
+  ) {
+    await expect(addressProof).toContainText("Ouvert aujourd'hui");
+  } else {
+    await expect(addressProof).toContainText("Fermé aujourd'hui");
+  }
+
+  // Le lien de fiche accompagne la copie qui nomme la vedette.
   const detailLink = addressProof.getByRole("link", {
     name: "Voir sa fiche",
   });
   await expect(detailLink).toHaveCount(1);
   expect(await detailLink.getAttribute("href")).toBe(
-    `/fr/restaurants/${featured.slug}`,
+    `/fr/restaurants/${slug}`,
   );
 
   // Le CTA mène à la liste filtrée, dont le total correspond à l'API.
@@ -323,8 +456,7 @@ test("accueil : la preuve en 3 temps affiche le restaurant vedette", async ({
     name: "Voir les menus à jour",
     exact: true,
   });
-  const ctaHref = await cta.getAttribute("href");
-  expect(ctaHref).toBe("/fr/restaurants?fresh=1");
+  expect(await cta.getAttribute("href")).toBe("/fr/restaurants?fresh=1");
   await cta.click();
   await expect(page).toHaveURL(/\/fr\/restaurants\?fresh=1$/);
   await expect(page.getByRole("status")).toHaveText(
