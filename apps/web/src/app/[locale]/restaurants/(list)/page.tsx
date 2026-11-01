@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { RestaurantListResponseSchema } from "@nudf/shared-types";
 import { apiGet } from "@/lib/api-client";
+import { readPerPage } from "@/lib/pagination";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { RestaurantCard } from "@/components/restaurant-card";
@@ -41,6 +42,7 @@ export default async function RestaurantsPage({
   searchParams,
 }: RestaurantsPageProps): Promise<React.JSX.Element> {
   const t = await getTranslations("Restaurants");
+  const perPage = readPerPage(first(searchParams.per_page));
 
   const data = RestaurantListResponseSchema.parse(
     await apiGet("/restaurants", {
@@ -50,14 +52,19 @@ export default async function RestaurantsPage({
       cuisine_type: first(searchParams.cuisine_type),
       price_range: first(searchParams.price_range),
       city: first(searchParams.city),
-      is_verified: first(searchParams.is_verified),
+      fresh: first(searchParams.fresh),
       sort: first(searchParams.sort),
       page: first(searchParams.page),
-      per_page: "12",
+      per_page: perPage,
     }),
   );
 
+  // Seuls les params réellement présents sont rejoués dans les liens ; la
+  // taille de page est celle effectivement appliquée (bornée).
   const preserved: Record<string, string> = {};
+  if (first(searchParams.per_page) !== undefined) {
+    preserved.per_page = String(perPage);
+  }
   for (const key of [
     "lat",
     "lng",
@@ -65,7 +72,7 @@ export default async function RestaurantsPage({
     "cuisine_type",
     "price_range",
     "city",
-    "is_verified",
+    "fresh",
     "sort",
   ] as const) {
     const value = first(searchParams[key]);

@@ -15,6 +15,59 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Lot réparations MVP local (filtre fraîcheur, 404, E2E liste)
+
+### Contexte
+Issue #20 : le MVP local semblait terminé mais trois défauts le rendaient
+trompeur. Le filtre « menus à jour » affichait toujours 12 restaurants (l'API
+`?fresh=1` en renvoyait 4), une URL de restaurant inexistante répondait HTTP 200,
+et la liste n'avait pas les 5 scénarios E2E demandés par #7. Aucune feature
+ajoutée, contrat API inchangé (ADR-005).
+
+### Corrigé
+- **Filtre « menus à jour »** : la page liste transmet `fresh` et `per_page` à
+  l'API ; `per_page` est borné à 1..24 (12 par défaut) et les deux params
+  survivent aux liens de pagination et au formulaire de filtres. `is_verified`
+  n'est plus envoyé par l'interface.
+- **Cause racine côté API** : `QueryBuilder::for($base)` lisait la requête
+  globale, qui ne partageait pas le `filter[]` traduit par le FormRequest sur un
+  GET nu sans Content-Type JSON. Passage à `QueryBuilder::for($base, $request)`
+  + test de régression (GET nu sur `cuisine_type` et `price_range`).
+- **Vrai 404 fiche** : `notFound()` propage le 404 de l'API avec le statut HTTP
+  404 ; une fiche valide reste en 200.
+- **Vues comptées une fois** : lecture de la fiche et du menu derrière
+  `cache()` React, et `cacheOnFrontEndNav: false` côté PWA (le service worker
+  refetchait la page ouverte et doublait `views_count`, ADR-013).
+- **Liste isolée** : la page liste passe dans le groupe `(list)` pour que son
+  `loading.tsx` ne s'applique plus à la fiche.
+
+### Ajouté
+- 5 scénarios E2E liste : cuisine Béninoise (3), prix 1 + état vide, fraîcheur
+  (URL `fresh=1`, total comparé à l'API, non frais absent, survie au changement
+  de page), tri par nom, pagination `per_page=5&page=2` (bornes 0 et 999).
+- 3 scénarios E2E fiche : 404 réel + page introuvable, fiche valide 200 + menu,
+  une seule vue comptée.
+- Garde-fou des tirets : `scripts/check-no-dashes.mjs` (+ 4 tests Node),
+  `.githooks/pre-commit` et `commit-msg`, activation via
+  `node scripts/setup-git-hooks.mjs` ; scripts racine `hooks` et `test:hooks`.
+
+### Vérifié
+- **PHPUnit 33/33** (130 assertions) · **Pint** PASS (82 fichiers).
+- **tsc** vert · **ESLint 0 warning** · **next build** vert.
+- **Playwright 13/13** (5 liste + 3 fiche + 5 parcours/visuel), Edge headless.
+- **Lighthouse mobile** : accueil **96/100/100/100**, fiche
+  **90/100/100/100** (perf/a11y/best-practices/seo).
+- Garde-fou : `node --test scripts/check-no-dashes.test.mjs` 4/4.
+
+### Notes
+- Issue #7 fermée avec la preuve des 5 scénarios ; #20 reste ouverte pour la
+  revue du propriétaire.
+- Aucun ADR : ni données, ni contrat API, ni architecture modifiés. La
+  correction API rétablit le comportement déjà documenté (params nus) sans
+  changer le contrat.
+
+---
+
 ## [Non publié] — Suivi : README + board MVP
 
 README remis à l'état réel (Phase 1 livrée en local, Phase 2 quasi terminée,

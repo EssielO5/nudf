@@ -1,0 +1,2 @@
+# Hooks Git : scripts POSIX. Jamais convertis en CRLF, executables dans l'index.
+.githooks/* text eol=lf

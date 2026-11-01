@@ -3,13 +3,15 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-10-31) : Phase 1 livrée en local, Phase 2 quasi terminée.**
-> MVP découverte fonctionnel : accueil géolocalisé, liste filtrable, fiche + menu,
-> direction visuelle **MAQUIS**, photos de démonstration. Backend = API de
-> découverte + lien magique restaurateur ; **pas encore** de compte, panier,
+> **État réel (2026-11-01) : Phase 1 livrée en local, Phase 2 quasi terminée.**
+> MVP découverte fonctionnel : accueil géolocalisé, liste filtrable (cuisine, prix,
+> **menus à jour**, tri, pagination), fiche + menu, vrai 404 sur une fiche
+> inexistante, direction visuelle **MAQUIS**, photos de démonstration. Backend = API
+> de découverte + lien magique restaurateur ; **pas encore** de compte, panier,
 > commande ni paiement (ADR-012). CI rangée volontairement ; vérifications locales :
-> PHPUnit 32/32, E2E 5/5, Lighthouse mobile ≥ 90. Reste Phase 2 : écran de stats
-> restaurateur (attend le SDD propriétaire), preview/déploiement, vraies photos.
+> PHPUnit 33/33, E2E 13/13 (dont les 5 scénarios de la liste), Lighthouse mobile
+> ≥ 90. Reste Phase 2 : écran de stats restaurateur (attend le SDD propriétaire),
+> preview/déploiement, vraies photos.
 > Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
 
 ## Vision
@@ -62,6 +64,9 @@ pnpm --filter web dev    # Web : http://localhost:3000
 ```
 
 Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
+
+Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (garde-fou des
+tirets à l'étape de commit : `pre-commit` + `commit-msg`).
 
 ## Documentation (~8 docs suivis — ADR-009)
 

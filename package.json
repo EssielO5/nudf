@@ -8,7 +8,9 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "dev": "turbo run dev"
+    "dev": "turbo run dev",
+    "hooks": "node scripts/setup-git-hooks.mjs",
+    "test:hooks": "node --test scripts/check-no-dashes.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2"

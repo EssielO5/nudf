@@ -1,0 +1,175 @@
+import { expect, test } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+
+/**
+ * Lot réparations MVP (T2) : les 5 scénarios de la liste #7.
+ * Seam le plus haut : navigateur réel + API réelle (seed 12 restaurants).
+ * Prérequis : API sur :8000 et `next start` sur :3000.
+ */
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/** Cartes de la liste uniquement (le header et le footer sont hors `main`). */
+function cards(page: Page) {
+  return page.locator('main a[href*="/restaurants/"]');
+}
+
+interface ApiRestaurant {
+  name: string;
+  freshness_days: number | null;
+}
+
+interface ApiListResponse {
+  data: ApiRestaurant[];
+  meta: { total: number };
+}
+
+/** Liste renvoyée par l'API (contrat inchangé, cf. endpoints-v1.md §2). */
+async function apiList(
+  request: APIRequestContext,
+  query: string,
+): Promise<ApiListResponse> {
+  const response = await request.get(
+    `${API_URL}/api/v1/restaurants?${query}`,
+  );
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as ApiListResponse;
+}
+
+/** Libellé attendu du compteur (ICU fr : 0 et 1 au singulier). */
+function resultsLabel(total: number): string {
+  return total > 1
+    ? `${total} restaurants trouvés`
+    : `${total} restaurant trouvé`;
+}
+
+/** Nom de restaurant en RegExp littérale (accents et apostrophes compris). */
+function namePattern(name: string): RegExp {
+  return new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+}
+
+test("liste : filtre cuisine Béninoise (3 résultats)", async ({ page }) => {
+  await page.goto(
+    `/fr/restaurants?cuisine_type=${encodeURIComponent("Béninoise")}`,
+  );
+
+  await expect(page.getByRole("status")).toHaveText("3 restaurants trouvés");
+  await expect(page.getByRole("link", { name: /Le Palais Béninois/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Le Petit Baobab/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Chez Maman Bénin/ })).toBeVisible();
+});
+
+test("liste : filtre prix 1 puis état vide", async ({ page }) => {
+  await page.goto("/fr/restaurants?price_range=1");
+
+  await expect(page.getByRole("status")).toHaveText("3 restaurants trouvés");
+  await expect(page.getByRole("link", { name: /Le Burger Cotonou/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Le Maquis des Copains/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Le Petit Baobab/ })).toBeVisible();
+
+  // Combinaison sans résultat : aucune adresse japonaise à 1 / 4.
+  await page.goto(
+    `/fr/restaurants?price_range=1&cuisine_type=${encodeURIComponent("Japonaise")}`,
+  );
+
+  await expect(page.getByRole("status")).toHaveText("0 restaurant trouvé");
+  await expect(page.getByText("Aucun restaurant trouvé")).toBeVisible();
+  await expect(cards(page)).toHaveCount(0);
+});
+
+test("liste : filtre fraîcheur, total API et survie au changement de page", async ({
+  page,
+  request,
+}) => {
+  // Totaux et noms lus depuis l'API : indépendant de l'âge du seed.
+  const fresh = await apiList(request, "fresh=1&per_page=24");
+  const freshTotal = fresh.meta.total;
+  const all = await apiList(request, "per_page=24");
+  const stale = all.data.find(
+    (restaurant) =>
+      restaurant.freshness_days === null || restaurant.freshness_days > 7,
+  );
+  expect(stale).toBeDefined();
+
+  // 1) Filtre : page entière (24) pour prouver l'absence de tout non frais.
+  await page.goto("/fr/restaurants?per_page=24");
+  await page.getByRole("checkbox", { name: "Menus à jour" }).check();
+  await page.getByRole("button", { name: "Filtrer" }).click();
+
+  await expect(page).toHaveURL(/fresh=1/);
+  await expect(
+    page.getByRole("checkbox", { name: "Menus à jour" }),
+  ).toBeChecked();
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(freshTotal));
+  await expect(cards(page)).toHaveCount(freshTotal);
+
+  for (const restaurant of fresh.data) {
+    await expect(
+      page.getByRole("link", { name: namePattern(restaurant.name) }),
+    ).toBeVisible();
+  }
+  if (stale !== undefined) {
+    await expect(
+      page.getByRole("link", { name: namePattern(stale.name) }),
+    ).toHaveCount(0);
+  }
+
+  // 2) Le filtre survit à la pagination (per_page=1 force les pages).
+  test.skip(
+    freshTotal < 2,
+    "Seed avec moins de 2 menus frais : pagination fraîcheur impossible.",
+  );
+
+  await page.goto("/fr/restaurants?per_page=1&fresh=1");
+  const next = page.getByRole("link", { name: "Suivant" });
+  await expect(next).toHaveAttribute("href", /fresh=1/);
+  await expect(next).toHaveAttribute("href", /per_page=1/);
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(freshTotal));
+
+  await next.click();
+
+  await expect(page).toHaveURL(/fresh=1/);
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(freshTotal));
+  await expect(page.getByRole("link", { name: "Précédent" })).toBeVisible();
+});
+
+test("liste : tri par nom (Chez Maman Bénin en premier)", async ({ page }) => {
+  await page.goto("/fr/restaurants?sort=name");
+
+  await expect(cards(page).first()).toContainText("Chez Maman Bénin");
+});
+
+test("liste : pagination per_page=5 page=2", async ({ page, request }) => {
+  const all = await apiList(request, "per_page=24");
+  const total = all.meta.total;
+  const pages = Math.ceil(total / 5);
+
+  await page.goto("/fr/restaurants?per_page=5&page=2");
+
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(total));
+  await expect(cards(page)).toHaveCount(5);
+  await expect(
+    page.getByRole("navigation", { name: `Page 2 sur ${pages}` }),
+  ).toBeVisible();
+
+  const prev = page.getByRole("link", { name: "Précédent" });
+  await expect(prev).toBeVisible();
+  await expect(prev).toHaveAttribute("href", /per_page=5/);
+  await expect(page.getByRole("link", { name: "Suivant" })).toHaveAttribute(
+    "href",
+    /per_page=5/,
+  );
+
+  // Borne basse : per_page=0 est ramené à 1 (l'API refuserait 0).
+  await page.goto("/fr/restaurants?per_page=0");
+  await expect(cards(page)).toHaveCount(1);
+  await expect(
+    page.getByRole("navigation", { name: `Page 1 sur ${total}` }),
+  ).toBeVisible();
+
+  // Borne haute : le formulaire réutilise la taille effective (24, pas 999).
+  await page.goto("/fr/restaurants?per_page=999");
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL(/per_page=24/);
+});

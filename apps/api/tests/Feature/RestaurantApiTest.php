@@ -58,6 +58,22 @@ class RestaurantApiTest extends TestCase
             ->assertJsonCount(3, 'data');
     }
 
+    /**
+     * Régression 2026-10-31 : un GET nu (sans Content-Type JSON) perdait la
+     * traduction des params nus, donc le filtre était ignoré par le
+     * QueryBuilder (seul un vrai `fetch` est dans ce cas, pas `getJson`).
+     */
+    public function test_list_filters_with_naked_params_on_a_plain_get(): void
+    {
+        $this->get('/api/v1/restaurants?cuisine_type=Béninoise', ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('meta.total', 3);
+
+        $this->get('/api/v1/restaurants?price_range=1', ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('meta.total', 3);
+    }
+
     public function test_list_filters_by_city(): void
     {
         $this->getJson('/api/v1/restaurants?city=Cotonou')

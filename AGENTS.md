@@ -40,6 +40,8 @@ php artisan migrate                  # SANS fresh (consigne projet)
 php artisan db:seed
 # Base de test (une fois) : docker compose exec postgres psql -U nudutin -d postgres -c "CREATE DATABASE nudutin_test;"
 vendor/bin/phpunit                   # ou : php artisan test (base nudutin_test, cf. phpunit.xml)
+# Depuis le conteneur, phpunit.xml fixe DB_HOST=127.0.0.1 : forcer l'hôte compose.
+docker compose exec -e DB_HOST=postgres api vendor/bin/phpunit
 vendor/bin/pint                      # CI : vendor/bin/pint --test (dry-run)
 ```
 
@@ -98,6 +100,11 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 - **Données** : montants en centimes · `timestamps` + soft delete partout · index sur chaque FK ·
   migrations **additives uniquement** (jamais modifier une migration appliquée) ·
   géoloc utilisateur **jamais persistée** (ADR-002) · PostGIS : `ST_DWithin` + GiST + `geography`, tri KNN `<->`.
+- **Tirets interdits** : jamais de tiret cadratin ni demi-cadratin dans les
+  fichiers produits (points de code U+2014 et U+2013). Garde-fou :
+  `node scripts/setup-git-hooks.mjs` active `.githooks/` (pre-commit +
+  commit-msg). Les anciens docs peuvent encore en contenir ; le garde-fou
+  bloque les nouvelles lignes.
 - **Secrets** : aucun `.env` commité (cf. `.gitignore`, ADR-007b).
 
 ## 4. Où vivent les décisions et les tâches

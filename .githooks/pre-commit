@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node introuvable: garde-fou tirets impossible."
+  exit 1
+fi
+
+exec node scripts/check-no-dashes.mjs --staged

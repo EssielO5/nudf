@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Star } from "lucide-react";
-import {
-  MenuResponseSchema,
-  RestaurantDetailResponseSchema,
-} from "@nudf/shared-types";
-import { ApiClientError, apiGet } from "@/lib/api-client";
+import { ApiClientError } from "@/lib/api-client";
 import { formatDistance, formatPriceFcfa, priceRangeLabel } from "@/lib/format";
+import {
+  getRestaurantDetail,
+  getRestaurantMenu,
+} from "@/lib/restaurants";
 import { ContactLinks } from "@/components/contact-links";
 import { FreshnessBadge } from "@/components/freshness-badge";
 import { RestaurantVisual } from "@/components/restaurant-visual";
@@ -15,6 +15,10 @@ import { RestaurantVisual } from "@/components/restaurant-visual";
 interface RestaurantPageProps {
   params: { locale: string; slug: string };
 }
+
+// Une visite de fiche doit compter une vue (ADR-013) : rendu à la demande,
+// jamais servi depuis le cache de route.
+export const dynamic = "force-dynamic";
 
 const WEEK_DAYS = [
   "lundi",
@@ -32,9 +36,7 @@ export async function generateMetadata({
   let name = "Nùdutin";
   let description = "";
   try {
-    const detail = RestaurantDetailResponseSchema.parse(
-      await apiGet(`/restaurants/${params.slug}`),
-    );
+    const detail = await getRestaurantDetail(params.slug);
     name = detail.restaurant.name;
     description =
       detail.restaurant.description ??
@@ -60,22 +62,16 @@ export default async function RestaurantPage({
 }: RestaurantPageProps): Promise<React.JSX.Element> {
   const t = await getTranslations("Restaurants");
 
-  let detailRaw: unknown;
-  let menuRaw: unknown;
-  try {
-    [detailRaw, menuRaw] = await Promise.all([
-      apiGet(`/restaurants/${params.slug}`),
-      apiGet(`/restaurants/${params.slug}/menu`),
-    ]);
-  } catch (error) {
+  const [detail, menu] = await Promise.all([
+    getRestaurantDetail(params.slug),
+    getRestaurantMenu(params.slug),
+  ]).catch((error: unknown) => {
     if (error instanceof ApiClientError && error.status === 404) {
       notFound();
     }
     throw error;
-  }
+  });
 
-  const detail = RestaurantDetailResponseSchema.parse(detailRaw);
-  const menu = MenuResponseSchema.parse(menuRaw);
   const restaurant = detail.restaurant;
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",

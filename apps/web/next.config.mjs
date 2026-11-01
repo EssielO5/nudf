@@ -3,8 +3,10 @@ import withPwaInit from "@ducanh2912/next-pwa";
 
 const withPwa = withPwaInit({
   dest: "public",
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
+  // Pas de pré-chauffage du cache `pages` après chaque navigation : le script
+  // swe-worker refetchait la page ouverte et doublait les vues comptées
+  // (ADR-013). Le runtime `pages` en NetworkFirst cache déjà les visites.
+  cacheOnFrontEndNav: false,
   reloadOnOnline: true,
   disable: false,
   workboxOptions: {

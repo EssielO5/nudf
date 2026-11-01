@@ -4,6 +4,7 @@ import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { readPerPage } from "@/lib/pagination";
 
 const CUISINES = [
   "Béninoise",
@@ -18,8 +19,8 @@ const CUISINES = [
 ] as const;
 
 /**
- * Filtres de la liste (cuisine, prix, tri). Les params geo éventuels
- * (lat/lng/radius) sont conservés ; la page repart de 1.
+ * Filtres de la liste (cuisine, prix, tri, fraîcheur). Les params de contexte
+ * (geo, ville, per_page) sont conservés ; la page repart de 1.
  */
 export function RestaurantFilters(): React.JSX.Element {
   const t = useTranslations("Restaurants");
@@ -40,6 +41,13 @@ export function RestaurantFilters(): React.JSX.Element {
         next.set(key, value);
       }
     }
+
+    // Taille de page : on garde la valeur effective (bornée), pas le brut.
+    const perPage = searchParams.get("per_page");
+    if (perPage !== null) {
+      next.set("per_page", String(readPerPage(perPage)));
+    }
+
     for (const key of ["cuisine_type", "price_range", "sort"] as const) {
       const value = form.get(key);
       if (typeof value === "string" && value !== "") {

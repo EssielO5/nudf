@@ -60,7 +60,11 @@ class RestaurantController extends Controller
             }
         }
 
-        $restaurants = QueryBuilder::for($base)
+        // Le QueryBuilder doit lire le FormRequest (params nus traduits dans
+        // `filter[]`), pas la requête globale : un GET sans Content-Type JSON
+        // ne partage pas ses bags avec la requête du noyau (régression
+        // 2026-10-31, filtrée seulement pour les requêtes JSON avant).
+        $restaurants = QueryBuilder::for($base, $request)
             ->allowedFilters(
                 AllowedFilter::exact('cuisine_type'),
                 AllowedFilter::exact('price_range'),
