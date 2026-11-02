@@ -66,10 +66,15 @@ menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
+| GET | `/api/v1/r/{slug}` | 🔓 (URL signée, expiration 30 j) | - | `{ restaurant, categories: [ { category, dishes: [ dish, toggle_url ] } ], verify_url }` ; lecture seule, `views_count` jamais incrémenté ; 403 si signature invalide ou expirée, 404 si slug inconnu |
 | POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j) | - | `{ restaurant }` (`menu_updated_at` = maintenant) |
 | PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée) | - | `{ dish }` (`is_available` inversé) ; 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
 
-Signature invalide ou expirée → 403. Liens générés via `php artisan restaurant:link {slug}` (distribution manuelle, onboarding concierge).
+Signature invalide ou expirée → 403. Liens générés via `php artisan restaurant:link {slug}`
+(distribution manuelle, onboarding concierge) : la commande imprime une **URL web**
+`{FRONTEND_URL}/fr/r/{slug}?expires=…&signature=…`, jamais une URL API. La page web
+transmet `expires` et `signature` à la route de lecture ci-dessus ; `verify_url` et
+chaque `toggle_url` renvoyés par la lecture réutilisent la même expiration que le lien.
 
 ---
 

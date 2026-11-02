@@ -156,13 +156,6 @@ class RestaurantFreshnessTest extends TestCase
         );
     }
 
-    public function test_restaurant_link_command_prints_signed_url(): void
-    {
-        $exit = Artisan::call('restaurant:link', ['slug' => 'le-palais-beninois']);
-        $output = Artisan::output();
-
-        $this->assertSame(0, $exit);
-        $this->assertStringContainsString('/api/v1/r/verify/le-palais-beninois', $output);
-        $this->assertStringContainsString('signature=', $output);
-    }
+    // Le test de `restaurant:link` a bougé dans RestaurateurMagicLinkTest :
+    // la commande produit désormais une URL web, pas une URL API (cf. #33).
 }

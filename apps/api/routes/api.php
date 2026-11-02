@@ -21,6 +21,12 @@ Route::prefix('v1')->group(function (): void {
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,
 // sans compte. Liens générés via `php artisan restaurant:link {slug}`.
 Route::prefix('v1/r')->middleware('signed')->group(function (): void {
+    // Lecture de l'écran : renvoie le restaurant, le menu et les URLs
+    // d'action signées. Ne touche jamais `views_count` (cf. #33).
+    Route::get('{restaurant}', [RestaurateurController::class, 'show'])
+        ->where('restaurant', '[A-Za-z0-9\-]+')
+        ->name('api.v1.r.show');
+
     Route::post('verify/{restaurant}', [RestaurateurController::class, 'verifyToday'])
         ->where('restaurant', '[A-Za-z0-9\-]+')
         ->name('api.v1.r.verify');

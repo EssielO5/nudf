@@ -3,34 +3,34 @@
 namespace App\Console\Commands;
 
 use App\Models\Restaurant;
+use App\Services\MagicLinkGenerator;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\URL;
 
 class RestaurantLinkCommand extends Command
 {
     protected $signature = 'restaurant:link
         {slug : Slug du restaurant}
-        {--days=30 : Durée de validité en jours}';
+        {--days= : Durée de validité en jours (défaut configuré)}';
 
     protected $description = 'Génère un lien magique signé pour un restaurateur (ADR-010)';
 
-    public function handle(): int
+    public function handle(MagicLinkGenerator $links): int
     {
         $slug = $this->argument('slug');
+        $restaurant = Restaurant::where('slug', $slug)->first();
 
-        if (! Restaurant::where('slug', $slug)->exists()) {
+        if ($restaurant === null) {
             $this->error("Restaurant introuvable : {$slug}.");
 
             return self::FAILURE;
         }
 
-        $url = URL::signedRoute(
-            'api.v1.r.verify',
-            ['restaurant' => $slug],
-            now()->addDays((int) $this->option('days'))
-        );
+        $days = $this->option('days');
 
-        $this->line($url);
+        $this->line($links->webUrl(
+            $restaurant,
+            $links->expiresAt($days === null ? null : (int) $days),
+        ));
 
         return self::SUCCESS;
     }
