@@ -165,16 +165,14 @@ test("disponibilité : le toggle met à jour la fiche publique", async ({
     await expect(row).not.toContainText("Indisponible");
   }
 
-  // La lecture suivante reflète l'écriture, puis on remet le plat disponible
-  // pour laisser le seed propre.
+  // La lecture suivante reflète l'écriture, puis on remet le plat dans son état
+  // initial, quel qu'il soit : le seed n'est pas supposé disponible.
   await page.goto(magicLink());
   const restore = page.getByRole("switch", { name: /Lasagnes maison/ });
   await expect(restore).toHaveAttribute("aria-checked", String(!initial));
 
-  if (initial) {
-    await restore.click();
-    await expect(restore).toHaveAttribute("aria-checked", "true");
-  }
+  await restore.click();
+  await expect(restore).toHaveAttribute("aria-checked", String(initial));
 });
 
 test("toggle en échec : état d'attente puis retour à l'état précédent", async ({
