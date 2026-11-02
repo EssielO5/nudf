@@ -77,7 +77,10 @@ commande imprime une **URL web** `{FRONTEND_URL}/fr/r/{slug}?expires=…&signatu
 jamais une URL API. La page web transmet `expires` et `signature` à la route de lecture
 ci-dessus ; `verify_url` et chaque `toggle_url` renvoyés par la lecture réutilisent la
 même expiration que le lien. La route publique `GET /api/v1/restaurants/{slug}/menu`
-garde sa forme historique et n'expose jamais `toggle_url`.
+garde sa forme historique et n'expose jamais `toggle_url`. Les emails de relance
+J+7 et J+14 (`restaurants:remind-stale`) reprennent exactement la même URL web
+signée et la même expiration ; sans email propriétaire, aucun email n'est envoyé
+et la commande continue.
 
 ---
 

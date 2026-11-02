@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\MagicLink\MagicLinkGenerator;
 use App\Mail\MenuStaleReminder;
 use App\Models\Restaurant;
 use Illuminate\Console\Command;
@@ -14,20 +15,22 @@ class RemindStaleMenusCommand extends Command
 
     protected $description = 'Relance les restaurateurs aux menus non vérifiés (J+7 rappel, J+14 relance - ADR-010)';
 
-    public function handle(): int
+    public function handle(MagicLinkGenerator $links): int
     {
         $reminded = $this->remind(
             Restaurant::with('owner')->whereNotNull('menu_updated_at')
                 ->whereBetween('menu_updated_at', [now()->subDays(13), now()->subDays(7)])
                 ->get(),
-            'rappel'
+            'rappel',
+            $links
         );
 
         $urged = $this->remind(
             Restaurant::with('owner')->whereNotNull('menu_updated_at')
                 ->where('menu_updated_at', '<', now()->subDays(14))
                 ->get(),
-            'relance'
+            'relance',
+            $links
         );
 
         $this->info("Rappels envoyés : {$reminded} ; relances : {$urged}.");
@@ -38,16 +41,18 @@ class RemindStaleMenusCommand extends Command
     /**
      * @param  Collection<int, Restaurant>  $restaurants
      */
-    private function remind(Collection $restaurants, string $type): int
+    private function remind(Collection $restaurants, string $type, MagicLinkGenerator $links): int
     {
         $sent = 0;
 
         foreach ($restaurants as $restaurant) {
-            if ($restaurant->owner === null || $restaurant->owner->email === null) {
+            if ($restaurant->owner === null || blank($restaurant->owner->email)) {
                 continue;
             }
 
-            Mail::to($restaurant->owner->email)->send(new MenuStaleReminder($restaurant, $type));
+            Mail::to($restaurant->owner->email)->send(
+                new MenuStaleReminder($restaurant, $type, $links->webUrl($restaurant))
+            );
             $sent++;
         }
 

@@ -12,6 +12,7 @@ class MenuStaleReminder extends Mailable
     public function __construct(
         public readonly Restaurant $restaurant,
         public readonly string $reminderType,
+        public readonly string $magicLinkUrl,
     ) {}
 
     public function envelope(): Envelope
@@ -34,9 +35,11 @@ class MenuStaleReminder extends Mailable
 
         return new Content(htmlString: sprintf(
             '<p>Bonjour,</p><p>Votre menu <strong>%s</strong> n\'a pas été vérifié depuis %d jours. '
-            .'Un menu à jour attire plus de clients : prenez 2 minutes pour le vérifier.</p>',
+            .'Un menu à jour attire plus de clients : prenez 2 minutes pour le vérifier.</p>'
+            .'<p><a href="%s">Ouvrir mon espace restaurateur</a></p>',
             e($this->restaurant->name),
-            $days
+            $days,
+            e($this->magicLinkUrl)
         ));
     }
 }
