@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { RestaurantListResponseSchema } from "@nudf/shared-types";
 import { apiGet } from "@/lib/api-client";
 import { readPerPage } from "@/lib/pagination";
+import { firstQuery } from "@/lib/search-params";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { RestaurantCard } from "@/components/restaurant-card";
@@ -12,12 +13,6 @@ import { RestaurantFilters } from "@/components/restaurant-filters";
 interface RestaurantsPageProps {
   params: { locale: string };
   searchParams: Record<string, string | string[] | undefined>;
-}
-
-function first(
-  value: string | string[] | undefined,
-): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
 }
 
 // Données de découverte : toujours rendues à la demande (pas de prerender).
@@ -42,19 +37,19 @@ export default async function RestaurantsPage({
   searchParams,
 }: RestaurantsPageProps): Promise<React.JSX.Element> {
   const t = await getTranslations("Restaurants");
-  const perPage = readPerPage(first(searchParams.per_page));
+  const perPage = readPerPage(firstQuery(searchParams.per_page));
 
   const data = RestaurantListResponseSchema.parse(
     await apiGet("/restaurants", {
-      lat: first(searchParams.lat),
-      lng: first(searchParams.lng),
-      radius: first(searchParams.radius),
-      cuisine_type: first(searchParams.cuisine_type),
-      price_range: first(searchParams.price_range),
-      city: first(searchParams.city),
-      fresh: first(searchParams.fresh),
-      sort: first(searchParams.sort),
-      page: first(searchParams.page),
+      lat: firstQuery(searchParams.lat),
+      lng: firstQuery(searchParams.lng),
+      radius: firstQuery(searchParams.radius),
+      cuisine_type: firstQuery(searchParams.cuisine_type),
+      price_range: firstQuery(searchParams.price_range),
+      city: firstQuery(searchParams.city),
+      fresh: firstQuery(searchParams.fresh),
+      sort: firstQuery(searchParams.sort),
+      page: firstQuery(searchParams.page),
       per_page: perPage,
     }),
   );
@@ -62,7 +57,7 @@ export default async function RestaurantsPage({
   // Seuls les params réellement présents sont rejoués dans les liens ; la
   // taille de page est celle effectivement appliquée (bornée).
   const preserved: Record<string, string> = {};
-  if (first(searchParams.per_page) !== undefined) {
+  if (firstQuery(searchParams.per_page) !== undefined) {
     preserved.per_page = String(perPage);
   }
   for (const key of [
@@ -75,7 +70,7 @@ export default async function RestaurantsPage({
     "fresh",
     "sort",
   ] as const) {
-    const value = first(searchParams[key]);
+    const value = firstQuery(searchParams[key]);
     if (value !== undefined && value !== "") {
       preserved[key] = value;
     }

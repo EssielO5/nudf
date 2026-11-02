@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { RestaurateurScreenResponse } from "@nudf/shared-types";
 import { ApiClientError } from "@/lib/api-client";
 import { getRestaurateurScreen } from "@/lib/restaurateur";
+import { firstQuery } from "@/lib/search-params";
 import { RestaurateurLinkError } from "./restaurateur-link-error";
 import { RestaurateurScreen } from "./restaurateur-screen";
 
@@ -38,10 +39,6 @@ interface RestaurateurPageProps {
   searchParams: Record<string, string | string[] | undefined>;
 }
 
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
 /**
  * Écran restaurateur (#34), ouvert par le lien magique web produit par
  * `restaurant:link` : `/fr/r/{slug}?expires=…&signature=…`.
@@ -55,8 +52,8 @@ export default async function RestaurateurPage({
   params,
   searchParams,
 }: RestaurateurPageProps): Promise<React.JSX.Element> {
-  const expires = first(searchParams.expires);
-  const signature = first(searchParams.signature);
+  const expires = firstQuery(searchParams.expires);
+  const signature = firstQuery(searchParams.signature);
 
   if (expires === undefined || signature === undefined) {
     return <RestaurateurLinkError locale={params.locale} />;
