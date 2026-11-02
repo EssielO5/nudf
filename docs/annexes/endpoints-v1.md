@@ -66,15 +66,18 @@ menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/r/{slug}` | 🔓 (URL signée, expiration 30 j) | - | `{ restaurant, categories: [ { category, dishes: [ dish, toggle_url ] } ], verify_url }` ; lecture seule, `views_count` jamais incrémenté ; 403 si signature invalide ou expirée, 404 si slug inconnu |
-| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j) | - | `{ restaurant }` (`menu_updated_at` = maintenant) |
-| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée) | - | `{ dish }` (`is_available` inversé) ; 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
+| GET | `/api/v1/r/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant, categories: [ { category, dishes: [ dish, toggle_url ] } ], verify_url }` ; lecture seule, `views_count` jamais incrémenté ; `category` vaut `null` pour les plats sans catégorie existante (absente, supprimée ou rattachée à un autre restaurant), dans un bucket final ; 403 `AUTH_MAGIC_LINK_INVALID` si signature invalide, expirée ou sans `expires`, 404 `RESTAURANT_NOT_FOUND` si slug inconnu |
+| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant }` (`menu_updated_at` = maintenant) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu |
+| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ dish }` (`is_available` inversé) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu, 404 `DISH_NOT_FOUND` si plat inconnu, 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
 
-Signature invalide ou expirée → 403. Liens générés via `php artisan restaurant:link {slug}`
-(distribution manuelle, onboarding concierge) : la commande imprime une **URL web**
-`{FRONTEND_URL}/fr/r/{slug}?expires=…&signature=…`, jamais une URL API. La page web
-transmet `expires` et `signature` à la route de lecture ci-dessus ; `verify_url` et
-chaque `toggle_url` renvoyés par la lecture réutilisent la même expiration que le lien.
+Signature invalide, expirée ou sans `expires` → 403 `AUTH_MAGIC_LINK_INVALID` : un lien
+permanent n'est jamais accepté (ADR-010 fixe 30 jours). Liens générés via
+`php artisan restaurant:link {slug}` (distribution manuelle, onboarding concierge) : la
+commande imprime une **URL web** `{FRONTEND_URL}/fr/r/{slug}?expires=…&signature=…`,
+jamais une URL API. La page web transmet `expires` et `signature` à la route de lecture
+ci-dessus ; `verify_url` et chaque `toggle_url` renvoyés par la lecture réutilisent la
+même expiration que le lien. La route publique `GET /api/v1/restaurants/{slug}/menu`
+garde sa forme historique et n'expose jamais `toggle_url`.
 
 ---
 

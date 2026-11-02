@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Concerns\ResolvesRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ClickRequest;
 use App\Http\Requests\Api\V1\ListRestaurantsRequest;
-use App\Http\Resources\CategoryResource;
-use App\Http\Resources\DishResource;
+use App\Http\Resources\MenuResource;
 use App\Http\Resources\RestaurantResource;
 use App\Models\Restaurant;
 use App\QueryBuilder\Sorts\DistanceSort;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
@@ -18,6 +19,8 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class RestaurantController extends Controller
 {
+    use ResolvesRestaurant;
+
     public function index(ListRestaurantsRequest $request): JsonResponse
     {
         $geo = $request->hasGeo();
@@ -88,7 +91,7 @@ class RestaurantController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $restaurant = $this->findActive($slug);
+        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
 
         // Compteur dénormalisé (ADR-013) : UPDATE direct, sans toucher
         // `updated_at` (une vue n'est pas une modification).
@@ -101,39 +104,19 @@ class RestaurantController extends Controller
 
     public function click(ClickRequest $request, string $slug): JsonResponse
     {
-        $restaurant = $this->findActive($slug);
+        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
 
         DB::table('restaurants')->where('id', $restaurant->id)->increment('clicks_count');
 
         return response()->json(['ok' => true]);
     }
 
-    public function menu(string $slug): JsonResponse
+    public function menu(Request $request, string $slug): JsonResponse
     {
-        $categories = $this->findActive($slug)->categories()->with('dishes')->get();
+        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
 
         return response()->json([
-            'categories' => $categories->map(fn ($category) => [
-                'category' => new CategoryResource($category),
-                'dishes' => DishResource::collection($category->dishes),
-            ]),
+            'categories' => MenuResource::forPublic($restaurant, $request),
         ]);
-    }
-
-    private function findActive(string $slug): Restaurant
-    {
-        $restaurant = Restaurant::where('slug', $slug)->first();
-
-        if ($restaurant === null || ! $restaurant->is_active) {
-            abort(response()->json([
-                'error' => [
-                    'code' => 'RESTAURANT_NOT_FOUND',
-                    'message' => 'Restaurant introuvable.',
-                    'details' => [],
-                ],
-            ], 404));
-        }
-
-        return $restaurant;
     }
 }

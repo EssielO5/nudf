@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Dish;
+use App\Models\Restaurant;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
@@ -197,6 +199,44 @@ class RestaurantApiTest extends TestCase
         $prices = array_column(array_merge(...array_column($categories, 'dishes')), 'price');
         $this->assertContainsOnly('int', $prices);
         $this->assertGreaterThanOrEqual(0, min($prices));
+    }
+
+    public function test_menu_never_exposes_restaurateur_action_urls(): void
+    {
+        $response = $this->getJson('/api/v1/restaurants/le-palais-beninois/menu')->assertOk();
+
+        foreach ($response->json('categories') as $category) {
+            foreach ($category['dishes'] as $dish) {
+                $this->assertArrayNotHasKey('toggle_url', $dish);
+            }
+        }
+    }
+
+    public function test_menu_ignores_dishes_owned_by_another_restaurant(): void
+    {
+        $restaurant = Restaurant::where('slug', 'le-palais-beninois')->firstOrFail();
+        $category = $restaurant->categories()->firstOrFail();
+        $other = Restaurant::where('slug', '!=', 'le-palais-beninois')->firstOrFail();
+
+        $foreign = Dish::create([
+            'restaurant_id' => $other->id,
+            'category_id' => $category->id,
+            'name' => 'Plat étranger du menu public',
+            'price' => 1000,
+        ]);
+
+        try {
+            $response = $this->getJson('/api/v1/restaurants/le-palais-beninois/menu')->assertOk();
+
+            $ids = collect($response->json('categories'))
+                ->flatMap(fn ($category) => $category['dishes'])
+                ->pluck('id')
+                ->all();
+
+            $this->assertNotContains($foreign->id, $ids);
+        } finally {
+            $foreign->forceDelete();
+        }
     }
 
     public function test_menu_unknown_slug_returns_restaurant_not_found(): void

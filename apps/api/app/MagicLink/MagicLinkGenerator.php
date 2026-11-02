@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\MagicLink;
 
 use App\Models\Dish;
 use App\Models\Restaurant;
@@ -14,13 +14,16 @@ use Illuminate\Support\Facades\URL;
  * la signature et l'expiration de la route de lecture API, que la page
  * transmet ensuite à l'API. Réutilisé par `restaurant:link` et par les
  * emails de relance J+7 / J+14 (tickets #33 et #35).
+ *
+ * Les URLs d'action reçoivent un MagicLink, dont l'expiration n'est jamais
+ * nulle : aucun appelant ne peut fabriquer un lien permanent par erreur.
  */
 class MagicLinkGenerator
 {
     /**
      * Expiration par défaut : maintenant + `magic_link.days` jours.
      */
-    public function expiresAt(?int $days = null): CarbonInterface
+    public function defaultExpiresAt(?int $days = null): CarbonInterface
     {
         return now()->addDays($days ?? (int) config('magic_link.days', 30));
     }
@@ -29,44 +32,51 @@ class MagicLinkGenerator
      * URL web ouvrant l'écran du Restaurateur ; sa signature est celle de la
      * route de lecture, que la page transmet à l'API.
      */
-    public function webUrl(Restaurant $restaurant, ?CarbonInterface $expiresAt = null): string
+    public function webUrl(Restaurant $restaurant, ?int $days = null): string
     {
-        $query = (string) parse_url(
-            $this->readUrl($restaurant, $expiresAt ?? $this->expiresAt()),
-            PHP_URL_QUERY,
-        );
+        return $this->webUrlFor(new MagicLink($restaurant, $this->defaultExpiresAt($days)));
+    }
 
-        return sprintf('%s/fr/r/%s?%s', $this->webBaseUrl(), $restaurant->slug, $query);
+    private function webUrlFor(MagicLink $link): string
+    {
+        $query = (string) parse_url($this->readUrl($link), PHP_URL_QUERY);
+
+        return sprintf('%s/fr/r/%s?%s', $this->webBaseUrl(), $link->restaurant->slug, $query);
     }
 
     /**
      * URL signée de la route de lecture (GET /api/v1/r/{slug}).
      */
-    public function readUrl(Restaurant $restaurant, CarbonInterface $expiresAt): string
+    public function readUrl(MagicLink $link): string
     {
-        return URL::signedRoute('api.v1.r.show', ['restaurant' => $restaurant->slug], $expiresAt);
+        return URL::signedRoute(
+            'api.v1.r.show',
+            ['restaurant' => $link->restaurant->slug],
+            $link->expiresAt,
+        );
     }
 
     /**
      * URL signée confirmant le menu du jour (POST existant).
-     * L'expiration est exactement celle du lien de lecture : null si le lien
-     * n'en a pas (AC 5 du ticket #33).
      */
-    public function verifyUrl(Restaurant $restaurant, ?CarbonInterface $expiresAt): string
+    public function verifyUrl(MagicLink $link): string
     {
-        return URL::signedRoute('api.v1.r.verify', ['restaurant' => $restaurant->slug], $expiresAt);
+        return URL::signedRoute(
+            'api.v1.r.verify',
+            ['restaurant' => $link->restaurant->slug],
+            $link->expiresAt,
+        );
     }
 
     /**
      * URL signée basculant la disponibilité d'un plat (PATCH existant).
-     * L'expiration est exactement celle du lien de lecture (AC 5 du #33).
      */
-    public function toggleUrl(Restaurant $restaurant, Dish $dish, ?CarbonInterface $expiresAt): string
+    public function toggleUrl(MagicLink $link, Dish $dish): string
     {
         return URL::signedRoute('api.v1.r.toggle-dish', [
-            'restaurant' => $restaurant->slug,
+            'restaurant' => $link->restaurant->slug,
             'dish' => $dish->id,
-        ], $expiresAt);
+        ], $link->expiresAt);
     }
 
     private function webBaseUrl(): string

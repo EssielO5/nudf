@@ -40,6 +40,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `AUTH_LOGIN_RATE_LIMITED` | 429 | Trop de tentatives. Réessayez dans une minute. | 10 req/min (cf. ADR-007a §1) |
 | `AUTH_FORBIDDEN_ROLE` | 403 | Votre rôle ne vous autorise pas cette action. | |
 | `AUTH_ACCOUNT_BANNED` | 403 | Compte désactivé. Contactez le support. | |
+| `AUTH_FORBIDDEN` | 403 | Vous n'avez pas les droits requis pour cette action. | Mapping générique des 403 |
+| `AUTH_MAGIC_LINK_INVALID` | 403 | Lien invalide ou expiré. | Lien magique restaurateur (ADR-010) : signature absente, invalide, expirée ou sans `expires` |
 
 ---
 
@@ -218,7 +220,9 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `SERVICE_UNAVAILABLE` | 503 | Service temporairement indisponible. | |
 | `MAINTENANCE_MODE` | 503 | Maintenance en cours. | |
 | `ROUTE_NOT_FOUND` | 404 | Ressource introuvable. | |
+| `RESOURCE_NOT_FOUND` | 404 | Ressource introuvable. | Fallback générique quand aucun code de domaine ne s'applique |
 | `METHOD_NOT_ALLOWED` | 405 | Méthode non autorisée. | |
+| `HTTP_ERROR` | 4xx/5xx | Erreur HTTP. | Fallback générique des statuts non catalogués |
 
 ---
 

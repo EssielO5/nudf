@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\MagicLink\MagicLinkGenerator;
 use App\Models\Restaurant;
-use App\Services\MagicLinkGenerator;
 use Illuminate\Console\Command;
 
 class RestaurantLinkCommand extends Command
@@ -27,10 +27,7 @@ class RestaurantLinkCommand extends Command
 
         $days = $this->option('days');
 
-        $this->line($links->webUrl(
-            $restaurant,
-            $links->expiresAt($days === null ? null : (int) $days),
-        ));
+        $this->line($links->webUrl($restaurant, $days === null ? null : (int) $days));
 
         return self::SUCCESS;
     }

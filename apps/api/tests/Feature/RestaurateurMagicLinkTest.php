@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\MagicLink\MagicLink;
+use App\MagicLink\MagicLinkGenerator;
+use App\Models\Category;
+use App\Models\Dish;
 use App\Models\Restaurant;
-use App\Services\MagicLinkGenerator;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
@@ -59,14 +62,17 @@ class RestaurateurMagicLinkTest extends TestCase
     public function test_tampered_signature_on_read_is_forbidden(): void
     {
         $this->getJson('/api/v1/r/le-palais-beninois?expires=9999999999&signature=falsifiee')
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_MAGIC_LINK_INVALID');
     }
 
     public function test_expired_link_on_read_is_forbidden(): void
     {
         $url = URL::signedRoute('api.v1.r.show', ['restaurant' => self::SLUG], now()->subMinute());
 
-        $this->getJson($this->path($url))->assertForbidden();
+        $this->getJson($this->path($url))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_MAGIC_LINK_INVALID');
     }
 
     public function test_read_returns_signed_action_urls_with_the_link_expiration(): void
@@ -90,49 +96,257 @@ class RestaurateurMagicLinkTest extends TestCase
 
     public function test_read_action_urls_work_on_existing_endpoints(): void
     {
+        $restaurantId = (int) Restaurant::where('slug', self::SLUG)->value('id');
+        $originalMenuUpdatedAt = DB::table('restaurants')->where('id', $restaurantId)->value('menu_updated_at');
+
         // État connu : la base de test persiste entre les runs.
-        DB::table('restaurants')->where('slug', self::SLUG)
+        DB::table('restaurants')->where('id', $restaurantId)
             ->update(['menu_updated_at' => now()->subDays(2)]);
 
-        $response = $this->getJson($this->signedReadPath())->assertOk();
+        $dishId = null;
+        $originalAvailability = null;
 
-        $this->postJson($this->path((string) $response->json('verify_url')))
-            ->assertOk()
-            ->assertJsonPath('restaurant.slug', self::SLUG)
-            ->assertJsonPath('restaurant.freshness_days', 0);
+        try {
+            $response = $this->getJson($this->signedReadPath())->assertOk();
 
-        $dish = $this->dishes($response)->first();
-        $wasAvailable = (bool) $dish['is_available'];
+            $this->postJson($this->path((string) $response->json('verify_url')))
+                ->assertOk()
+                ->assertJsonPath('restaurant.slug', self::SLUG)
+                ->assertJsonPath('restaurant.freshness_days', 0);
 
-        $this->patchJson($this->path((string) $dish['toggle_url']))
-            ->assertOk()
-            ->assertJsonPath('dish.is_available', ! $wasAvailable);
+            $dish = $this->dishes($response)->first();
+            $dishId = (int) $dish['id'];
+            $originalAvailability = (bool) $dish['is_available'];
 
-        // On restaure l'état du seed pour ne pas perturber les autres tests.
-        $this->patchJson($this->path((string) $dish['toggle_url']))
-            ->assertOk()
-            ->assertJsonPath('dish.is_available', $wasAvailable);
+            $this->patchJson($this->path((string) $dish['toggle_url']))
+                ->assertOk()
+                ->assertJsonPath('dish.is_available', ! $originalAvailability);
+
+            // On restaure l'état du seed pour ne pas perturber les autres tests.
+            $this->patchJson($this->path((string) $dish['toggle_url']))
+                ->assertOk()
+                ->assertJsonPath('dish.is_available', $originalAvailability);
+        } finally {
+            if ($dishId !== null && $originalAvailability !== null) {
+                DB::table('dishes')->where('id', $dishId)
+                    ->update(['is_available' => $originalAvailability]);
+            }
+
+            DB::table('restaurants')->where('id', $restaurantId)
+                ->update(['menu_updated_at' => $originalMenuUpdatedAt]);
+        }
     }
 
-    public function test_read_link_without_expiration_yields_action_urls_without_expiration(): void
+    public function test_read_link_without_expiration_is_forbidden(): void
     {
-        // Un lien signé sans `expires` est valide : les URLs d'action doivent
-        // hériter de cette absence d'échéance, pas en fabriquer une (AC 5).
         $url = URL::signedRoute('api.v1.r.show', ['restaurant' => self::SLUG]);
-        $response = $this->getJson($this->path($url))->assertOk();
 
-        $verifyUrl = (string) $response->json('verify_url');
-        $this->assertNull($this->queryParam($verifyUrl, 'expires'));
-        $this->assertNotNull($this->queryParam($verifyUrl, 'signature'));
+        $this->getJson($this->path($url))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_MAGIC_LINK_INVALID');
+    }
 
-        foreach ($this->dishes($response) as $dish) {
-            $toggleUrl = (string) ($dish['toggle_url'] ?? null);
+    public function test_action_links_without_expiration_are_forbidden(): void
+    {
+        $dish = Restaurant::where('slug', self::SLUG)->firstOrFail()->dishes()->firstOrFail();
 
-            $this->assertNull($this->queryParam($toggleUrl, 'expires'));
-            $this->assertNotNull($this->queryParam($toggleUrl, 'signature'));
+        $this->postJson($this->path(URL::signedRoute('api.v1.r.verify', ['restaurant' => self::SLUG])))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_MAGIC_LINK_INVALID');
+
+        $this->patchJson($this->path(URL::signedRoute('api.v1.r.toggle-dish', [
+            'restaurant' => self::SLUG,
+            'dish' => $dish->id,
+        ])))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_MAGIC_LINK_INVALID');
+    }
+
+    public function test_read_unknown_slug_returns_restaurant_not_found(): void
+    {
+        $url = URL::signedRoute('api.v1.r.show', ['restaurant' => 'n-existe-pas'], now()->addDay());
+
+        $this->getJson($this->path($url))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+    }
+
+    public function test_verify_unknown_slug_returns_restaurant_not_found(): void
+    {
+        $url = URL::signedRoute('api.v1.r.verify', ['restaurant' => 'n-existe-pas'], now()->addDay());
+
+        $this->postJson($this->path($url))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+    }
+
+    public function test_toggle_unknown_dish_returns_dish_not_found(): void
+    {
+        $url = URL::signedRoute('api.v1.r.toggle-dish', [
+            'restaurant' => self::SLUG,
+            'dish' => 999999,
+        ], now()->addDay());
+
+        $this->patchJson($this->path($url))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'DISH_NOT_FOUND');
+    }
+
+    public function test_toggle_unknown_slug_returns_restaurant_not_found(): void
+    {
+        $dish = Restaurant::where('slug', self::SLUG)->firstOrFail()->dishes()->firstOrFail();
+
+        $url = URL::signedRoute('api.v1.r.toggle-dish', [
+            'restaurant' => 'n-existe-pas',
+            'dish' => $dish->id,
+        ], now()->addDay());
+
+        $this->patchJson($this->path($url))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+    }
+
+    public function test_read_includes_dishes_without_an_existing_category(): void
+    {
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+
+        $orphan = Dish::create([
+            'restaurant_id' => $restaurant->id,
+            'category_id' => null,
+            'name' => 'Plat sans catégorie de test',
+            'price' => 1000,
+        ]);
+
+        $expiresAt = now()->addDays(10);
+
+        try {
+            $response = $this->getJson($this->signedReadPath($expiresAt))->assertOk();
+
+            $payload = $this->dishPayload($response, $orphan->id);
+
+            $this->assertNotNull($payload, 'Le plat sans catégorie doit être renvoyé.');
+            $this->assertNotNull($this->queryParam((string) $payload['toggle_url'], 'signature'));
+            $this->assertSame(
+                $expiresAt->getTimestamp(),
+                (int) $this->queryParam((string) $payload['toggle_url'], 'expires'),
+            );
+
+            $bucket = collect($response->json('categories'))->last();
+            $this->assertNull($bucket['category']);
+            $this->assertContains($orphan->id, collect($bucket['dishes'])->pluck('id')->all());
+
+            $this->patchJson($this->path((string) $payload['toggle_url']))
+                ->assertOk()
+                ->assertJsonPath('dish.id', $orphan->id);
+        } finally {
+            $orphan->forceDelete();
         }
+    }
 
-        $this->postJson($this->path($verifyUrl))->assertOk();
+    public function test_read_includes_dishes_from_a_soft_deleted_category(): void
+    {
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+
+        $category = Category::create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'Catégorie supprimée de test',
+            'display_order' => 99,
+        ]);
+
+        $dish = Dish::create([
+            'restaurant_id' => $restaurant->id,
+            'category_id' => $category->id,
+            'name' => 'Plat de catégorie supprimée de test',
+            'price' => 1000,
+        ]);
+
+        $category->delete();
+        $expiresAt = now()->addDays(10);
+
+        try {
+            $response = $this->getJson($this->signedReadPath($expiresAt))->assertOk();
+
+            $payload = $this->dishPayload($response, $dish->id);
+
+            $this->assertNotNull($payload, 'Un plat de catégorie supprimée doit être renvoyé.');
+            $this->assertNotNull($this->queryParam((string) $payload['toggle_url'], 'signature'));
+            $this->assertSame(
+                $expiresAt->getTimestamp(),
+                (int) $this->queryParam((string) $payload['toggle_url'], 'expires'),
+            );
+
+            $bucket = collect($response->json('categories'))->last();
+            $this->assertNull($bucket['category']);
+            $this->assertContains($dish->id, collect($bucket['dishes'])->pluck('id')->all());
+
+            $this->patchJson($this->path((string) $payload['toggle_url']))
+                ->assertOk()
+                ->assertJsonPath('dish.id', $dish->id);
+        } finally {
+            $dish->forceDelete();
+            $category->forceDelete();
+        }
+    }
+
+    public function test_read_buckets_dishes_with_a_category_owned_by_another_restaurant(): void
+    {
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+        $other = Restaurant::where('slug', '!=', self::SLUG)->firstOrFail();
+
+        $foreignCategory = Category::create([
+            'restaurant_id' => $other->id,
+            'name' => 'Catégorie étrangère de test',
+            'display_order' => 99,
+        ]);
+
+        $dish = Dish::create([
+            'restaurant_id' => $restaurant->id,
+            'category_id' => $foreignCategory->id,
+            'name' => 'Plat avec catégorie étrangère de test',
+            'price' => 1000,
+        ]);
+
+        try {
+            $response = $this->getJson($this->signedReadPath())->assertOk();
+
+            $payload = $this->dishPayload($response, $dish->id);
+
+            $this->assertNotNull($payload);
+            $this->assertNotNull($this->queryParam((string) $payload['toggle_url'], 'signature'));
+
+            $bucket = collect($response->json('categories'))->last();
+            $this->assertNull($bucket['category']);
+            $this->assertContains($dish->id, collect($bucket['dishes'])->pluck('id')->all());
+
+            $this->patchJson($this->path((string) $payload['toggle_url']))
+                ->assertOk()
+                ->assertJsonPath('dish.id', $dish->id);
+        } finally {
+            $dish->forceDelete();
+            $foreignCategory->forceDelete();
+        }
+    }
+
+    public function test_read_ignores_dishes_owned_by_another_restaurant(): void
+    {
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+        $category = $restaurant->categories()->firstOrFail();
+        $other = Restaurant::where('slug', '!=', self::SLUG)->firstOrFail();
+
+        $foreign = Dish::create([
+            'restaurant_id' => $other->id,
+            'category_id' => $category->id,
+            'name' => 'Plat étranger de test',
+            'price' => 1000,
+        ]);
+
+        try {
+            $response = $this->getJson($this->signedReadPath())->assertOk();
+
+            $this->assertNull($this->dishPayload($response, $foreign->id));
+        } finally {
+            $foreign->forceDelete();
+        }
     }
 
     public function test_link_generator_is_reusable_outside_the_command(): void
@@ -141,9 +355,22 @@ class RestaurateurMagicLinkTest extends TestCase
         $url = app(MagicLinkGenerator::class)->webUrl($restaurant);
 
         $this->assertStringStartsWith($this->webPrefix(), $url);
+        $this->assertNotNull($this->queryParam($url, 'expires'));
 
         // La page web transmet expires + signature à la route de lecture.
         $this->assertWebUrlOpensRead($url);
+    }
+
+    public function test_generated_action_urls_always_carry_an_expiration(): void
+    {
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+        $dish = $restaurant->dishes()->firstOrFail();
+        $links = app(MagicLinkGenerator::class);
+        $link = new MagicLink($restaurant, $links->defaultExpiresAt());
+
+        $this->assertNotNull($this->queryParam($links->readUrl($link), 'expires'));
+        $this->assertNotNull($this->queryParam($links->verifyUrl($link), 'expires'));
+        $this->assertNotNull($this->queryParam($links->toggleUrl($link, $dish), 'expires'));
     }
 
     public function test_restaurant_link_command_prints_a_web_url(): void
@@ -206,5 +433,13 @@ class RestaurateurMagicLinkTest extends TestCase
         return collect($response->json('categories'))->flatMap(
             fn ($category) => $category['dishes'],
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function dishPayload(TestResponse $response, int $dishId): ?array
+    {
+        return $this->dishes($response)->firstWhere('id', $dishId);
     }
 }

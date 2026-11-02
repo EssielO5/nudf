@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
+use App\Http\Middleware\RequireMagicLinkExpiration;
 use Illuminate\Support\Facades\Route;
 
 // API publique v1 - découverte (contrat : docs/annexes/endpoints-v1.md).
@@ -20,7 +21,7 @@ Route::prefix('v1')->group(function (): void {
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,
 // sans compte. Liens générés via `php artisan restaurant:link {slug}`.
-Route::prefix('v1/r')->middleware('signed')->group(function (): void {
+Route::prefix('v1/r')->middleware(['signed', RequireMagicLinkExpiration::class])->group(function (): void {
     // Lecture de l'écran : renvoie le restaurant, le menu et les URLs
     // d'action signées. Ne touche jamais `views_count` (cf. #33).
     Route::get('{restaurant}', [RestaurateurController::class, 'show'])
