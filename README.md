@@ -9,9 +9,9 @@ Marché pilote : Cotonou.
 > inexistante, direction visuelle **MAQUIS**, photos de démonstration. Backend = API
 > de découverte + lien magique restaurateur ; **pas encore** de compte, panier,
 > commande ni paiement (ADR-012). CI rangée volontairement ; vérifications locales :
-> PHPUnit 33/33, E2E 13/13 (dont les 5 scénarios de la liste), Lighthouse mobile
-> ≥ 90. Reste Phase 2 : écran de stats restaurateur (attend le SDD propriétaire),
-> preview/déploiement, vraies photos.
+> PHPUnit 58/58, E2E 26/26 (dont 6 scénarios restaurateur), Lighthouse mobile
+> ≥ 90. Reste du lot restaurateur : finition mobile et accessibilité (#36) ;
+> puis preview/déploiement et vraies photos.
 > Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
 
 ## Vision

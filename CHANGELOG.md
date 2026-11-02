@@ -15,6 +15,37 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Écran restaurateur (#34)
+
+### Contexte
+Le lien magique (#33) savait lire le restaurant et fournir les URLs d'action,
+mais le Restaurateur n'avait pas d'écran. #34 livre la page mobile-first
+`/fr/r/{slug}`, sans compte ni dashboard : deux totaux, confirmation du menu,
+bascule de disponibilité par plat et lien vers la fiche publique.
+
+### Ajouté
+- Page `/fr/r/{slug}` ouverte par le vrai lien signé : restaurant, fraîcheur,
+  « Vues de la fiche », « Clics vers le contact », catégories et plats réels.
+- Confirmation du menu : `POST` de l'URL signée, fraîcheur mise à jour et
+  « Vérifié aujourd'hui » affiché sans rechargement.
+- Toggle de disponibilité par plat (`role="switch"`, état textuel, attente,
+  retour à l'état précédent et message d'erreur en cas d'échec).
+- Lien « Voir ma fiche publique » vers `/fr/restaurants/{slug}`.
+- États honnêtes : lien invalide ou expiré sans donnée du restaurant, échec
+  réseau avec nouvelle tentative.
+- `noindex`, `no-referrer`, `no-store` et `X-Robots-Tag` sur la page.
+- Schémas Zod partagés pour la lecture et les réponses d'action.
+- E2E `restaurateur.spec.ts` : 6 scénarios sur un vrai lien produit par
+  `restaurant:link`.
+
+### Vérifié
+- Playwright 26/26 (6 nouveaux scénarios restaurateur), Vitest 38/38,
+  `tsc --noEmit`, ESLint 0 warning, `next build` vert.
+- PHPUnit 58/58 (271 assertions) et Pint PASS (91 fichiers), API inchangée.
+- Aucun tiret cadratin ni demi-cadratin.
+
+---
+
 ## [Non publié] : Accueil vivant, finition carnet de quartier (#30, #31)
 
 ### Contexte

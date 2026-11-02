@@ -9,8 +9,19 @@ const withPwa = withPwaInit({
   cacheOnFrontEndNav: false,
   reloadOnOnline: true,
   disable: false,
+  // Les règles ci-dessous passent avant les règles par défaut (pages, RSC).
+  extendDefaultRuntimeCaching: true,
   workboxOptions: {
     disableDevLogs: true,
+    runtimeCaching: [
+      {
+        // Le lien magique est un secret porteur : le service worker ne doit
+        // jamais conserver l'écran restaurateur ni son payload RSC, même en
+        // NetworkFirst (le cache HTTP no-store ne suffit pas à Workbox).
+        urlPattern: /^\w+:\/\/[^/]+\/(?:fr|en)\/r\//,
+        handler: "NetworkOnly",
+      },
+    ],
   },
 });
 
@@ -23,6 +34,23 @@ const nextConfig = {
     // Évite les candidats 3840px inutiles (et le 400 du service worker) :
     // les photos sources font 1200-1800 px de large.
     deviceSizes: [390, 640, 768, 1024, 1280, 1440, 1600],
+  },
+  /**
+   * Écran restaurateur (#34) : le lien magique est un secret porteur. La page
+   * n'est ni mise en cache, ni indexée, et ne transmet jamais l'URL signée en
+   * referrer (ADR-010, US 27 et 40).
+   */
+  async headers() {
+    return [
+      {
+        source: "/:locale(fr|en)/r/:slug",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+    ];
   },
 };
 

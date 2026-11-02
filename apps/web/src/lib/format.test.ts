@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { OpeningHours } from "@nudf/shared-types";
 import {
   formatAddress,
+  formatCount,
   formatHour,
   formatTodayHours,
+  formatVerificationDate,
 } from "@/lib/format";
 
 /** Dimanche 1er novembre 2026, 11 h à Cotonou (UTC+1, sans heure d'été). */
@@ -119,5 +121,24 @@ describe("formatTodayHours", () => {
     };
 
     expect(formatTodayHours(partial, SUNDAY_NOON)).toBeNull();
+  });
+});
+
+describe("formatCount", () => {
+  it("garde zéro et sépare les milliers", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(1234)).toMatch(/^1[\s\u00a0\u202f]234$/);
+  });
+});
+
+describe("formatVerificationDate", () => {
+  it("affiche la date au jour près à Cotonou", () => {
+    expect(formatVerificationDate("2026-10-29T15:22:12.000000Z")).toBe(
+      "29 octobre 2026",
+    );
+  });
+
+  it("ne rend rien pour une date illisible", () => {
+    expect(formatVerificationDate("pas une date")).toBe("");
   });
 });

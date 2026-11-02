@@ -110,6 +110,27 @@ export function formatPriceFcfa(centimes: number): string {
   return `${new Intl.NumberFormat("fr-FR").format(centimes / 100)} FCFA`;
 }
 
+/** Entier brut lisible en français : "1 234" (vues, clics). */
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat("fr-FR").format(value);
+}
+
+/**
+ * Date de dernière vérification, au jour près à Cotonou : "29 octobre 2026".
+ * Une date illisible est rendue vide pour que l'appelant n'invente rien.
+ */
+export function formatVerificationDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "long",
+    timeZone: "Africa/Porto-Novo",
+  }).format(date);
+}
+
 /** Gamme de prix 1..4 → "●●○○" accessible. */
 export function priceRangeLabel(range: string | null): string {
   const level = range === null ? 0 : Number.parseInt(range, 10);

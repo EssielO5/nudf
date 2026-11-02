@@ -18,6 +18,25 @@ export class ApiClientError extends Error {
 export type QueryParams = Record<string, string | number | undefined>;
 
 /**
+ * Transforme une réponse d'erreur API en `ApiClientError`, avec le format
+ * uniforme de `docs/annexes/error-codes.md`. Partagé par les lectures et les
+ * écritures du lien magique.
+ */
+export function apiErrorFrom(
+  response: Response,
+  data: unknown,
+): ApiClientError {
+  const parsed = ApiErrorSchema.safeParse(data);
+
+  return new ApiClientError(
+    response.status,
+    parsed.success ? parsed.data.error.code : "HTTP_ERROR",
+    parsed.success ? parsed.data.error.message : `Erreur ${response.status}`,
+    parsed.success ? parsed.data.error.details : null,
+  );
+}
+
+/**
  * GET JSON typé depuis l'API Laravel. Les pages serveur valident la réponse
  * avec les schémas Zod de `@nudf/shared-types` (contrat unique).
  */
@@ -38,13 +57,7 @@ export async function apiGet(
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const parsed = ApiErrorSchema.safeParse(data);
-    throw new ApiClientError(
-      response.status,
-      parsed.success ? parsed.data.error.code : "HTTP_ERROR",
-      parsed.success ? parsed.data.error.message : `Erreur ${response.status}`,
-      parsed.success ? parsed.data.error.details : null,
-    );
+    throw apiErrorFrom(response, data);
   }
 
   return data;

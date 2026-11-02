@@ -161,6 +161,27 @@ npx -y lighthouse@13.5.0 http://localhost:3000/fr --locale=fr-FR --output=json -
 
 ---
 
+## Écran restaurateur
+
+`src/app/[locale]/r/[slug]/page.tsx` ouvre l'espace du Restaurateur depuis le
+lien magique signé (`restaurant:link` produit
+`/fr/r/{slug}?expires=...&signature=...`). La page transmet la signature à
+`GET /api/v1/r/{slug}` : cette lecture ne touche jamais `views_count`, puis
+affiche les deux compteurs, la fraîcheur, les catégories et les plats réels.
+Les écritures utilisent uniquement les URLs signées renvoyées par la lecture :
+
+- confirmation du menu : `POST` de `verify_url` ;
+- disponibilité : `PATCH` du `toggle_url` de chaque plat ;
+- lien invalide ou expiré : état d'erreur sans donnée du restaurant ;
+- aucun cache de route, `noindex` et `no-referrer`.
+
+E2E : `e2e/restaurateur.spec.ts` génère un vrai lien via
+`docker compose exec -T api php artisan restaurant:link`, puis couvre l'écran,
+la confirmation, le toggle, l'échec de toggle, le lien invalide et le mobile
+360 px.
+
+---
+
 ## Conventions
 
 - **TypeScript strict** : `noUncheckedIndexedAccess` activé - accès à un index d'array retourne `T | undefined` et doit être narrowé.

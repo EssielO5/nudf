@@ -92,6 +92,47 @@ export const MenuResponseSchema = z.object({
 });
 export type MenuResponse = z.infer<typeof MenuResponseSchema>;
 
+/**
+ * Écran restaurateur (lien magique signé, ADR-010). La route de lecture renvoie
+ * le menu complet et les URLs d'action signées ; `category` vaut `null` pour le
+ * bucket final des plats sans catégorie existante.
+ */
+export const RestaurateurDishSchema = DishSchema.extend({
+  toggle_url: z.string(),
+});
+export type RestaurateurDish = z.infer<typeof RestaurateurDishSchema>;
+
+export const RestaurateurMenuCategorySchema = z.object({
+  category: CategorySchema.nullable(),
+  dishes: z.array(RestaurateurDishSchema),
+});
+export type RestaurateurMenuCategory = z.infer<
+  typeof RestaurateurMenuCategorySchema
+>;
+
+export const RestaurateurScreenResponseSchema = z.object({
+  restaurant: RestaurantSchema,
+  categories: z.array(RestaurateurMenuCategorySchema),
+  verify_url: z.string(),
+});
+export type RestaurateurScreenResponse = z.infer<
+  typeof RestaurateurScreenResponseSchema
+>;
+
+export const RestaurateurVerifyResponseSchema = z.object({
+  restaurant: RestaurantSchema,
+});
+export type RestaurateurVerifyResponse = z.infer<
+  typeof RestaurateurVerifyResponseSchema
+>;
+
+export const RestaurateurDishResponseSchema = z.object({
+  dish: DishSchema,
+});
+export type RestaurateurDishResponse = z.infer<
+  typeof RestaurateurDishResponseSchema
+>;
+
 export const ApiErrorSchema = z.object({
   error: z.object({
     code: z.string(),
