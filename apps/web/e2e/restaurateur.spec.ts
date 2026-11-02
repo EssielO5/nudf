@@ -16,8 +16,11 @@ import { expect, test } from "@playwright/test";
 const SLUG = "pasta-paradise";
 const NAME = "Pasta Paradise";
 
-/** Le lien est identique pour tout le fichier : une seule génération. */
-let cachedLink: string | null = null;
+/**
+ * Un lien par échéance demandée : une seule génération de chacun pour tout le
+ * fichier. `-1` jour produit un vrai lien signé déjà expiré.
+ */
+const cachedLinks = new Map<string, string>();
 
 /** Racine du monorepo, que le test soit lancé depuis `apps/web` ou la racine. */
 function repoRoot(): string {
@@ -36,16 +39,31 @@ function repoRoot(): string {
   }
 }
 
-function magicLink(): string {
-  if (cachedLink !== null) {
-    return cachedLink;
+function magicLink(days?: number): string {
+  const key = days === undefined ? "default" : String(days);
+  const cached = cachedLinks.get(key);
+  if (cached !== undefined) {
+    return cached;
   }
 
-  const output = execFileSync(
-    "docker",
-    ["compose", "exec", "-T", "api", "php", "artisan", "restaurant:link", SLUG],
-    { cwd: repoRoot(), encoding: "utf8" },
-  ).trim();
+  const args = [
+    "compose",
+    "exec",
+    "-T",
+    "api",
+    "php",
+    "artisan",
+    "restaurant:link",
+    SLUG,
+  ];
+  if (days !== undefined) {
+    args.push(`--days=${days}`);
+  }
+
+  const output = execFileSync("docker", args, {
+    cwd: repoRoot(),
+    encoding: "utf8",
+  }).trim();
 
   if (!output.startsWith("http")) {
     throw new Error(
@@ -53,7 +71,8 @@ function magicLink(): string {
     );
   }
 
-  cachedLink = output;
+  cachedLinks.set(key, output);
+
   return output;
 }
 
@@ -190,7 +209,22 @@ test("toggle en échec : état d'attente puis retour à l'état précédent", as
   await expect(toggle).toHaveAttribute("aria-checked", initial ?? "");
 });
 
-test("lien expiré ou invalide : état d'erreur sans donnée du restaurant", async ({
+test("lien expiré : état d'erreur sans donnée du restaurant", async ({
+  page,
+}) => {
+  // Lien réellement signé par `restaurant:link`, dont l'échéance est passée.
+  await page.goto(magicLink(-1));
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Lien expiré ou invalide" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Confirmer le menu" }),
+  ).toHaveCount(0);
+  await expect(page.getByText(NAME)).toHaveCount(0);
+});
+
+test("lien invalide : état d'erreur sans donnée du restaurant", async ({
   page,
 }) => {
   const url = new URL(magicLink());
