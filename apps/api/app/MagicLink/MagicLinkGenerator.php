@@ -32,9 +32,9 @@ class MagicLinkGenerator
      * URL web ouvrant l'écran du Restaurateur ; sa signature est celle de la
      * route de lecture, que la page transmet à l'API.
      */
-    public function webUrl(Restaurant $restaurant, ?int $days = null): string
+    public function webUrl(Restaurant $restaurant, ?int $expiresInDays = null): string
     {
-        return $this->webUrlFor(new MagicLink($restaurant, $this->defaultExpiresAt($days)));
+        return $this->webUrlFor(new MagicLink($restaurant, $this->defaultExpiresAt($expiresInDays)));
     }
 
     private function webUrlFor(MagicLink $link): string

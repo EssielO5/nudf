@@ -13,18 +13,14 @@ use App\Models\Restaurant;
  */
 trait ResolvesRestaurant
 {
+    use AbortsWithErrorCode;
+
     protected function findRestaurantOrFail(string $slug, bool $activeOnly = false): Restaurant
     {
         $restaurant = Restaurant::where('slug', $slug)->first();
 
         if ($restaurant === null || ($activeOnly && ! $restaurant->is_active)) {
-            abort(response()->json([
-                'error' => [
-                    'code' => 'RESTAURANT_NOT_FOUND',
-                    'message' => 'Restaurant introuvable.',
-                    'details' => [],
-                ],
-            ], 404));
+            $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
         }
 
         return $restaurant;

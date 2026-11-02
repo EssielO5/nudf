@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Concerns\ResolvesRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DishResource;
-use App\Http\Resources\MenuResource;
+use App\Http\Resources\MenuAssembler;
 use App\Http\Resources\RestaurantResource;
 use App\MagicLink\MagicLink;
 use App\MagicLink\MagicLinkGenerator;
@@ -32,7 +32,7 @@ class RestaurateurController extends Controller
 
         return response()->json([
             'restaurant' => new RestaurantResource($model),
-            'categories' => MenuResource::forRestaurateur(
+            'categories' => MenuAssembler::forRestaurateur(
                 $model,
                 $request,
                 fn (Dish $dish): array => [
@@ -61,23 +61,15 @@ class RestaurateurController extends Controller
         $dishModel = Dish::find($dish);
 
         if ($dishModel === null) {
-            abort(response()->json([
-                'error' => [
-                    'code' => 'DISH_NOT_FOUND',
-                    'message' => 'Plat introuvable.',
-                    'details' => [],
-                ],
-            ], 404));
+            $this->abortWithErrorCode('DISH_NOT_FOUND', 'Plat introuvable.', 404);
         }
 
         if ($dishModel->restaurant_id !== $model->id) {
-            return response()->json([
-                'error' => [
-                    'code' => 'DISH_NOT_OWNED_BY_RESTAURANT',
-                    'message' => 'Ce plat n\'appartient pas à ce restaurant.',
-                    'details' => [],
-                ],
-            ], 422);
+            $this->abortWithErrorCode(
+                'DISH_NOT_OWNED_BY_RESTAURANT',
+                'Ce plat n\'appartient pas à ce restaurant.',
+                422,
+            );
         }
 
         $dishModel->is_available = ! $dishModel->is_available;

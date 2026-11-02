@@ -6,7 +6,7 @@ use App\Http\Controllers\Concerns\ResolvesRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ClickRequest;
 use App\Http\Requests\Api\V1\ListRestaurantsRequest;
-use App\Http\Resources\MenuResource;
+use App\Http\Resources\MenuAssembler;
 use App\Http\Resources\RestaurantResource;
 use App\Models\Restaurant;
 use App\QueryBuilder\Sorts\DistanceSort;
@@ -116,7 +116,7 @@ class RestaurantController extends Controller
         $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
 
         return response()->json([
-            'categories' => MenuResource::forPublic($restaurant, $request),
+            'categories' => MenuAssembler::forPublic($restaurant, $request),
         ]);
     }
 }

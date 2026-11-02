@@ -115,17 +115,20 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
             $status = $e->getStatusCode();
-            $code = match (true) {
-                $e instanceof InvalidSignatureException => 'AUTH_MAGIC_LINK_INVALID',
-                $status === 403 => 'AUTH_FORBIDDEN',
-                $status === 404 => 'RESOURCE_NOT_FOUND',
-                $status === 405 => 'METHOD_NOT_ALLOWED',
-                $status === 429 => 'RATE_LIMITED',
-                default => 'HTTP_ERROR',
-            };
-            $message = $e instanceof InvalidSignatureException
-                ? 'Lien invalide ou expiré.'
-                : ($e->getMessage() ?: 'Erreur HTTP.');
+
+            if ($e instanceof InvalidSignatureException) {
+                $code = 'AUTH_MAGIC_LINK_INVALID';
+                $message = 'Lien invalide ou expiré.';
+            } else {
+                $code = match ($status) {
+                    403 => 'AUTH_FORBIDDEN',
+                    404 => 'RESOURCE_NOT_FOUND',
+                    405 => 'METHOD_NOT_ALLOWED',
+                    429 => 'RATE_LIMITED',
+                    default => 'HTTP_ERROR',
+                };
+                $message = $e->getMessage() ?: 'Erreur HTTP.';
+            }
 
             return response()->json([
                 'error' => [

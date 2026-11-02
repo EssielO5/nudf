@@ -9,15 +9,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * Assemble le menu d'un restaurant (catégories et plats).
+ * Assembleur statique du menu d'un restaurant (catégories et plats).
  *
- * Partagé par la fiche publique et l'écran restaurateur (ticket #33) : le
- * second ajoute une URL d'action par plat et inclut les plats dont la
- * catégorie est absente, supprimée ou rattachée à un autre restaurant. La
+ * Ce n'est pas une ressource Illuminate : aucun `toArray()` ni enveloppe
+ * `data`. Partagé par la fiche publique et l'écran restaurateur (ticket
+ * #33) : le second ajoute une URL d'action par plat et inclut les plats dont
+ * la catégorie est absente, supprimée ou rattachée à un autre restaurant. La
  * fiche publique conserve exactement sa forme historique et n'expose jamais
  * `toggle_url`.
  */
-final class MenuResource
+final class MenuAssembler
 {
     /**
      * Menu public : catégories non supprimées et plats du restaurant, sans action.
