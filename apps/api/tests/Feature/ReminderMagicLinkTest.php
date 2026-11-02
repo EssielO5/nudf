@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Mail\MenuStaleReminder;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -62,6 +65,7 @@ class ReminderMagicLinkTest extends TestCase
         $this->assertStringStartsWith($this->webPrefix(self::SLUG), $link);
         $this->assertNotNull($this->queryParam($link, 'expires'));
         $this->assertNotNull($this->queryParam($link, 'signature'));
+        $this->assertStringNotContainsString('/api/v1/r/', $link);
 
         $this->assertLinkOpensTheRestaurateurScreen($link);
     }
@@ -74,12 +78,23 @@ class ReminderMagicLinkTest extends TestCase
 
         Artisan::call('restaurants:remind-stale');
 
+        $after = now()->getTimestamp();
+
         $link = $this->magicLinkIn($this->sentReminder('rappel', self::SLUG));
         $expires = (int) $this->queryParam($link, 'expires');
+        $lifetime = (int) config('magic_link.days') * 86400;
 
-        $this->assertSame(
-            (int) config('magic_link.days'),
-            (int) round(($expires - $before) / 86400),
+        // URL::signedRoute fige l'expiration à la seconde : la génération a lieu
+        // entre $before et $after, donc l'expiration tombe dans cette fenêtre
+        // étroite (aucun arrondi au jour).
+        $this->assertGreaterThanOrEqual(
+            $before + $lifetime,
+            $expires,
+            'L’expiration de la relance doit être la durée du lien magique.',
+        );
+        $this->assertLessThanOrEqual(
+            $after + $lifetime,
+            $expires,
             'L’expiration de la relance doit être la durée du lien magique.',
         );
     }
@@ -103,6 +118,43 @@ class ReminderMagicLinkTest extends TestCase
             $this->assertSame(self::SLUG, $this->sentReminder('rappel', self::SLUG)->restaurant->slug);
         } finally {
             DB::table('users')->where('id', $ownerId)->update(['email' => $originalEmail]);
+        }
+    }
+
+    /**
+     * AC 5 : un restaurant sans propriétaire (relation `owner` nulle) est
+     * ignoré sans faire échouer la commande. Le schéma impose owner_id NOT NULL :
+     * un propriétaire devenu indisponible est simulé par un scope global, retiré
+     * en fin de test.
+     */
+    public function test_restaurant_without_owner_does_not_break_the_reminder_command(): void
+    {
+        $this->staleSince(self::SLUG, 8);
+        $this->staleSince('pasta-paradise', 15);
+
+        $ownerId = DB::table('restaurants')->where('slug', 'pasta-paradise')->value('owner_id');
+
+        User::addGlobalScope(
+            'without_owner',
+            fn (Builder $query) => $query->whereKeyNot($ownerId),
+        );
+
+        try {
+            $this->assertNull(
+                Restaurant::with('owner')->where('slug', 'pasta-paradise')->firstOrFail()->owner,
+                'Le restaurant doit bien être vu sans propriétaire.',
+            );
+
+            $exit = Artisan::call('restaurants:remind-stale');
+
+            $this->assertSame(0, $exit);
+            $this->assertSame('Rappels envoyés : 1 ; relances : 0.', trim(Artisan::output()));
+            $this->assertSame(1, $this->reminderCount());
+            $this->assertSame(self::SLUG, $this->sentReminder('rappel', self::SLUG)->restaurant->slug);
+        } finally {
+            // Les scopes globaux sont statiques et partagés par tous les modèles :
+            // les vider pour ne pas fuir dans les autres tests.
+            User::clearBootedModels();
         }
     }
 
