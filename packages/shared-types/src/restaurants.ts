@@ -6,6 +6,7 @@ import { z } from "zod";
  */
 
 export const OpeningHoursSchema = z.record(
+  z.string(),
   z.object({
     open: z.string().nullable(),
     close: z.string().nullable(),
