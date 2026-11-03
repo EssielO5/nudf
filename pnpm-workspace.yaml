@@ -15,7 +15,10 @@ allowBuilds:
   unrs-resolver: true
 
 # postcss ≥ 8.5.23 : corrige les GHSA nested sous next@14 (file read via
-# sourceMappingURL). Les avis restants (next 14, serialize-javascript 6)
-# exigent des majeures → traités au lot Next 15 (Phase 1, cf. CHANGELOG 0-D2).
+# sourceMappingURL). Lot Next 15 (#40) : next 14 résolu par la montée en
+# 15.5.28 ; serialize-javascript et source-map-js forcés ci-dessous
+# (overrides prouvés par build + tests verts, cf. ADR-015 §3).
 overrides:
   postcss: ^8.5.23
+  serialize-javascript: ^7.0.3
+  source-map-js: ^1.2.2

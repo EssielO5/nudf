@@ -11,8 +11,8 @@ import { RestaurantCard } from "@/components/restaurant-card";
 import { RestaurantFilters } from "@/components/restaurant-filters";
 
 interface RestaurantsPageProps {
-  params: { locale: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Données de découverte : toujours rendues à la demande (pas de prerender).
@@ -23,10 +23,11 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
+  const { locale } = await params;
   const t = await getTranslations({
-    locale: params.locale,
+    locale,
     namespace: "Restaurants",
   });
   return { title: t("title") };
@@ -36,20 +37,24 @@ export default async function RestaurantsPage({
   params,
   searchParams,
 }: RestaurantsPageProps): Promise<React.JSX.Element> {
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const t = await getTranslations("Restaurants");
-  const perPage = readPerPage(firstQuery(searchParams.per_page));
+  const perPage = readPerPage(firstQuery(resolvedSearchParams.per_page));
 
   const data = RestaurantListResponseSchema.parse(
     await apiGet("/restaurants", {
-      lat: firstQuery(searchParams.lat),
-      lng: firstQuery(searchParams.lng),
-      radius: firstQuery(searchParams.radius),
-      cuisine_type: firstQuery(searchParams.cuisine_type),
-      price_range: firstQuery(searchParams.price_range),
-      city: firstQuery(searchParams.city),
-      fresh: firstQuery(searchParams.fresh),
-      sort: firstQuery(searchParams.sort),
-      page: firstQuery(searchParams.page),
+      lat: firstQuery(resolvedSearchParams.lat),
+      lng: firstQuery(resolvedSearchParams.lng),
+      radius: firstQuery(resolvedSearchParams.radius),
+      cuisine_type: firstQuery(resolvedSearchParams.cuisine_type),
+      price_range: firstQuery(resolvedSearchParams.price_range),
+      city: firstQuery(resolvedSearchParams.city),
+      fresh: firstQuery(resolvedSearchParams.fresh),
+      sort: firstQuery(resolvedSearchParams.sort),
+      page: firstQuery(resolvedSearchParams.page),
       per_page: perPage,
     }),
   );
@@ -57,7 +62,7 @@ export default async function RestaurantsPage({
   // Seuls les params réellement présents sont rejoués dans les liens ; la
   // taille de page est celle effectivement appliquée (bornée).
   const preserved: Record<string, string> = {};
-  if (firstQuery(searchParams.per_page) !== undefined) {
+  if (firstQuery(resolvedSearchParams.per_page) !== undefined) {
     preserved.per_page = String(perPage);
   }
   for (const key of [
@@ -70,13 +75,13 @@ export default async function RestaurantsPage({
     "fresh",
     "sort",
   ] as const) {
-    const value = firstQuery(searchParams[key]);
+    const value = firstQuery(resolvedSearchParams[key]);
     if (value !== undefined && value !== "") {
       preserved[key] = value;
     }
   }
 
-  const basePath = `/${params.locale}/restaurants`;
+  const basePath = `/${resolvedParams.locale}/restaurants`;
 
   return (
     <main className="container flex flex-col gap-6 py-8" id="tables">
@@ -102,7 +107,7 @@ export default async function RestaurantsPage({
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
-              locale={params.locale}
+              locale={resolvedParams.locale}
             />
           ))}
         </div>

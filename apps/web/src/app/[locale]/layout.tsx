@@ -27,7 +27,7 @@ const body = Source_Sans_3({
 
 interface LocaleLayoutProps {
   children: React.ReactNode;
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
 export function generateStaticParams(): Array<{ locale: Locale }> {
@@ -37,9 +37,10 @@ export function generateStaticParams(): Array<{ locale: Locale }> {
 export async function generateMetadata({
   params,
 }: {
-  params: { locale: Locale };
+  params: Promise<{ locale: Locale }>;
 }): Promise<Metadata> {
-  const t = await getTranslations({ locale: params.locale, namespace: "Home" });
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Home" });
   return {
     title: t("title"),
     description: t("subtitle"),
@@ -59,7 +60,7 @@ export default async function LocaleLayout({
   children,
   params,
 }: LocaleLayoutProps): Promise<React.JSX.Element> {
-  const { locale } = params;
+  const { locale } = await params;
   if (!locales.includes(locale as Locale)) notFound();
 
   // Requis par next-intl pour le rendu statique (cf. generateStaticParams) :

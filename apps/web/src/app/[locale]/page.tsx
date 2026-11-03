@@ -18,9 +18,9 @@ export const dynamic = "force-dynamic";
 export default async function HomePage({
   params,
 }: {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }): Promise<React.JSX.Element> {
-  const { locale } = params;
+  const { locale } = await params;
   const t = await getTranslations("Home");
 
   let spotlight: HomeSpotlight | null = null;
@@ -44,12 +44,12 @@ export default async function HomePage({
   let featuredCard: React.JSX.Element | null = null;
   if (spotlight !== null) {
     if (spotlight.freshMenuCount === 0) {
-      featuredCard = <FeaturedRestaurantEmpty locale={params.locale} />;
+      featuredCard = <FeaturedRestaurantEmpty locale={locale} />;
     } else if (spotlight.featured !== null) {
       featuredCard = (
         <FeaturedRestaurantCard
           featured={spotlight.featured}
-          locale={params.locale}
+          locale={locale}
         />
       );
     }

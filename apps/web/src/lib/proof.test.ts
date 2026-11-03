@@ -7,7 +7,11 @@ import { formatPriceFcfa } from "@/lib/format";
 import messages from "../../messages/fr.json";
 
 /** Traducteur réel du catalogue français : la copie testée est celle servie. */
-const t = createTranslator({ locale: "fr", messages, namespace: "Home" });
+const t = createTranslator({
+  locale: "fr",
+  messages,
+  namespace: "Home",
+}) as unknown as import("@/lib/proof").ProofTranslator;
 
 /** Dimanche 1er novembre 2026, 11 h à Cotonou (UTC+1). */
 const SUNDAY_NOON = new Date("2026-11-01T10:00:00Z");

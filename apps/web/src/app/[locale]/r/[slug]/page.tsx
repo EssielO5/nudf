@@ -20,10 +20,11 @@ export const fetchCache = "force-no-store";
 export async function generateMetadata({
   params,
 }: {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
+  const { locale } = await params;
   const t = await getTranslations({
-    locale: params.locale,
+    locale,
     namespace: "Restaurateur",
   });
 
@@ -35,8 +36,8 @@ export async function generateMetadata({
 }
 
 interface RestaurateurPageProps {
-  params: { locale: string; slug: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /**
@@ -52,25 +53,34 @@ export default async function RestaurateurPage({
   params,
   searchParams,
 }: RestaurateurPageProps): Promise<React.JSX.Element> {
-  const expires = firstQuery(searchParams.expires);
-  const signature = firstQuery(searchParams.signature);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const expires = firstQuery(resolvedSearchParams.expires);
+  const signature = firstQuery(resolvedSearchParams.signature);
 
   if (expires === undefined || signature === undefined) {
-    return <RestaurateurLinkError locale={params.locale} />;
+    return <RestaurateurLinkError locale={resolvedParams.locale} />;
   }
 
   let screen: RestaurateurScreenResponse;
   try {
-    screen = await getRestaurateurScreen(params.slug, { expires, signature });
+    screen = await getRestaurateurScreen(resolvedParams.slug, {
+      expires,
+      signature,
+    });
   } catch (error) {
     if (
       error instanceof ApiClientError &&
       (error.status === 403 || error.status === 404)
     ) {
-      return <RestaurateurLinkError locale={params.locale} />;
+      return <RestaurateurLinkError locale={resolvedParams.locale} />;
     }
     throw error;
   }
 
-  return <RestaurateurScreen locale={params.locale} screen={screen} />;
+  return (
+    <RestaurateurScreen locale={resolvedParams.locale} screen={screen} />
+  );
 }

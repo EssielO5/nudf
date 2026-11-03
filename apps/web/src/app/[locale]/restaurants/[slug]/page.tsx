@@ -13,7 +13,7 @@ import { FreshnessBadge } from "@/components/freshness-badge";
 import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface RestaurantPageProps {
-  params: { locale: string; slug: string };
+  params: Promise<{ locale: string; slug: string }>;
 }
 
 // Une visite de fiche doit compter une vue (ADR-013) : rendu à la demande,
@@ -33,10 +33,11 @@ const WEEK_DAYS = [
 export async function generateMetadata({
   params,
 }: RestaurantPageProps): Promise<Metadata> {
+  const { slug } = await params;
   let name = "Nùdutin";
   let description = "";
   try {
-    const detail = await getRestaurantDetail(params.slug);
+    const detail = await getRestaurantDetail(slug);
     name = detail.restaurant.name;
     description =
       detail.restaurant.description ??
@@ -60,11 +61,12 @@ export async function generateMetadata({
 export default async function RestaurantPage({
   params,
 }: RestaurantPageProps): Promise<React.JSX.Element> {
+  const { slug } = await params;
   const t = await getTranslations("Restaurants");
 
   const [detail, menu] = await Promise.all([
-    getRestaurantDetail(params.slug),
-    getRestaurantMenu(params.slug),
+    getRestaurantDetail(slug),
+    getRestaurantMenu(slug),
   ]).catch((error: unknown) => {
     if (error instanceof ApiClientError && error.status === 404) {
       notFound();
