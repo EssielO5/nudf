@@ -15,6 +15,38 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Tracking /click et fiabilité e2e (#39)
+
+### Contexte
+En vérifiant #37, le scénario `journey` « parcours complet » échouait sur
+le POST `/click` : d'abord suspecté comme bug produit (tracking perdu
+après navigation interne), le diagnostic a prouvé le contraire en 4 temps.
+Aucun changement de comportement produit.
+
+### Corrigé
+- **Race hydratation/test** : le test cliquait dès le HTML visible, avant
+  l'attachement des handlers React. Prouvé : accès direct OK, navigation
+  interne KO, reload OK, puis `networkidle` avant le clic OK. Le test
+  `journey` attend désormais `networkidle` avant le clic téléphone.
+- **Service worker en dev** : `next-pwa` était actif même en
+  `next dev` (`disable: false`) et interceptait les navigations pendant les
+  runs. Désactivé en développement (`NODE_ENV`), inchangé en production.
+- **Throttle en full suite** : 60 req/min par IP partagée, prouvé
+  (70 requêtes rafale = 33×429). Chaque fichier e2e purge le quota avant
+  chaque test (`cache:clear`, pattern déjà établi) ; timeouts 30 s sur les
+  attentes de pages enchaînées. Le 429 lui-même reste verrouillé par PHPUnit.
+- **API mono-worker** : le serveur built-in ne traitait qu'une requête à la
+  fois (~1 s chacune), les rafales saturaient. `Dockerfile --no-reload` +
+  `PHP_CLI_SERVER_WORKERS: 4` dans `docker-compose.yml`. Contrepartie dev :
+  `docker compose restart api` après une modif PHP.
+
+### Vérifié
+- Playwright 31/31 en `next start` (2,1 min), Vitest 44/44, `tsc --noEmit`,
+  ESLint 0 warning, `next build` verts.
+- PHPUnit 65/65 et Pint PASS inchangés (aucun code PHP touché par #39).
+
+---
+
 ## [Non publié] : Dette section D, revue lot restaurateur (#38)
 
 ### Contexte
