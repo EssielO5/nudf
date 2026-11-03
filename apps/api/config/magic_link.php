@@ -15,6 +15,11 @@ return [
 
     'web_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    // Préfixe de langue de l'écran restaurateur (/fr/r/{slug}).
+    // L'écran n'existe qu'en français aujourd'hui : les traductions
+    // anglaises (ticket #32) choisiront cette valeur par langue d'email.
+    'web_locale' => env('MAGIC_LINK_LOCALE', 'fr'),
+
     // Durée de validité d'un lien signé, en jours.
     // ADR-010 fixe 30 jours : tout changement de durée demande un ADR.
     // En production la valeur est verrouillée à 30 : la variable d'environnement

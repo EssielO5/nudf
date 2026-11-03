@@ -39,9 +39,24 @@ class MagicLinkGenerator
 
     private function webUrlFor(MagicLink $link): string
     {
-        $query = (string) parse_url($this->readUrl($link), PHP_URL_QUERY);
+        return sprintf(
+            '%s/%s/r/%s?%s',
+            $this->webBaseUrl(),
+            $this->webLocale(),
+            $link->restaurant->slug,
+            $this->readSignatureQuery($link),
+        );
+    }
 
-        return sprintf('%s/fr/r/%s?%s', $this->webBaseUrl(), $link->restaurant->slug, $query);
+    /**
+     * Requête signée de la route de lecture : le lien web reprend exactement
+     * cette signature et cette expiration, que la page transmet à l'API
+     * (cf. ADR-010, ticket #33). Point de passage unique : tout paramètre
+     * ajouté à `readUrl` se propage au lien web au lieu de diverger.
+     */
+    private function readSignatureQuery(MagicLink $link): string
+    {
+        return (string) parse_url($this->readUrl($link), PHP_URL_QUERY);
     }
 
     /**
@@ -82,5 +97,10 @@ class MagicLinkGenerator
     private function webBaseUrl(): string
     {
         return rtrim((string) config('magic_link.web_url'), '/');
+    }
+
+    private function webLocale(): string
+    {
+        return trim((string) config('magic_link.web_locale', 'fr'), '/');
     }
 }

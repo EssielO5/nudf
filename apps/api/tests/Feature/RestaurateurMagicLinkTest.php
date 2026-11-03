@@ -456,6 +456,19 @@ class RestaurateurMagicLinkTest extends TestCase
         $this->assertLessThanOrEqual($after + $lifetime, $expires);
     }
 
+    public function test_web_magic_link_uses_the_configured_locale(): void
+    {
+        config(['magic_link.web_locale' => 'en']);
+
+        $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
+        $url = app(MagicLinkGenerator::class)->webUrl($restaurant);
+
+        $this->assertStringStartsWith(
+            rtrim((string) config('magic_link.web_url'), '/').'/en/r/'.self::SLUG.'?',
+            $url,
+        );
+    }
+
     private function signedReadPath(?CarbonInterface $expiresAt = null): string
     {
         $url = URL::signedRoute('api.v1.r.show', ['restaurant' => self::SLUG], $expiresAt ?? now()->addDays(30));
