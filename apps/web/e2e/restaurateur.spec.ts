@@ -149,11 +149,12 @@ function expiredMagicLink(): string {
   return buildMagicLink(true);
 }
 
-test.beforeAll(() => {
-  // Hygiène de quota : tous les fetches SSR de la suite partagent l'IP du
-  // serveur Next, sous throttle `api` (60 req/min, cf. A1). On repart de zéro
-  // pour que ce fichier mesure l'écran, pas le quota consommé par les specs
-  // précédentes. Le contrôle lui-même est verrouillé côté API (PHPUnit 429).
+test.beforeEach(() => {
+  // Hygiène de quota : les fetches SSR et API de la suite partagent l'IP du
+  // serveur Next sous throttle `api` (60 req/min, prouvé : 70 appels rafale =
+  // 33×429). On repart de zéro avant chaque test pour que chacun mesure son
+  // périmètre, pas le quota des précédents (#39). Le contrôle du 429
+  // lui-même est verrouillé côté API (PHPUnit).
   execFileSync("docker", ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"], {
     cwd: repoRoot(),
     encoding: "utf8",
@@ -235,6 +236,12 @@ test("disponibilité : le toggle met à jour la fiche publique", async ({
   page,
 }) => {
   await page.goto(magicLink());
+
+  // L'écran charge ses données via la lecture signée : on attend le titre
+  // avant de cibler le switch (full suite chargée, même durcissement, #39).
+  await expect(
+    page.getByRole("heading", { level: 1, name: NAME }),
+  ).toBeVisible({ timeout: 30000 });
 
   const toggle = page.getByRole("switch", { name: /Lasagnes maison/ });
   const initial = (await toggle.getAttribute("aria-checked")) === "true";

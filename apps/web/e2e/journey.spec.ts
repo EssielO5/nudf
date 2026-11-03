@@ -1,9 +1,42 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 /**
  * Garde-fou visuel (incident lot UI : globals.css jamais importé).
  * Le CSS Tailwind DOIT être chargé, sinon les pages rendent en HTML nu.
  */
+
+/** Racine du monorepo, que le test soit lancé depuis `apps/web` ou la racine. */
+function repoRoot(): string {
+  let current = process.cwd();
+
+  for (;;) {
+    if (existsSync(path.join(current, "docker-compose.yml"))) {
+      return current;
+    }
+
+    const parent = path.dirname(current);
+    if (parent === current) {
+      throw new Error("Racine du monorepo introuvable (docker-compose.yml).");
+    }
+    current = parent;
+  }
+}
+
+test.beforeEach(() => {
+  // Hygiène de quota : les fetches SSR et API de la suite partagent l'IP du
+  // serveur Next sous throttle `api` (60 req/min, prouvé : 70 appels rafale =
+  // 33×429). On repart de zéro avant chaque test pour que chacun mesure son
+  // périmètre, pas le quota des précédents (même purge que restaurateur,
+  // #39). Le contrôle du 429 lui-même est verrouillé côté API (PHPUnit).
+  execFileSync("docker", ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"], {
+    cwd: repoRoot(),
+    encoding: "utf8",
+  });
+});
+
 test("le CSS est chargé (pas de HTML nu)", async ({ page }) => {
   await page.goto("/fr");
 
@@ -89,6 +122,11 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   await expect(page.getByText(/Vérifié il y a \d+ jour/)).toBeVisible();
   await expect(page.getByText("+22921300000")).toBeVisible();
 
+  // Le lien existe dans le HTML avant que React ait hydraté la page : un
+  // clic trop tôt ne déclenche pas le tracking (constaté en local lent,
+  // #39). On attend la fin du chargement réseau, l'hydratation suit.
+  await page.waitForLoadState("networkidle");
+
   const [clickRequest] = await Promise.all([
     page.waitForRequest(
       (request) =>
@@ -136,5 +174,9 @@ test("anglais : accueil, liste et fiche sans clé brute", async ({ page }) => {
     );
   }
 
-  await expect(page.getByRole("heading", { name: "Menu" })).toBeVisible();
+  // La fiche est la troisième page d'affilée : en suite chargée, sa réponse
+  // peut dépasser les 5 s par défaut (même durcissement que le parcours, #39).
+  await expect(page.getByRole("heading", { name: "Menu" })).toBeVisible({
+    timeout: 30000,
+  });
 });
