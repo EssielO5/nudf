@@ -15,6 +15,46 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Audit vert et chaîne PWA (#41)
+
+### Contexte
+Le parent #19 exigeait un audit sans high/critical et une PWA intacte après
+la migration Next 15 (#40). `serialize-javascript@6` et zod 3 portaient les
+derniers avis high ; le lien magique devait rester hors du service worker.
+
+### Modifié
+- **zod 3.25.76 → 4.6.7** dans `apps/web` et `packages/shared-types` :
+  GHSA-mrhx-c7xc-m3w5 (high) touche toutes les versions < 4.6.6 et aucun
+  patch 3.x n'existe. `z.record` prend désormais la clé et la valeur ;
+  `OpeningHoursSchema` est le seul record du workspace.
+- **serialize-javascript** : l'override pnpm `^7.0.3` (déjà présent depuis
+  ADR-015) résout 7.1.4, compatible workbox-build 7.1.0/7.1.1 ; aucune
+  dérogation ajoutée.
+
+### Ajouté
+- Test de contrat `shared-contract.test.ts` : `OpeningHoursSchema` et refus
+  d'une réponse de liste sans méta.
+- Règle `NetworkOnly` extraite dans `apps/web/pwa-runtime-caching.mjs` et
+  verrouillée par `pwa-runtime-caching.test.ts` : URL signées fr/en hors
+  cache, fiche publique et liste non capturées.
+
+### Vérifié
+- `pnpm audit --prod --audit-level=high` : code 0 (3 low, 4 moderate, aucun
+  high/critical), rejoué à la finition.
+- `next build` vert ; `public/sw.js` régénéré contient
+  `registerRoute(/^\w+:\/\/[^/]+\/(?:fr|en)\/r\//, new NetworkOnly)`.
+- Vitest 49/49 (dont 3 nouveaux), `tsc --noEmit` vert, ESLint 0 warning.
+- Preuves consignées au commit 95073e3 (non rejouées ici) : Playwright
+  31/31, PHPUnit 65/65, Pint PASS.
+
+### Notes
+- Aucun changement de schéma, de données ni de contrat API : la mise à jour
+  zod est une adaptation de signature, pas de forme.
+- Livraison sur `russ_playground` (AGENTS.md, main intouchable) et non sur
+  `chore/19-next-15` comme l'écrivait l'issue ; écart documenté dans l'issue.
+
+---
+
 ## [Non publié] : Tracking /click et fiabilité e2e (#39)
 
 ### Contexte
