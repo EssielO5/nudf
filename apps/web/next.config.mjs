@@ -8,7 +8,11 @@ const withPwa = withPwaInit({
   // (ADR-013). Le runtime `pages` en NetworkFirst cache déjà les visites.
   cacheOnFrontEndNav: false,
   reloadOnOnline: true,
-  disable: false,
+  // Pas de service worker en développement : il interceptait les navigations
+  // et servait du cache, ce qui désactivait les gestionnaires React après
+  // navigation interne (tracking /click perdu, #39). En production le SW
+  // reste actif comme avant.
+  disable: process.env.NODE_ENV === "development",
   // Les règles ci-dessous passent avant les règles par défaut (pages, RSC).
   extendDefaultRuntimeCaching: true,
   workboxOptions: {
