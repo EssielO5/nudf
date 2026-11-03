@@ -19,7 +19,7 @@ allowBuilds:
 
 # postcss ≥ 8.5.23 : corrige la lecture de fichier via sourceMappingURL
 # (avis transitif de la lignée Next 14).
-# Lot Next 15 (#40) : next@15.5.28 clôt la lignée Next 14. Les overrides
+# Lot Next 15 (#40) : next@15.5.29 clôt la lignée Next 14. Les overrides
 # ci-dessous ferment les avis transitifs high restants :
 # - serialize-javascript ≥ 7 : cf. ADR-015 §3 ;
 # - source-map-js 1.2.2 : GHSA-68fv-2mgg-jv7q / CVE-2026-93749 (DoS, high),
@@ -29,3 +29,20 @@ overrides:
   postcss: ^8.5.23
   serialize-javascript: ^7.0.3
   source-map-js: ^1.2.2
+
+# Next 15.5.29 est sorti le 2026-11-03, pendant le lot #40. pnpm 12 applique
+# un délai de quarantaine aux nouvelles versions : cette exception limitée aux
+# paquets Next 15.5.29 permet l'installation reproductible du correctif.
+minimumReleaseAgeExclude:
+  - '@next/env@15.5.29'
+  - '@next/eslint-plugin-next@15.5.29'
+  - '@next/swc-darwin-arm64@15.5.29'
+  - '@next/swc-darwin-x64@15.5.29'
+  - '@next/swc-linux-arm64-gnu@15.5.29'
+  - '@next/swc-linux-arm64-musl@15.5.29'
+  - '@next/swc-linux-x64-gnu@15.5.29'
+  - '@next/swc-linux-x64-musl@15.5.29'
+  - '@next/swc-win32-arm64-msvc@15.5.29'
+  - '@next/swc-win32-x64-msvc@15.5.29'
+  - eslint-config-next@15.5.29
+  - next@15.5.29
