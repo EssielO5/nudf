@@ -15,6 +15,37 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Finition lot restaurateur (#36)
+
+### Contexte
+Le lot #25 (écran restaurateur) a livré la lecture signée (#33), l'écran web
+(#34) et le lien dans les relances (#35). #36 relit et verrouille le lot :
+mobile 360, accessibilité, états d'erreur et d'attente, documentation et commit
+de finition distinct des commits #33, #34 et #35.
+
+### Vérifié
+- Playwright 27/27, dont 7 scénarios `restaurateur.spec.ts` sur un vrai lien
+  signé : écran, confirmation, toggle, échec de toggle, lien expiré, lien
+  invalide, mobile 360 sans débordement et cibles de 44 px.
+- PHPUnit 59/59 (281 assertions), Pint PASS (91 fichiers), Vitest 42/42,
+  `tsc --noEmit`, ESLint 0 warning, `next build` vert.
+- Lighthouse mobile de l'écran restaurateur : performance 93, accessibilité 100,
+  bonnes pratiques 100. SEO 60, uniquement parce que la page est `noindex` par
+  exigence (US 27, secret porteur) : l'audit `is-crawlable` est le seul en
+  échec, ce qui est le comportement voulu.
+- Focus clavier visible, libellés accessibles, états `role="status"` et
+  `role="alert"`, contraste et cibles tactiles vérifiés par le scénario mobile
+  et l'audit Lighthouse.
+- Annexe `endpoints-v1.md` §9 cohérente avec `GET /api/v1/r/{slug}` et les URLs
+  d'action signées ; `error-codes.md` inchangé (`AUTH_MAGIC_LINK_INVALID`).
+- Aucun tiret cadratin ni demi-cadratin (`pnpm check:dashes` vert).
+
+### Reste
+- Traductions anglaises de l'écran restaurateur : renvoyé au ticket #32.
+- Preview et déploiement, vraies photos : hors lot.
+
+---
+
 ## [Non publié] : Écran restaurateur (#34)
 
 ### Contexte

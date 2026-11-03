@@ -3,15 +3,16 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-11-01) : Phase 1 livrée en local, Phase 2 quasi terminée.**
+> **État réel (2026-11-03) : Phase 1 livrée en local, Phase 2 quasi terminée.**
 > MVP découverte fonctionnel : accueil géolocalisé, liste filtrable (cuisine, prix,
 > **menus à jour**, tri, pagination), fiche + menu, vrai 404 sur une fiche
 > inexistante, direction visuelle **MAQUIS**, photos de démonstration. Backend = API
 > de découverte + lien magique restaurateur ; **pas encore** de compte, panier,
 > commande ni paiement (ADR-012). CI rangée volontairement ; vérifications locales :
-> PHPUnit 58/58, E2E 26/26 (dont 6 scénarios restaurateur), Lighthouse mobile
-> ≥ 90. Reste du lot restaurateur : finition mobile et accessibilité (#36) ;
-> puis preview/déploiement et vraies photos.
+> PHPUnit 59/59, E2E 27/27 (dont 7 scénarios restaurateur), Vitest 42/42,
+> Lighthouse mobile ≥ 90 (écran restaurateur : 93/100/100, SEO exclu car page
+> `noindex` voulue). Lot restaurateur clos (#33, #34, #35, #36) ;
+> reste preview/déploiement et vraies photos.
 > Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
 
 ## Vision

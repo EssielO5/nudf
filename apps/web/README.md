@@ -175,10 +175,16 @@ Les écritures utilisent uniquement les URLs signées renvoyées par la lecture 
 - lien invalide ou expiré : état d'erreur sans donnée du restaurant ;
 - aucun cache de route, `noindex` et `no-referrer`.
 
-E2E : `e2e/restaurateur.spec.ts` génère un vrai lien via
+E2E : `e2e/restaurateur.spec.ts` (7 scénarios) génère un vrai lien via
 `docker compose exec -T api php artisan restaurant:link`, puis couvre l'écran,
-la confirmation, le toggle, l'échec de toggle, le lien invalide et le mobile
-360 px.
+la confirmation, le toggle, l'échec de toggle, le lien expiré, le lien invalide
+et le mobile 360 px (aucun débordement horizontal, cibles de 44 px minimum,
+focus visible).
+
+Lighthouse mobile de l'écran (lien signé réel) : performance 93,
+accessibilité 100, bonnes pratiques 100. SEO 60, uniquement parce que la page
+est `noindex` par exigence (espace privé non indexé) : seul l'audit
+`is-crawlable` échoue, ce qui est le comportement voulu.
 
 ---
 
