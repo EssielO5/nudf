@@ -11,13 +11,13 @@ class MenuStaleReminder extends Mailable
 {
     public function __construct(
         public readonly Restaurant $restaurant,
-        public readonly string $reminderType,
+        public readonly ReminderType $reminderType,
         public readonly string $magicLinkUrl,
     ) {}
 
     public function envelope(): Envelope
     {
-        $subject = $this->reminderType === 'relance'
+        $subject = $this->reminderType === ReminderType::Relance
             ? "Relance : votre menu {$this->restaurant->name} n'est plus à jour"
             : "Rappel : pensez à vérifier votre menu {$this->restaurant->name}";
 

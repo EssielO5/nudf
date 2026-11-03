@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\MagicLink\MagicLinkGenerator;
 use App\Mail\MenuStaleReminder;
+use App\Mail\ReminderType;
 use App\Models\Restaurant;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,7 +22,7 @@ class RemindStaleMenusCommand extends Command
             Restaurant::with('owner')->whereNotNull('menu_updated_at')
                 ->whereBetween('menu_updated_at', [now()->subDays(13), now()->subDays(7)])
                 ->get(),
-            'rappel',
+            ReminderType::Rappel,
             $links
         );
 
@@ -29,7 +30,7 @@ class RemindStaleMenusCommand extends Command
             Restaurant::with('owner')->whereNotNull('menu_updated_at')
                 ->where('menu_updated_at', '<', now()->subDays(14))
                 ->get(),
-            'relance',
+            ReminderType::Relance,
             $links
         );
 
@@ -41,7 +42,7 @@ class RemindStaleMenusCommand extends Command
     /**
      * @param  Collection<int, Restaurant>  $restaurants
      */
-    private function remind(Collection $restaurants, string $type, MagicLinkGenerator $links): int
+    private function remind(Collection $restaurants, ReminderType $type, MagicLinkGenerator $links): int
     {
         $sent = 0;
 

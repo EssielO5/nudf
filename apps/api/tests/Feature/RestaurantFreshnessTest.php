@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\MenuStaleReminder;
+use App\Mail\ReminderType;
 use App\Models\Restaurant;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -144,15 +145,15 @@ class RestaurantFreshnessTest extends TestCase
         Artisan::call('restaurants:remind-stale');
 
         Mail::assertSent(MenuStaleReminder::class, 2);
-        Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === 'rappel');
-        Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === 'relance');
+        Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === ReminderType::Rappel);
+        Mail::assertSent(MenuStaleReminder::class, fn ($mail) => $mail->reminderType === ReminderType::Relance);
         Mail::assertSent(
             MenuStaleReminder::class,
-            fn ($mail) => $mail->reminderType === 'relance' && str_contains($mail->render(), 'depuis 15 jours')
+            fn ($mail) => $mail->reminderType === ReminderType::Relance && str_contains($mail->render(), 'depuis 15 jours')
         );
         Mail::assertSent(
             MenuStaleReminder::class,
-            fn ($mail) => $mail->reminderType === 'rappel' && str_contains($mail->render(), 'depuis 8 jours')
+            fn ($mail) => $mail->reminderType === ReminderType::Rappel && str_contains($mail->render(), 'depuis 8 jours')
         );
     }
 

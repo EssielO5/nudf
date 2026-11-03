@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\MenuStaleReminder;
+use App\Mail\ReminderType;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,7 +45,7 @@ class ReminderMagicLinkTest extends TestCase
 
         Artisan::call('restaurants:remind-stale');
 
-        $link = $this->magicLinkIn($this->sentReminder('rappel', self::SLUG));
+        $link = $this->magicLinkIn($this->sentReminder(ReminderType::Rappel, self::SLUG));
 
         $this->assertStringStartsWith($this->webPrefix(self::SLUG), $link);
         $this->assertNotNull($this->queryParam($link, 'expires'));
@@ -60,7 +61,7 @@ class ReminderMagicLinkTest extends TestCase
 
         Artisan::call('restaurants:remind-stale');
 
-        $link = $this->magicLinkIn($this->sentReminder('relance', self::SLUG));
+        $link = $this->magicLinkIn($this->sentReminder(ReminderType::Relance, self::SLUG));
 
         $this->assertStringStartsWith($this->webPrefix(self::SLUG), $link);
         $this->assertNotNull($this->queryParam($link, 'expires'));
@@ -80,7 +81,7 @@ class ReminderMagicLinkTest extends TestCase
 
         $after = now()->getTimestamp();
 
-        $link = $this->magicLinkIn($this->sentReminder('rappel', self::SLUG));
+        $link = $this->magicLinkIn($this->sentReminder(ReminderType::Rappel, self::SLUG));
         $expires = (int) $this->queryParam($link, 'expires');
         $lifetime = (int) config('magic_link.days') * 86400;
 
@@ -115,7 +116,7 @@ class ReminderMagicLinkTest extends TestCase
             $this->assertSame(0, $exit);
             $this->assertSame('Rappels envoyés : 1 ; relances : 0.', trim(Artisan::output()));
             $this->assertSame(1, $this->reminderCount());
-            $this->assertSame(self::SLUG, $this->sentReminder('rappel', self::SLUG)->restaurant->slug);
+            $this->assertSame(self::SLUG, $this->sentReminder(ReminderType::Rappel, self::SLUG)->restaurant->slug);
         } finally {
             DB::table('users')->where('id', $ownerId)->update(['email' => $originalEmail]);
         }
@@ -150,7 +151,7 @@ class ReminderMagicLinkTest extends TestCase
             $this->assertSame(0, $exit);
             $this->assertSame('Rappels envoyés : 1 ; relances : 0.', trim(Artisan::output()));
             $this->assertSame(1, $this->reminderCount());
-            $this->assertSame(self::SLUG, $this->sentReminder('rappel', self::SLUG)->restaurant->slug);
+            $this->assertSame(self::SLUG, $this->sentReminder(ReminderType::Rappel, self::SLUG)->restaurant->slug);
         } finally {
             // Les scopes globaux sont statiques et partagés par tous les modèles :
             // les vider pour ne pas fuir dans les autres tests.
@@ -172,8 +173,8 @@ class ReminderMagicLinkTest extends TestCase
         Artisan::call('restaurants:remind-stale');
 
         $this->assertSame(2, $this->reminderCount());
-        $this->sentReminder('rappel', 'pasta-paradise');
-        $this->sentReminder('relance', 'sushis-zen');
+        $this->sentReminder(ReminderType::Rappel, 'pasta-paradise');
+        $this->sentReminder(ReminderType::Relance, 'sushis-zen');
     }
 
     private function staleSince(string $slug, int $days): void
@@ -187,7 +188,7 @@ class ReminderMagicLinkTest extends TestCase
         return Mail::sent(MenuStaleReminder::class)->count();
     }
 
-    private function sentReminder(string $type, string $slug): MenuStaleReminder
+    private function sentReminder(ReminderType $type, string $slug): MenuStaleReminder
     {
         $found = Mail::sent(MenuStaleReminder::class)->first(
             fn (MenuStaleReminder $mail) => $mail->reminderType === $type
@@ -197,7 +198,7 @@ class ReminderMagicLinkTest extends TestCase
         $this->assertInstanceOf(
             MenuStaleReminder::class,
             $found,
-            "Aucun email {$type} trouvé pour {$slug}.",
+            "Aucun email {$type->value} trouvé pour {$slug}.",
         );
 
         return $found;
