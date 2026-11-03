@@ -15,6 +15,48 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Dette section D, revue lot restaurateur (#38)
+
+### Contexte
+Solde de la section D de la revue du lot restaurateur, renvoyée à un
+lot suivant au #36 : 4 nettoyages effectués, 1 point examiné et gardé
+avec justification. Aucun changement de comportement.
+
+### Corrigé
+- **D1, helpers de tests partagés** : nouveau trait
+  `Tests\Concerns\MagicLinkAssertions` (`webLinkPrefix`, `queryParam`,
+  `assertWebUrlOpensRead`) ; les ~30 lignes dupliquées entre
+  `RestaurateurMagicLinkTest` et `ReminderMagicLinkTest` disparaissent.
+  Le préfixe utilise `magic_link.web_locale` au lieu du `/fr/` figé et
+  la signature est vérifiée systématiquement (219 assertions).
+- **D2, enum `ReminderType`** : `'rappel' | 'relance'` en chaînes nues à
+  travers commande, mailable et tests deviennent un enum backed
+  (`App\Mail\ReminderType`). Mailable typé d'abord (suite rouge :
+  TypeError), puis commande et tests (suite verte).
+- **D4, `restaurateur-screen.tsx` découpé** : état et écritures dans le
+  parent, présentation dans `restaurateur-header`, `restaurateur-stats`,
+  `confirm-menu-section` et `restaurateur-menu`. Mêmes DOM, rôles,
+  libellés et testids, page appelante inchangée.
+- **D5, hygiène `menu_updated_at` en e2e** : le scénario de confirmation
+  capture la date d'entrée via tinker et la restaure après les
+  assertions (même canal docker exec que `restaurant:link`). Prouvé :
+  valeur identique avant et après le run, spec 10/10.
+
+### Gardé (décision)
+- **D3, `MenuAssembler::forPublic`** : examiné, conservé. Les deux entrées
+  nommées verrouillent le contrat public (la fiche publique n'expose
+  jamais `toggle_url` ni bucket sans catégorie) : supprimer `forPublic`
+  obligerait à exposer `build()` et ses options, affaiblissant le verrou
+  pour 3 lignes économisées.
+
+### Vérifié
+- PHPUnit 65/65 (359 assertions), Pint PASS.
+- Vitest 44/44, `tsc --noEmit`, ESLint 0 warning, `next build` verts.
+- Spec e2e restaurateur 10/10 après découpe et hygiène.
+- Aucun tiret cadratin ni demi-cadratin (`check:dashes` vert).
+
+---
+
 ## [Non publié] : Revue lot restaurateur, solde (C1 à C3)
 
 ### Contexte
