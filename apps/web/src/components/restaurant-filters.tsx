@@ -3,7 +3,7 @@
 import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { readPerPage } from "@/lib/pagination";
 
 const CUISINES = [
@@ -24,7 +24,6 @@ const CUISINES = [
  */
 export function RestaurantFilters(): React.JSX.Element {
   const t = useTranslations("Restaurants");
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const hasGeo =
@@ -60,7 +59,13 @@ export function RestaurantFilters(): React.JSX.Element {
     }
 
     const query = next.toString();
-    router.push(query !== "" ? `${pathname}?${query}` : pathname);
+    const href = query !== "" ? `${pathname}?${query}` : pathname;
+
+    // Next 15.5 : `router.push` depuis un submit de formulaire peut recevoir le
+    // payload RSC (200) sans committer l'URL ni les données en build de
+    // production (vercel/next.js#83386). Une navigation document garantit que
+    // l'URL et la liste filtrée correspondent, sans dépendre du routeur client.
+    window.location.assign(href);
   };
 
   const selectClass =

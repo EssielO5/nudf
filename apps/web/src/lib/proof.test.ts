@@ -2,16 +2,21 @@ import { describe, expect, it } from "vitest";
 import { createTranslator } from "next-intl";
 import type { Dish, OpeningHours, Restaurant } from "@nudf/shared-types";
 import type { FeaturedRestaurant } from "@/lib/featured-restaurant";
-import { buildProofData } from "@/lib/proof";
+import { buildProofData, type ProofTranslator } from "@/lib/proof";
 import { formatPriceFcfa } from "@/lib/format";
 import messages from "../../messages/fr.json";
 
-/** Traducteur réel du catalogue français : la copie testée est celle servie. */
+/**
+ * Traducteur réel du catalogue français : la copie testée est celle servie.
+ * `createTranslator` type les clés du catalogue ; `ProofTranslator` accepte une
+ * clé libre pour garder `proof.ts` indépendant de next-intl. Le cast est
+ * volontaire et confiné au test : le runtime reste le vrai traducteur.
+ */
 const t = createTranslator({
   locale: "fr",
   messages,
   namespace: "Home",
-}) as unknown as import("@/lib/proof").ProofTranslator;
+}) as unknown as ProofTranslator;
 
 /** Dimanche 1er novembre 2026, 11 h à Cotonou (UTC+1). */
 const SUNDAY_NOON = new Date("2026-11-01T10:00:00Z");

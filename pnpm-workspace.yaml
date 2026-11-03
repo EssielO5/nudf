@@ -8,16 +8,23 @@ packages:
   - 'packages/*'
 
 # Scripts de build autorisés (pnpm ≥ 10 bloque les postinstall par défaut).
-# esbuild : binaire plateforme requis ; unrs-resolver : résolveur natif ESLint.
-# Source : plan_test.md §0.6.
+# esbuild : binaire plateforme requis ; unrs-resolver : résolveur natif ESLint ;
+# @swc/core : binaire natif de compilation Next 15 ; @parcel/watcher : watcher
+# natif de Tailwind en développement. Source : plan_test.md §0.6.
 allowBuilds:
+  '@parcel/watcher': true
+  '@swc/core': true
   esbuild: true
   unrs-resolver: true
 
-# postcss ≥ 8.5.23 : corrige les GHSA nested sous next@14 (file read via
-# sourceMappingURL). Lot Next 15 (#40) : next 14 résolu par la montée en
-# 15.5.28 ; serialize-javascript et source-map-js forcés ci-dessous
-# (overrides prouvés par build + tests verts, cf. ADR-015 §3).
+# postcss ≥ 8.5.23 : corrige la lecture de fichier via sourceMappingURL
+# (avis transitif de la lignée Next 14).
+# Lot Next 15 (#40) : next@15.5.28 clôt la lignée Next 14. Les overrides
+# ci-dessous ferment les avis transitifs high restants :
+# - serialize-javascript ≥ 7 : cf. ADR-015 §3 ;
+# - source-map-js 1.2.2 : GHSA-68fv-2mgg-jv7q / CVE-2026-93749 (DoS, high),
+#   corrigé en 1.2.2.
+# Overrides prouvés par install frozen, build, lint, typecheck et Vitest.
 overrides:
   postcss: ^8.5.23
   serialize-javascript: ^7.0.3
