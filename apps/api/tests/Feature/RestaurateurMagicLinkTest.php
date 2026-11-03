@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\MagicLinkAssertions;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class RestaurateurMagicLinkTest extends TestCase
 {
+    use MagicLinkAssertions;
     use SeedsTestDatabase;
 
     private const SLUG = 'le-palais-beninois';
@@ -400,11 +402,9 @@ class RestaurateurMagicLinkTest extends TestCase
         $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
         $url = app(MagicLinkGenerator::class)->webUrl($restaurant);
 
-        $this->assertStringStartsWith($this->webPrefix(), $url);
-        $this->assertNotNull($this->queryParam($url, 'expires'));
-
-        // La page web transmet expires + signature à la route de lecture.
-        $this->assertWebUrlOpensRead($url);
+        // La page web transmet expires + signature à la route de lecture :
+        // le lien ouvre réellement l'écran, pas une route API.
+        $this->assertWebUrlOpensRead($url, self::SLUG);
     }
 
     public function test_generated_action_urls_always_carry_an_expiration(): void
@@ -425,12 +425,9 @@ class RestaurateurMagicLinkTest extends TestCase
         $output = trim(Artisan::output());
 
         $this->assertSame(0, $exit);
-        $this->assertStringStartsWith($this->webPrefix(), $output);
-        $this->assertStringContainsString('signature=', $output);
-        $this->assertStringNotContainsString('/api/v1/r/', $output);
 
         // L'URL web imprimée ouvre réellement la lecture signée.
-        $this->assertWebUrlOpensRead($output);
+        $this->assertWebUrlOpensRead($output, self::SLUG);
     }
 
     public function test_restaurant_link_has_no_days_option(): void
@@ -479,32 +476,6 @@ class RestaurateurMagicLinkTest extends TestCase
     private function path(string $url): string
     {
         return parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
-    }
-
-    /**
-     * Préfixe attendu d'une URL web : {web_url}/fr/r/{slug}?
-     */
-    private function webPrefix(): string
-    {
-        return rtrim((string) config('magic_link.web_url'), '/').'/fr/r/'.self::SLUG.'?';
-    }
-
-    /**
-     * La page web transmet expires + signature de l'URL web à l'API :
-     * c'est exactement ce que fera l'écran du Restaurateur (#34).
-     */
-    private function assertWebUrlOpensRead(string $webUrl): void
-    {
-        $this->getJson('/api/v1/r/'.self::SLUG.'?'.(string) parse_url($webUrl, PHP_URL_QUERY))
-            ->assertOk()
-            ->assertJsonPath('restaurant.slug', self::SLUG);
-    }
-
-    private function queryParam(string $url, string $key): ?string
-    {
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-
-        return $query[$key] ?? null;
     }
 
     /**

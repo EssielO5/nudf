@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\MagicLinkAssertions;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class ReminderMagicLinkTest extends TestCase
 {
+    use MagicLinkAssertions;
     use SeedsTestDatabase;
 
     private const SLUG = 'le-palais-beninois';
@@ -47,12 +49,7 @@ class ReminderMagicLinkTest extends TestCase
 
         $link = $this->magicLinkIn($this->sentReminder(ReminderType::Rappel, self::SLUG));
 
-        $this->assertStringStartsWith($this->webPrefix(self::SLUG), $link);
-        $this->assertNotNull($this->queryParam($link, 'expires'));
-        $this->assertNotNull($this->queryParam($link, 'signature'));
-        $this->assertStringNotContainsString('/api/v1/r/', $link);
-
-        $this->assertLinkOpensTheRestaurateurScreen($link);
+        $this->assertWebUrlOpensRead($link, self::SLUG);
     }
 
     public function test_j14_urge_contains_a_signed_web_magic_link(): void
@@ -63,12 +60,7 @@ class ReminderMagicLinkTest extends TestCase
 
         $link = $this->magicLinkIn($this->sentReminder(ReminderType::Relance, self::SLUG));
 
-        $this->assertStringStartsWith($this->webPrefix(self::SLUG), $link);
-        $this->assertNotNull($this->queryParam($link, 'expires'));
-        $this->assertNotNull($this->queryParam($link, 'signature'));
-        $this->assertStringNotContainsString('/api/v1/r/', $link);
-
-        $this->assertLinkOpensTheRestaurateurScreen($link);
+        $this->assertWebUrlOpensRead($link, self::SLUG);
     }
 
     public function test_reminder_link_uses_the_magic_link_expiration(): void
@@ -219,34 +211,5 @@ class ReminderMagicLinkTest extends TestCase
         );
 
         return html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5);
-    }
-
-    /**
-     * Le lien web ouvre /fr/r/{slug} et sa signature, transmise par la page,
-     * ouvre réellement la lecture signée (écran #34).
-     */
-    private function assertLinkOpensTheRestaurateurScreen(string $link): void
-    {
-        $this->assertSame(
-            '/fr/r/'.self::SLUG,
-            parse_url($link, PHP_URL_PATH),
-            'Le lien doit ouvrir l’écran restaurateur, pas une route API.',
-        );
-
-        $this->getJson('/api/v1/r/'.self::SLUG.'?'.(string) parse_url($link, PHP_URL_QUERY))
-            ->assertOk()
-            ->assertJsonPath('restaurant.slug', self::SLUG);
-    }
-
-    private function webPrefix(string $slug): string
-    {
-        return rtrim((string) config('magic_link.web_url'), '/').'/fr/r/'.$slug.'?';
-    }
-
-    private function queryParam(string $url, string $key): ?string
-    {
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-
-        return $query[$key] ?? null;
     }
 }
