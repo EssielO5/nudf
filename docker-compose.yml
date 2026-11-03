@@ -63,6 +63,10 @@ services:
     container_name: nudf-api
     restart: unless-stopped
     working_dir: /var/www/html
+    environment:
+      # Workers du serveur built-in (cf. Dockerfile --no-reload) : sans eux,
+      # l'API mono-worker sature sous les rafales de la suite e2e (#39).
+      PHP_CLI_SERVER_WORKERS: 4
     ports:
       - "8000:8000"
     volumes:

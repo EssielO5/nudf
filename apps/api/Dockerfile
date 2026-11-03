@@ -33,4 +33,8 @@ RUN composer dump-autoload --optimize \
 
 EXPOSE 8000
 
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+# Serveur built-in multi-workers (4) SANS reload : en mono-worker, les
+# requêtes s'enfilent (~1 s chacune) et la suite e2e tombe en timeout dès
+# que navigateur et SSR frappent en rafale (#39). Contrepartie dev :
+# redémarrer le conteneur après une modif PHP (`docker compose restart api`).
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
