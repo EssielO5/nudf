@@ -11,7 +11,7 @@ class RestaurantLinkCommand extends Command
     protected $signature = 'restaurant:link
         {slug : Slug du restaurant}';
 
-    protected $description = 'Génère un lien magique signé pour un restaurateur (ADR-010, 30 jours via config/magic_link.php)';
+    protected $description = 'Génère un lien magique signé pour un restaurateur (durée via config/magic_link.php, ADR-010)';
 
     public function handle(MagicLinkGenerator $links): int
     {

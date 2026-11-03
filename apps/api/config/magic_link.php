@@ -17,10 +17,11 @@ return [
 
     // Durée de validité d'un lien signé, en jours.
     // ADR-010 fixe 30 jours : tout changement de durée demande un ADR.
-    // Surchargée en test via MAGIC_LINK_DAYS (l'option --days de
-    // `restaurant:link` a été retirée : la durée ne se pilote plus à la main).
+    // En production la valeur est verrouillée à 30 : la variable d'environnement
+    // ne sert qu'en local et en test (surcharge de config dans les tests,
+    // MAGIC_LINK_DAYS dans l'e2e pour simuler un lien expiré).
     // En production, toute modification durable de cette valeur reste un
     // changement de durée au sens d'ADR-010 et demande un ADR.
-    'days' => (int) env('MAGIC_LINK_DAYS', 30),
+    'days' => env('APP_ENV', 'production') === 'production' ? 30 : (int) env('MAGIC_LINK_DAYS', 30),
 
 ];

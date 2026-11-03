@@ -251,6 +251,10 @@ class RestaurantApiTest extends TestCase
         $restaurant = Restaurant::where('slug', 'le-palais-beninois')->firstOrFail();
         $category = $restaurant->categories()->firstOrFail();
 
+        // Noms ASCII simples : l'ordre attendu est identique quelle que soit
+        // la collation SQL, sans repliquer le tri en PHP.
+        $expected = ['Alpha Test Order', 'Mike Test Order', 'Zulu Test Order'];
+
         $created = [];
         foreach (['Zulu Test Order', 'Alpha Test Order', 'Mike Test Order'] as $name) {
             $created[] = Dish::create([
@@ -264,25 +268,17 @@ class RestaurantApiTest extends TestCase
         try {
             $response = $this->getJson('/api/v1/restaurants/le-palais-beninois/menu')->assertOk();
 
-            foreach ($response->json('categories') as $bucket) {
-                $names = array_column($bucket['dishes'], 'name');
-                $sorted = $names;
-                sort($sorted, SORT_STRING);
-
-                $this->assertSame($sorted, $names);
-            }
-
             $bucket = collect($response->json('categories'))
                 ->firstWhere(fn ($entry) => ($entry['category']['id'] ?? null) === $category->id);
 
             $this->assertNotNull($bucket);
-            $this->assertSame(
-                ['Alpha Test Order', 'Mike Test Order', 'Zulu Test Order'],
-                array_values(array_intersect(
-                    array_column($bucket['dishes'], 'name'),
-                    ['Zulu Test Order', 'Alpha Test Order', 'Mike Test Order'],
-                )),
-            );
+
+            $actual = array_values(array_intersect(
+                array_column($bucket['dishes'], 'name'),
+                $expected,
+            ));
+
+            $this->assertSame($expected, $actual);
         } finally {
             foreach ($created as $dish) {
                 $dish->forceDelete();

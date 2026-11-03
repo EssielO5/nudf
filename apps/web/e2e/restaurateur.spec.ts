@@ -24,6 +24,29 @@ const NAME = "Pasta Paradise";
  */
 const cachedLinks = new Map<string, string>();
 
+/** Libellé accessible court (contexte Node, parcours clavier). */
+function shortLabel(value: string | null, max = 60): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").slice(0, max);
+}
+
+function hasLabel(labels: string[], fragment: string): boolean {
+  return labels.some((label) => label.includes(fragment));
+}
+
+/** Échec JSON générique après un court délai, pour observer l'état d'attente. */
+async function fulfillJsonError(
+  route: import("@playwright/test").Route,
+): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  await route.fulfill({
+    status: 500,
+    contentType: "application/json",
+    body: JSON.stringify({
+      error: { code: "HTTP_ERROR", message: "Erreur", details: [] },
+    }),
+  });
+}
+
 /** Racine du monorepo, que le test soit lancé depuis `apps/web` ou la racine. */
 function repoRoot(): string {
   let current = process.cwd();
@@ -41,7 +64,7 @@ function repoRoot(): string {
   }
 }
 
-function magicLink(expired = false): string {
+function buildMagicLink(expired: boolean): string {
   const key = expired ? "expired" : "default";
   const cached = cachedLinks.get(key);
   if (cached !== undefined) {
@@ -68,6 +91,14 @@ function magicLink(expired = false): string {
   cachedLinks.set(key, output);
 
   return output;
+}
+
+function magicLink(): string {
+  return buildMagicLink(false);
+}
+
+function expiredMagicLink(): string {
+  return buildMagicLink(true);
 }
 
 test.beforeAll(() => {
@@ -185,16 +216,7 @@ test("toggle en échec : état d'attente puis retour à l'état précédent", as
 }) => {
   // L'API réelle reste seule juge de la signature : seul le PATCH est ralenti
   // puis mis en échec pour observer l'état d'attente et le retour arrière.
-  await page.route("**/api/v1/r/verify/*/dishes/*", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.fulfill({
-      status: 500,
-      contentType: "application/json",
-      body: JSON.stringify({
-        error: { code: "HTTP_ERROR", message: "Erreur", details: [] },
-      }),
-    });
-  });
+  await page.route("**/api/v1/r/verify/*/dishes/*", fulfillJsonError);
 
   await page.goto(magicLink());
 
@@ -217,7 +239,7 @@ test("lien expiré : état d'erreur sans donnée du restaurant", async ({
 }) => {
   // Lien réellement signé par `restaurant:link`, dont l'échéance est passée
   // (durée surchargée via MAGIC_LINK_DAYS, cf. A3).
-  await page.goto(magicLink(true));
+  await page.goto(expiredMagicLink());
 
   await expect(
     page.getByRole("heading", { level: 1, name: "Lien expiré ou invalide" }),
@@ -275,11 +297,12 @@ test("mobile 360 : aucun débordement horizontal et cibles de 44 px", async ({
       .filter((element) => element.offsetParent !== null)
       .map((element) => {
         const rect = element.getBoundingClientRect();
+        // Contexte navigateur : shortLabel (Node) n'est pas appelable ici,
+        // la forme courte est donc inlinée.
+        const raw =
+          element.getAttribute("aria-label") ?? element.textContent ?? "";
         return {
-          label: (element.getAttribute("aria-label") ?? element.textContent ?? "")
-            .trim()
-            .replace(/\s+/g, " ")
-            .slice(0, 40),
+          label: raw.trim().replace(/\s+/g, " ").slice(0, 40),
           width: Math.round(rect.width),
           height: Math.round(rect.height),
           left: Math.round(rect.left),
@@ -305,13 +328,34 @@ test("clavier : confirmation et toggles atteignables avec focus visible", async 
   await expect(
     page.getByRole("heading", { level: 1, name: NAME }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Confirmer le menu" }),
+  ).toBeVisible();
+
+  // Contrôles attendus : confirmation, lien public et un toggle par plat.
+  // Les noms des plats viennent du DOM, pas d'une liste en dur : ajouter un
+  // plat au seed étend la couverture sans toucher au test.
+  const switches = page.getByRole("switch");
+  const switchCount = await switches.count();
+  expect(switchCount).toBeGreaterThan(0);
+
+  const dishNames: string[] = [];
+  for (let i = 0; i < switchCount; i++) {
+    const raw = await switches.nth(i).getAttribute("aria-label");
+    const dish = shortLabel(raw).split(" : ")[0] ?? "";
+    if (dish !== "") {
+      dishNames.push(dish);
+    }
+  }
+  expect(dishNames).toHaveLength(switchCount);
+
+  const expected = ["Confirmer le menu", "Voir ma fiche publique", ...dishNames];
 
   // Parcours réel au clavier : chaque Tab déplace le focus, sans souris.
   const focused: string[] = [];
-  let confirmOutline = "";
-  let toggleOutline = "";
+  const outlines = new Map<string, string>();
 
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 120; i++) {
     await page.keyboard.press("Tab");
 
     const state = await page.evaluate(() => {
@@ -335,37 +379,22 @@ test("clavier : confirmation et toggles atteignables avec focus visible", async 
     }
     focused.push(state.label);
 
-    if (
-      confirmOutline === "" &&
-      state.label.includes("Confirmer le menu")
-    ) {
-      confirmOutline = state.outline;
+    for (const fragment of expected) {
+      if (!outlines.has(fragment) && state.label.includes(fragment)) {
+        outlines.set(fragment, state.outline);
+      }
     }
 
-    if (
-      toggleOutline === "" &&
-      state.label.includes("Lasagnes maison")
-    ) {
-      toggleOutline = state.outline;
-    }
-
-    if (
-      focused.some((label) => label.includes("Confirmer le menu")) &&
-      focused.some((label) => label.includes("Lasagnes maison"))
-    ) {
+    if (expected.every((fragment) => hasLabel(focused, fragment))) {
       break;
     }
   }
 
-  expect(
-    focused.some((label) => label.includes("Confirmer le menu")),
-  ).toBe(true);
-  expect(
-    focused.some((label) => label.includes("Lasagnes maison")),
-  ).toBe(true);
-  // Règle globale `:focus-visible` (globals.css) : contour 3 px.
-  expect(confirmOutline).toContain("3px");
-  expect(toggleOutline).toContain("3px");
+  for (const fragment of expected) {
+    expect(hasLabel(focused, fragment)).toBe(true);
+    // Règle globale `:focus-visible` (globals.css) : contour 3 px.
+    expect(outlines.get(fragment) ?? "").toContain("3px");
+  }
 });
 
 test("chargement en échec : écran d'erreur avec bouton Réessayer", async ({
@@ -430,14 +459,7 @@ test("confirmation en échec : message conservé, bouton restauré", async ({
   // Seul le POST de confirmation échoue : la lecture reste réelle.
   await page.route("**/api/v1/r/verify/*", async (route) => {
     if (route.request().method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: { code: "HTTP_ERROR", message: "Erreur", details: [] },
-        }),
-      });
+      await fulfillJsonError(route);
     } else {
       await route.continue();
     }
