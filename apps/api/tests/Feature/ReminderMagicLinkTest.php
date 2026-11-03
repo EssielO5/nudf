@@ -99,7 +99,7 @@ class ReminderMagicLinkTest extends TestCase
         );
     }
 
-    public function test_missing_owner_email_does_not_break_the_reminder_command(): void
+    public function test_missing_restaurateur_email_does_not_break_the_reminder_command(): void
     {
         $this->staleSince(self::SLUG, 8);
         $this->staleSince('pasta-paradise', 15);
@@ -122,12 +122,12 @@ class ReminderMagicLinkTest extends TestCase
     }
 
     /**
-     * AC 5 : un restaurant sans propriétaire (relation `owner` nulle) est
+     * AC 5 : un restaurant sans restaurateur (relation `owner` nulle) est
      * ignoré sans faire échouer la commande. Le schéma impose owner_id NOT NULL :
-     * un propriétaire devenu indisponible est simulé par un scope global, retiré
+     * un restaurateur devenu indisponible est simulé par un scope global, retiré
      * en fin de test.
      */
-    public function test_restaurant_without_owner_does_not_break_the_reminder_command(): void
+    public function test_restaurant_without_restaurateur_does_not_break_the_reminder_command(): void
     {
         $this->staleSince(self::SLUG, 8);
         $this->staleSince('pasta-paradise', 15);
@@ -135,14 +135,14 @@ class ReminderMagicLinkTest extends TestCase
         $ownerId = DB::table('restaurants')->where('slug', 'pasta-paradise')->value('owner_id');
 
         User::addGlobalScope(
-            'without_owner',
+            'without_restaurateur',
             fn (Builder $query) => $query->whereKeyNot($ownerId),
         );
 
         try {
             $this->assertNull(
                 Restaurant::with('owner')->where('slug', 'pasta-paradise')->firstOrFail()->owner,
-                'Le restaurant doit bien être vu sans propriétaire.',
+                'Le restaurant doit bien être vu sans restaurateur.',
             );
 
             $exit = Artisan::call('restaurants:remind-stale');

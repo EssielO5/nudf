@@ -15,6 +15,34 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue lot restaurateur, solde (C1 à C3)
+
+### Contexte
+Solde de la revue du lot restaurateur (#33 à #36) : 3 correctifs dans
+le lot, section D renvoyée à un lot suivant (décision 2026-11-03).
+
+### Corrigé
+- **C1, `activeOnly` sans défaut supprimé** : `ResolvesRestaurant` ne renvoie
+  plus que les restaurants actifs ; les 6 appels passaient déjà
+  `activeOnly: true` (A2). Aucun futur appelant ne peut exposer un
+  restaurant désactivé par défaut.
+- **C2, signature du lien web en source unique** : `MagicLinkGenerator`
+  extrait la requête signée de la route de lecture en un seul point
+  documenté (`readSignatureQuery`) au lieu d'un re-parsing implicite ; le
+  préfixe de langue sort du code dur vers `magic_link.web_locale` (`fr` par
+  défaut, ticket #32). Test : locale `en` configurée donne `/en/r/{slug}`
+  (rouge constaté, puis vert).
+- **C3, vocabulaire Restaurateur** (GLOSSARY.md) : « propriétaire » remplacé
+  par « restaurateur » dans `endpoints-v1.md`, `error-codes.md`
+  (`RESTAURANT_NOT_OWNER`) et `ReminderMagicLinkTest`. Schéma (`owner_id`,
+  relation `owner`) et noms de codes inchangés.
+
+### Vérifié
+- PHPUnit 65/65 (359 assertions), Pint PASS (91 fichiers).
+- Aucun tiret cadratin ni demi-cadratin (`check:dashes` vert).
+
+---
+
 ## [Non publié] : Corrections revue #36 (A1 à B4, décisions 2026-11-03)
 
 ### Contexte

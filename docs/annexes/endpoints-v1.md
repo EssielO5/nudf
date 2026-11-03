@@ -79,7 +79,7 @@ ci-dessus ; `verify_url` et chaque `toggle_url` renvoyés par la lecture réutil
 même expiration que le lien. La route publique `GET /api/v1/restaurants/{slug}/menu`
 garde sa forme historique et n'expose jamais `toggle_url`. Les emails de relance
 J+7 et J+14 (`restaurants:remind-stale`) reprennent exactement la même URL web
-signée et la même expiration ; sans email propriétaire renseigné (propriétaire
+signée et la même expiration ; sans email restaurateur renseigné (restaurateur
 absent ou email vide), aucun email n'est envoyé et la commande continue.
 
 ---

@@ -63,7 +63,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `RESTAURANT_NOT_FOUND` | 404 | Restaurant introuvable. | |
 | `RESTAURANT_INACTIVE` | 403 | Ce restaurant n'accepte pas de commandes actuellement. | `is_active = false` |
 | `RESTAURANT_UNVERIFIED` | 403 | Ce restaurant n'a pas encore été vérifié. | `is_verified = false` (consultation publique OK, commande bloquée) |
-| `RESTAURANT_NOT_OWNER` | 403 | Vous n'êtes pas le propriétaire de ce restaurant. | |
+| `RESTAURANT_NOT_OWNER` | 403 | Vous n'êtes pas le restaurateur de ce restaurant. | |
 | `RESTAURANT_GEO_OUT_OF_RANGE` | 422 | Aucun restaurant à proximité pour ces coordonnées. | |
 | `RESTAURANT_OPENING_HOURS_INVALID` | 422 | Plages d'horaires invalides. | Format `opening_hours` (cf. ADR-004 §4) |
 
