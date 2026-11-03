@@ -109,3 +109,32 @@ test("fallback ville sans géolocalisation", async ({ page }) => {
   await expect(page).toHaveURL(/city=Ouidah/);
   await expect(page.getByText("Chez Maman Bénin")).toBeVisible();
 });
+
+/**
+ * Traductions anglaises (ticket #37) : l'accueil, la liste et une fiche
+ * rendent des libellés, jamais de clé brute next-intl.
+ */
+test("anglais : accueil, liste et fiche sans clé brute", async ({ page }) => {
+  await page.goto("/en");
+  await expect(
+    page.getByRole("heading", { name: /Cotonou has good taste/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Near me" })).toBeVisible();
+
+  for (const url of [
+    "/en",
+    "/en/restaurants?per_page=12",
+    "/en/restaurants/le-palais-beninois",
+  ]) {
+    await page.goto(url);
+    const body = await page.locator("body").innerText();
+    expect(body).not.toMatch(
+      /\b(Nav|Footer|Home|Restaurants|Restaurateur|Error|NotFound)\.[a-z0-9_]+/,
+    );
+  }
+
+  await expect(page.getByRole("heading", { name: "Menu" })).toBeVisible();
+});
