@@ -15,6 +15,72 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Corrections revue #36 (A1 à B4, décisions 2026-11-03)
+
+### Contexte
+Revue statique du lot restaurateur (#36, décisions propriétaire 2026-11-03) :
+7 corrections dans le lot (A1 à A3, B1 à B4), sections C (rien à faire) et D
+(nettoyage facultatif) mises de côté. TDD : chaque correctif API est arrivé
+par un test rouge puis vert.
+
+### Corrigé
+- **A1, throttle absent sur `/api/v1/r/*` (OWASP A07)** : `$middleware->throttleApi()`
+  dans `bootstrap/app.php` (60 req/min par IP, limiteur `api`
+  d'`AppServiceProvider`) ; l'annexe `owasp-mitigations-v1.md` est désormais
+  vraie. Test : 61e lecture signée en une minute répond 429 `RATE_LIMITED`.
+  Aucune route `/auth/*` n'existe encore : `throttle:auth` (10 req/min) sera
+  branché à leur création.
+- **A2, restaurant désactivé lisible côté restaurateur** : `activeOnly: true`
+  sur `show`, `verifyToday` et `toggleDish` (`RestaurateurController`),
+  comme les 3 routes publiques. Test : `is_active = false` répond 404
+  `RESTAURANT_NOT_FOUND` sur les 3 routes restaurateur.
+- **A3, durée du lien figée à 30 jours (option a)** : `restaurant:link` perd
+  son option `--days` ; la durée vient de `config/magic_link.php`
+  (surchargée en test via `MAGIC_LINK_DAYS`). `MagicLinkGenerator::webUrl()` et
+  `defaultExpiresAt()` ne prennent plus de durée en paramètre : aucun appelant
+  ne peut fabriquer un lien d'une autre durée. Tests : la commande n'a plus
+  d'option `days`, l'URL imprimée expire à `config` + 5 jours quand
+  `magic_link.days = 5`. E2E : le lien expiré est produit par
+  `MAGIC_LINK_DAYS=-1`, plus par `--days=-1`.
+- **B2, parcours clavier verrouillé en e2e** : nouveau scénario (40 Tab max,
+  sans souris) : bouton « Confirmer le menu » et toggle « Lasagnes maison »
+  atteignables, contour de focus 3 px (règle `:focus-visible` globale).
+- **B3, états d'erreur couverts en e2e** : écran `error.tsx` sur API coupée
+  (titre, aide, bouton « Réessayer », aucune donnée du restaurant) ;
+  confirmation en échec (message conservé, bouton restauré, aucun succès
+  inventé). Limite assumée : la récupération après redémarrage API n'est pas
+  rejouée (les connexions keep-alive éventées par la coupure empoisonnent le
+  pool du serveur Next, artefact d'environnement).
+- **B4, tri des plats par nom documenté** : `endpoints-v1.md` (§2 menu public,
+  §9 écran restaurateur) : plats triés par `name` croissant au sein de chaque
+  catégorie, restaurant désactivé en 404 sur les 3 routes restaurateur. Test
+  API : plats créés dans le désordre ressortent triés dans chaque catégorie.
+
+### Ajouté
+- **B1, ADR-014** : écrans à lien porteur (`/fr/r/{slug}`) : `noindex` assumé,
+  score SEO Lighthouse non applicable, seuil ≥ 90 exigé sur performance,
+  accessibilité et bonnes pratiques. L'AC Lighthouse du ticket #36 est amendé
+  en ce sens.
+
+### Vérifié
+- PHPUnit 64/64 (361 assertions), Pint PASS (91 fichiers), Vitest 42/42,
+  `tsc --noEmit`, ESLint 0 warning, `next build` vert.
+- Playwright 30/30 sur API seedée (10 scénarios `restaurateur.spec.ts`,
+  quota throttle purgé en `beforeAll` car les fetches SSR partagent l'IP du
+  serveur Next ; le contrôle lui-même est prouvé côté API).
+- Lighthouse mobile de l'écran restaurateur : performance 97,
+  accessibilité 100, bonnes pratiques 100 (SEO 60, `noindex` voulu, ADR-014).
+- Aucun tiret cadratin ni demi-cadratin (`check:dashes` vert).
+
+### Reste
+- Section D de la revue (helpers de tests partagés, enum `$reminderType`,
+  `MenuAssembler::forPublic`, découpage de `restaurateur-screen.tsx`,
+  hygiène `menu_updated_at` en e2e) : renvoyée à un lot suivant.
+- Traductions anglaises de l'écran restaurateur : toujours renvoyées au
+  ticket #32.
+
+---
+
 ## [Non publié] : Finition lot restaurateur (#36)
 
 ### Contexte

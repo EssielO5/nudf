@@ -9,10 +9,9 @@ use Illuminate\Console\Command;
 class RestaurantLinkCommand extends Command
 {
     protected $signature = 'restaurant:link
-        {slug : Slug du restaurant}
-        {--days= : Durée de validité en jours (défaut configuré)}';
+        {slug : Slug du restaurant}';
 
-    protected $description = 'Génère un lien magique signé pour un restaurateur (ADR-010)';
+    protected $description = 'Génère un lien magique signé pour un restaurateur (ADR-010, 30 jours via config/magic_link.php)';
 
     public function handle(MagicLinkGenerator $links): int
     {
@@ -25,9 +24,7 @@ class RestaurantLinkCommand extends Command
             return self::FAILURE;
         }
 
-        $days = $this->option('days');
-
-        $this->line($links->webUrl($restaurant, $days === null ? null : (int) $days));
+        $this->line($links->webUrl($restaurant));
 
         return self::SUCCESS;
     }

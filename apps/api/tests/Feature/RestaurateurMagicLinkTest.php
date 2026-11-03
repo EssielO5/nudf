@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\RestaurantLinkCommand;
 use App\MagicLink\MagicLink;
 use App\MagicLink\MagicLinkGenerator;
 use App\Models\Category;
@@ -206,6 +207,51 @@ class RestaurateurMagicLinkTest extends TestCase
             ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
     }
 
+    public function test_signed_read_is_rate_limited_beyond_quota(): void
+    {
+        $path = $this->signedReadPath();
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson($path)->assertOk();
+        }
+
+        $this->getJson($path)
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    public function test_restaurateur_routes_return_not_found_for_inactive_restaurant(): void
+    {
+        $restaurantId = (int) Restaurant::where('slug', self::SLUG)->value('id');
+        $original = (bool) DB::table('restaurants')->where('id', $restaurantId)->value('is_active');
+
+        DB::table('restaurants')->where('id', $restaurantId)->update(['is_active' => false]);
+
+        try {
+            $this->getJson($this->signedReadPath())
+                ->assertNotFound()
+                ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+
+            $verifyUrl = URL::signedRoute('api.v1.r.verify', ['restaurant' => self::SLUG], now()->addDay());
+
+            $this->postJson($this->path($verifyUrl))
+                ->assertNotFound()
+                ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+
+            $dish = Restaurant::where('slug', self::SLUG)->firstOrFail()->dishes()->firstOrFail();
+            $toggleUrl = URL::signedRoute('api.v1.r.toggle-dish', [
+                'restaurant' => self::SLUG,
+                'dish' => $dish->id,
+            ], now()->addDay());
+
+            $this->patchJson($this->path($toggleUrl))
+                ->assertNotFound()
+                ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+        } finally {
+            DB::table('restaurants')->where('id', $restaurantId)->update(['is_active' => $original]);
+        }
+    }
+
     public function test_read_includes_dishes_without_an_existing_category(): void
     {
         $restaurant = Restaurant::where('slug', self::SLUG)->firstOrFail();
@@ -385,6 +431,29 @@ class RestaurateurMagicLinkTest extends TestCase
 
         // L'URL web imprimée ouvre réellement la lecture signée.
         $this->assertWebUrlOpensRead($output);
+    }
+
+    public function test_restaurant_link_has_no_days_option(): void
+    {
+        $this->assertFalse((new RestaurantLinkCommand)->getDefinition()->hasOption('days'));
+    }
+
+    public function test_restaurant_link_uses_the_configured_duration(): void
+    {
+        config(['magic_link.days' => 5]);
+
+        $before = now()->getTimestamp();
+        $exit = Artisan::call('restaurant:link', ['slug' => self::SLUG]);
+        $after = now()->getTimestamp();
+
+        $this->assertSame(0, $exit);
+
+        parse_str((string) parse_url(trim(Artisan::output()), PHP_URL_QUERY), $query);
+        $expires = (int) ($query['expires'] ?? 0);
+        $lifetime = 5 * 86400;
+
+        $this->assertGreaterThanOrEqual($before + $lifetime, $expires);
+        $this->assertLessThanOrEqual($after + $lifetime, $expires);
     }
 
     private function signedReadPath(?CarbonInterface $expiresAt = null): string

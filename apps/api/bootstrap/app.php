@@ -37,6 +37,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // ─────────────────────────────────────────────────────────────
+        // Throttle API (OWASP A07) : 60 req/min par IP sur tout /api/*
+        // (cf. docs/annexes/owasp-mitigations-v1.md). Sans cet appel, le
+        // groupe `api` du framework n'applique aucun throttle et les
+        // limiteurs `auth` / `api` d'AppServiceProvider restent orphelins.
+        // Aucune route /auth/* n'existe encore : `throttle:auth` (10 req/min)
+        // sera branché à leur création.
+        // ─────────────────────────────────────────────────────────────
+        $middleware->throttleApi();
+
+        // ─────────────────────────────────────────────────────────────
         // CORS - origines autorisées par défaut (Next.js local).
         // Les origins sont définies dans config/cors.php (lu depuis CORS_ALLOWED_ORIGINS).
         // ─────────────────────────────────────────────────────────────

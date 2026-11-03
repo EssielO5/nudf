@@ -45,7 +45,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 |---|---|---|---|---|
 | GET | `/api/v1/restaurants` | 🔓 | `?lat=&lng=&radius=5000` (mètres, optionnels, requis ensemble) `&cuisine_type=&city=&price_range=1..4&is_verified=&fresh=` (menus à jour, ≤ 7 j) `&sort=-rating\|name\|distance` (distance exige geo) `&page=&per_page=` (défaut 15, max 100) 📍 | `{ data: [restaurant], meta }` ; tri distance auto si geo, sinon `-rating` ; `distance_m` + `freshness_days` présents si dispo |
 | GET | `/api/v1/restaurants/{slug}` | 🔓 | - | `{ restaurant }` (404 : `RESTAURANT_NOT_FOUND`) |
-| GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | - | `{ categories: [ {category, dishes} ] }` ; menu complet structuré |
+| GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | - | `{ categories: [ {category, dishes} ] }` ; menu complet structuré ; plats triés par `name` croissant au sein de chaque catégorie |
 | POST | `/api/v1/restaurants/{slug}/click` | 🔓 | `{ target: phone\|address }` | `{ ok: true }` ; +1 `clicks_count` (ADR-013, fire-and-forget) |
 
 Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
@@ -66,9 +66,9 @@ menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/r/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant, categories: [ { category, dishes: [ dish, toggle_url ] } ], verify_url }` ; lecture seule, `views_count` jamais incrémenté ; `category` vaut `null` pour les plats sans catégorie existante (absente, supprimée ou rattachée à un autre restaurant), dans un bucket final ; 403 `AUTH_MAGIC_LINK_INVALID` si signature invalide, expirée ou sans `expires`, 404 `RESTAURANT_NOT_FOUND` si slug inconnu |
-| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant }` (`menu_updated_at` = maintenant) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu |
-| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ dish }` (`is_available` inversé) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu, 404 `DISH_NOT_FOUND` si plat inconnu, 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
+| GET | `/api/v1/r/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant, categories: [ { category, dishes: [ dish, toggle_url ] } ], verify_url }` ; lecture seule, `views_count` jamais incrémenté ; plats triés par `name` croissant au sein de chaque catégorie (comme le menu public) ; `category` vaut `null` pour les plats sans catégorie existante (absente, supprimée ou rattachée à un autre restaurant), dans un bucket final ; 403 `AUTH_MAGIC_LINK_INVALID` si signature invalide, expirée ou sans `expires`, 404 `RESTAURANT_NOT_FOUND` si slug inconnu ou restaurant désactivé (`is_active = false`) |
+| POST | `/api/v1/r/verify/{slug}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ restaurant }` (`menu_updated_at` = maintenant) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu ou restaurant désactivé |
+| PATCH | `/api/v1/r/verify/{slug}/dishes/{dish}` | 🔓 (URL signée, expiration 30 j obligatoire) | - | `{ dish }` (`is_available` inversé) ; 404 `RESTAURANT_NOT_FOUND` si slug inconnu ou restaurant désactivé, 404 `DISH_NOT_FOUND` si plat inconnu, 422 `DISH_NOT_OWNED_BY_RESTAURANT` si hors resto |
 
 Signature invalide, expirée ou sans `expires` → 403 `AUTH_MAGIC_LINK_INVALID` : un lien
 permanent n'est jamais accepté (ADR-010 fixe 30 jours). Liens générés via

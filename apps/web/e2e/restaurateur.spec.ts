@@ -18,7 +18,9 @@ const NAME = "Pasta Paradise";
 
 /**
  * Un lien par échéance demandée : une seule génération de chacun pour tout le
- * fichier. `-1` jour produit un vrai lien signé déjà expiré.
+ * fichier. La durée vient de `config/magic_link.php` (ADR-010, 30 j figés) :
+ * le lien expiré est produit par surcharge de config (MAGIC_LINK_DAYS), jamais
+ * par une option de durée (A3, revue #36).
  */
 const cachedLinks = new Map<string, string>();
 
@@ -39,26 +41,18 @@ function repoRoot(): string {
   }
 }
 
-function magicLink(days?: number): string {
-  const key = days === undefined ? "default" : String(days);
+function magicLink(expired = false): string {
+  const key = expired ? "expired" : "default";
   const cached = cachedLinks.get(key);
   if (cached !== undefined) {
     return cached;
   }
 
-  const args = [
-    "compose",
-    "exec",
-    "-T",
-    "api",
-    "php",
-    "artisan",
-    "restaurant:link",
-    SLUG,
-  ];
-  if (days !== undefined) {
-    args.push(`--days=${days}`);
+  const args = ["compose", "exec", "-T"];
+  if (expired) {
+    args.push("-e", "MAGIC_LINK_DAYS=-1");
   }
+  args.push("api", "php", "artisan", "restaurant:link", SLUG);
 
   const output = execFileSync("docker", args, {
     cwd: repoRoot(),
@@ -75,6 +69,17 @@ function magicLink(days?: number): string {
 
   return output;
 }
+
+test.beforeAll(() => {
+  // Hygiène de quota : tous les fetches SSR de la suite partagent l'IP du
+  // serveur Next, sous throttle `api` (60 req/min, cf. A1). On repart de zéro
+  // pour que ce fichier mesure l'écran, pas le quota consommé par les specs
+  // précédentes. Le contrôle lui-même est verrouillé côté API (PHPUnit 429).
+  execFileSync("docker", ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"], {
+    cwd: repoRoot(),
+    encoding: "utf8",
+  });
+});
 
 test("écran restaurateur : le lien signé ouvre le restaurant, les stats et le menu", async ({
   page,
@@ -210,8 +215,9 @@ test("toggle en échec : état d'attente puis retour à l'état précédent", as
 test("lien expiré : état d'erreur sans donnée du restaurant", async ({
   page,
 }) => {
-  // Lien réellement signé par `restaurant:link`, dont l'échéance est passée.
-  await page.goto(magicLink(-1));
+  // Lien réellement signé par `restaurant:link`, dont l'échéance est passée
+  // (durée surchargée via MAGIC_LINK_DAYS, cf. A3).
+  await page.goto(magicLink(true));
 
   await expect(
     page.getByRole("heading", { level: 1, name: "Lien expiré ou invalide" }),
@@ -289,4 +295,167 @@ test("mobile 360 : aucun débordement horizontal et cibles de 44 px", async ({
       );
   });
   expect(tooSmall).toEqual([]);
+});
+
+test("clavier : confirmation et toggles atteignables avec focus visible", async ({
+  page,
+}) => {
+  await page.goto(magicLink());
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: NAME }),
+  ).toBeVisible();
+
+  // Parcours réel au clavier : chaque Tab déplace le focus, sans souris.
+  const focused: string[] = [];
+  let confirmOutline = "";
+  let toggleOutline = "";
+
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+
+    const state = await page.evaluate(() => {
+      const element = document.activeElement;
+      if (!(element instanceof HTMLElement)) {
+        return null;
+      }
+      const style = getComputedStyle(element);
+
+      return {
+        label: (element.getAttribute("aria-label") ?? element.textContent ?? "")
+          .trim()
+          .replace(/\s+/g, " ")
+          .slice(0, 60),
+        outline: `${style.outlineStyle} ${style.outlineWidth}`,
+      };
+    });
+
+    if (state === null || state.label === "") {
+      continue;
+    }
+    focused.push(state.label);
+
+    if (
+      confirmOutline === "" &&
+      state.label.includes("Confirmer le menu")
+    ) {
+      confirmOutline = state.outline;
+    }
+
+    if (
+      toggleOutline === "" &&
+      state.label.includes("Lasagnes maison")
+    ) {
+      toggleOutline = state.outline;
+    }
+
+    if (
+      focused.some((label) => label.includes("Confirmer le menu")) &&
+      focused.some((label) => label.includes("Lasagnes maison"))
+    ) {
+      break;
+    }
+  }
+
+  expect(
+    focused.some((label) => label.includes("Confirmer le menu")),
+  ).toBe(true);
+  expect(
+    focused.some((label) => label.includes("Lasagnes maison")),
+  ).toBe(true);
+  // Règle globale `:focus-visible` (globals.css) : contour 3 px.
+  expect(confirmOutline).toContain("3px");
+  expect(toggleOutline).toContain("3px");
+});
+
+test("chargement en échec : écran d'erreur avec bouton Réessayer", async ({
+  page,
+}) => {
+  // Le lien est généré avant la coupure : `restaurant:link` exige l'API.
+  // La récupération après redémarrage n'est pas rejouée ici : la coupure
+  // conteneur laisse des connexions keep-alive mortes dans le pool du serveur
+  // Next, artefact d'environnement sans rapport avec l'écran.
+  const link = magicLink();
+  const root = repoRoot();
+
+  try {
+    execFileSync("docker", ["compose", "stop", "api"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+
+    await page.goto(link);
+
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Impossible de charger votre espace",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Vérifiez votre connexion puis réessayez.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Réessayer" }),
+    ).toBeVisible();
+    // Aucune donnée du restaurant sur l'écran d'erreur.
+    await expect(page.getByText(NAME)).toHaveCount(0);
+  } finally {
+    execFileSync("docker", ["compose", "start", "api"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+
+    await expect
+      .poll(
+        async () => {
+          try {
+            const response = await fetch("http://localhost:8000/up");
+            return response.status;
+          } catch {
+            return 0;
+          }
+        },
+        { timeout: 60000 },
+      )
+      .toBe(200);
+  }
+});
+
+test("confirmation en échec : message conservé, bouton restauré", async ({
+  page,
+}) => {
+  // Seul le POST de confirmation échoue : la lecture reste réelle.
+  await page.route("**/api/v1/r/verify/*", async (route) => {
+    if (route.request().method() === "POST") {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "HTTP_ERROR", message: "Erreur", details: [] },
+        }),
+      });
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.goto(magicLink());
+
+  await page.getByRole("button", { name: "Confirmer le menu" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Confirmation en cours…" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByText("La confirmation a échoué. Réessayez.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Confirmer le menu" }),
+  ).toBeEnabled();
+  // Aucun succès inventé : le message de confirmation n'apparaît pas.
+  await expect(page.getByText("Menu confirmé").first()).toHaveCount(0);
 });

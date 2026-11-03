@@ -21,20 +21,20 @@ use Illuminate\Support\Facades\URL;
 class MagicLinkGenerator
 {
     /**
-     * Expiration par défaut : maintenant + `magic_link.days` jours.
+     * Expiration par défaut : maintenant + `magic_link.days` jours (ADR-010).
      */
-    public function defaultExpiresAt(?int $days = null): CarbonInterface
+    public function defaultExpiresAt(): CarbonInterface
     {
-        return now()->addDays($days ?? (int) config('magic_link.days', 30));
+        return now()->addDays((int) config('magic_link.days', 30));
     }
 
     /**
      * URL web ouvrant l'écran du Restaurateur ; sa signature est celle de la
      * route de lecture, que la page transmet à l'API.
      */
-    public function webUrl(Restaurant $restaurant, ?int $expiresInDays = null): string
+    public function webUrl(Restaurant $restaurant): string
     {
-        return $this->webUrlFor(new MagicLink($restaurant, $this->defaultExpiresAt($expiresInDays)));
+        return $this->webUrlFor(new MagicLink($restaurant, $this->defaultExpiresAt()));
     }
 
     private function webUrlFor(MagicLink $link): string

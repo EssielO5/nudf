@@ -245,4 +245,48 @@ class RestaurantApiTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
     }
+
+    public function test_menu_orders_dishes_by_name_within_each_category(): void
+    {
+        $restaurant = Restaurant::where('slug', 'le-palais-beninois')->firstOrFail();
+        $category = $restaurant->categories()->firstOrFail();
+
+        $created = [];
+        foreach (['Zulu Test Order', 'Alpha Test Order', 'Mike Test Order'] as $name) {
+            $created[] = Dish::create([
+                'restaurant_id' => $restaurant->id,
+                'category_id' => $category->id,
+                'name' => $name,
+                'price' => 1000,
+            ]);
+        }
+
+        try {
+            $response = $this->getJson('/api/v1/restaurants/le-palais-beninois/menu')->assertOk();
+
+            foreach ($response->json('categories') as $bucket) {
+                $names = array_column($bucket['dishes'], 'name');
+                $sorted = $names;
+                sort($sorted, SORT_STRING);
+
+                $this->assertSame($sorted, $names);
+            }
+
+            $bucket = collect($response->json('categories'))
+                ->firstWhere(fn ($entry) => ($entry['category']['id'] ?? null) === $category->id);
+
+            $this->assertNotNull($bucket);
+            $this->assertSame(
+                ['Alpha Test Order', 'Mike Test Order', 'Zulu Test Order'],
+                array_values(array_intersect(
+                    array_column($bucket['dishes'], 'name'),
+                    ['Zulu Test Order', 'Alpha Test Order', 'Mike Test Order'],
+                )),
+            );
+        } finally {
+            foreach ($created as $dish) {
+                $dish->forceDelete();
+            }
+        }
+    }
 }

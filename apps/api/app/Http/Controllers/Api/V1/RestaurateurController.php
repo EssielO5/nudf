@@ -27,7 +27,7 @@ class RestaurateurController extends Controller
      */
     public function show(Request $request, MagicLinkGenerator $links, string $restaurant): JsonResponse
     {
-        $model = $this->findRestaurantOrFail($restaurant);
+        $model = $this->findRestaurantOrFail($restaurant, activeOnly: true);
         $link = new MagicLink($model, $this->linkExpiration($request));
 
         return response()->json([
@@ -45,7 +45,7 @@ class RestaurateurController extends Controller
 
     public function verifyToday(string $restaurant): JsonResponse
     {
-        $model = $this->findRestaurantOrFail($restaurant);
+        $model = $this->findRestaurantOrFail($restaurant, activeOnly: true);
 
         $model->menu_updated_at = now();
         $model->save();
@@ -57,7 +57,7 @@ class RestaurateurController extends Controller
 
     public function toggleDish(string $restaurant, string $dish): JsonResponse
     {
-        $model = $this->findRestaurantOrFail($restaurant);
+        $model = $this->findRestaurantOrFail($restaurant, activeOnly: true);
         $dishModel = Dish::find($dish);
 
         if ($dishModel === null) {
