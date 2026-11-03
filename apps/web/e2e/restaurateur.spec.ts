@@ -97,6 +97,54 @@ function magicLink(): string {
   return buildMagicLink(false);
 }
 
+/**
+ * menu_updated_at du restaurant e2e, lu via tinker (même canal docker exec
+ * que `restaurant:link`). Le seed est relatif (`now()->subDays(...)`), donc
+ * sans valeur canonique : le scénario de confirmation capture sa valeur
+ * d'entrée pour la restaurer, comme le toggle restaure l'état du plat.
+ */
+function readSeedMenuUpdatedAt(): string | null {
+  const output = execFileSync(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "api",
+      "php",
+      "artisan",
+      "tinker",
+      "--execute",
+      "echo json_encode(App\\Models\\Restaurant::where('slug', 'pasta-paradise')->value('menu_updated_at'));",
+    ],
+    { cwd: repoRoot(), encoding: "utf8" },
+  ).trim();
+
+  const decoded: unknown = JSON.parse(output);
+
+  return typeof decoded === "string" ? decoded : null;
+}
+
+/** Restaure menu_updated_at après le scénario de confirmation (D5). */
+function restoreSeedMenuUpdatedAt(initial: string | null): void {
+  const value = initial === null ? "null" : `'${initial}'`;
+  execFileSync(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "api",
+      "php",
+      "artisan",
+      "tinker",
+      "--execute",
+      `App\\Models\\Restaurant::where('slug', 'pasta-paradise')->update(['menu_updated_at' => ${value}]);`,
+    ],
+    { cwd: repoRoot(), encoding: "utf8" },
+  );
+}
+
 function expiredMagicLink(): string {
   return buildMagicLink(true);
 }
@@ -161,6 +209,10 @@ test("confirmation : « Vérifié aujourd'hui » apparaît aussi sur la fiche pu
 }) => {
   await page.goto(magicLink());
 
+  // Hygiène : la confirmation avance menu_updated_at à maintenant ; on
+  // capture la valeur d'entrée pour la restaurer en fin de scénario.
+  const initialMenuDate = readSeedMenuUpdatedAt();
+
   await page.getByRole("button", { name: "Confirmer le menu" }).click();
 
   // La fraîcheur affichée change réellement, pas seulement le message de succès.
@@ -174,6 +226,9 @@ test("confirmation : « Vérifié aujourd'hui » apparaît aussi sur la fiche pu
   // La fiche publique reflète la nouvelle fraîcheur (US 9).
   await page.goto(`/fr/restaurants/${SLUG}`);
   await expect(page.getByText("Vérifié aujourd'hui").first()).toBeVisible();
+
+  // Le seed n'est pas supposé muté : on restaure la date d'entrée.
+  restoreSeedMenuUpdatedAt(initialMenuDate);
 });
 
 test("disponibilité : le toggle met à jour la fiche publique", async ({
