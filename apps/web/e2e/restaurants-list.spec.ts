@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { expectNotStorable } from "./cache-contract";
 
 /**
  * Lot réparations MVP (T2) : les 5 scénarios de la liste #7.
@@ -204,4 +205,16 @@ test("liste : pagination per_page=5 page=2", async ({ page, request }) => {
   await page.goto("/fr/restaurants?per_page=999");
   await page.getByRole("button", { name: "Filtrer" }).click();
   await expect(page).toHaveURL(/per_page=24/);
+});
+
+/**
+ * La liste lit `searchParams` et l'API à chaque visite : aucune réponse,
+ * HTML ou payload RSC, ne doit être stockable par un cache de route. Next 15
+ * a changé ses défauts, le contrat de fraîcheur ne bouge pas (ADR-015).
+ */
+test("liste : réponse non stockable (HTML et RSC)", async ({ request }) => {
+  await expectNotStorable(
+    request,
+    "/fr/restaurants?sort=name&per_page=5&page=2",
+  );
 });

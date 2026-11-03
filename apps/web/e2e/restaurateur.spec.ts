@@ -543,3 +543,59 @@ test("confirmation en échec : message conservé, bouton restauré", async ({
   // Aucun succès inventé : le message de confirmation n'apparaît pas.
   await expect(page.getByText("Menu confirmé").first()).toHaveCount(0);
 });
+
+/**
+ * Secret porteur (#42) : le lien magique ne doit jamais finir dans un cache
+ * HTTP, ni en HTML ni en payload RSC (navigation interne). Les en-têtes de
+ * `next.config.mjs` sont vérifiés sur la réponse réelle de Next 15.
+ */
+test("lien magique : no-store, no-referrer et noindex (HTML et RSC)", async ({
+  request,
+}) => {
+  const link = magicLink();
+
+  const html = await request.get(link);
+  const rsc = await request.get(link, { headers: { RSC: "1" } });
+
+  // En-têtes communs aux deux variantes ; les écarts suivent.
+  for (const [kind, response] of [
+    ["html", html],
+    ["rsc", rsc],
+  ] as const) {
+    expect(response.status(), kind).toBe(200);
+    expect(response.headers()["cache-control"], kind).toContain("no-store");
+    expect(response.headers()["referrer-policy"], kind).toBe("no-referrer");
+    expect(response.headers()["x-robots-tag"], kind).toContain("noindex");
+  }
+
+  expect(html.headers()["x-robots-tag"]).toContain("nofollow");
+  expect(rsc.headers()["content-type"]).toContain("text/x-component");
+
+  const htmlBody = await html.text();
+  expect(htmlBody).toMatch(
+    /name="robots" content="[^"]*noindex[^"]*nofollow[^"]*nocache/,
+  );
+  expect(htmlBody).toContain('name="referrer" content="no-referrer"');
+});
+
+/**
+ * La règle Vitest couvre la configuration ; ce test couvre l'artefact
+ * réellement servi. `public/sw.js` est gitignoré et régénéré par le build :
+ * la règle NetworkOnly sur /fr/r/ et /en/r/ doit y survivre et passer avant
+ * les routes Workbox par défaut (ADR-015).
+ */
+test("PWA : le service worker régénéré garde le lien magique hors cache", async ({
+  request,
+}) => {
+  const response = await request.get("/sw.js");
+
+  expect(response.ok()).toBeTruthy();
+  const sw = await response.text();
+  expect(sw).toMatch(/\(\?:fr\|en\)\\\/r\\\/[^\n]{0,80}\.NetworkOnly/);
+
+  // Les règles personnalisées sont préfixées : sans cet ordre, la route
+  // `pages-rsc` ou `pages` capterait le lien avant NetworkOnly.
+  const marker = "(?:fr|en)\\/r\\/";
+  expect(sw.indexOf(marker)).toBeLessThan(sw.indexOf('"pages-rsc"'));
+  expect(sw.indexOf(marker)).toBeLessThan(sw.indexOf('"pages"'));
+});

@@ -15,6 +15,50 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Non-régression comportementale Next 15 (#42)
+
+### Contexte
+Le parent #19 exigeait de prouver que la migration (#40, #41) n'a changé
+ni les parcours, ni les compteurs, ni la protection du lien magique. Les
+nouveaux défauts de cache de Next 15 (routes dynamiques, préchargement,
+cache du routeur client) devaient être vérifiés explicitement.
+
+### Ajouté
+- E2E `restaurant-detail.spec.ts` : le parcours liste vers fiche compte une
+  seule vue, une requête RSC de préchargement n'en compte aucune, et la
+  réponse de fiche (HTML et RSC) reste `no-store`.
+- E2E `restaurants-list.spec.ts` : la liste filtrée et paginée (HTML et RSC)
+  reste `no-store`.
+- E2E `restaurateur.spec.ts` : en-têtes réels du lien magique
+  (`Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+  `X-Robots-Tag: noindex, nofollow`) en HTML et RSC, métadonnées
+  `robots`/`referrer`, et règle `NetworkOnly` présente dans le `sw.js`
+  régénéré par le build.
+- Helper e2e `cache-contract.ts` : contrôle `no-store` HTML et RSC partagé
+  par la fiche et la liste ; les en-têtes du lien magique se vérifient en une
+  seule boucle au lieu de deux blocs recopiés.
+
+### Vérifié
+- Playwright 37/37 (31 scénarios existants + 6 nouveaux), Vitest 49/49,
+  PHPUnit 65/65 (`DB_HOST=postgres`), `tsc --noEmit` vert, ESLint
+  0 warning, build Next 15.5.29.
+- Lighthouse mobile : accueil 95/100/100/100, fiche 94/100/100/100,
+  écran restaurateur 95/100/100/60 (SEO non bloquant, ADR-014).
+- Aucun défaut de cache Next 15 à corriger : pages publiques et lien
+  magique répondent déjà avec `no-store` ; une requête RSC de préchargement
+  ne déclenche aucun GET de fiche et ne compte aucune vue.
+- Filtres, tri, pagination, fiche, écran restaurateur, confirmation et
+  toggles passent leurs scénarios existants sans réécriture.
+- Aucun changement de code produit, de schéma, de données ou de contrat API.
+- Refactor de factorisation (helper `no-store` et boucle du lien magique) :
+  24/24 scénarios des trois fichiers e2e retouchés rejoués, typecheck e2e vert.
+
+### Notes
+- Livraison sur `russ_playground` (règle AGENTS.md) et sur `chore/19-next-15`
+  (branche demandée par l'issue), au même commit atomique.
+
+---
+
 ## [Non publié] : Audit vert et chaîne PWA (#41)
 
 ### Contexte
