@@ -91,7 +91,7 @@ class RestaurantController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
+        $restaurant = $this->findRestaurantOrFail($slug);
 
         // Compteur dénormalisé (ADR-013) : UPDATE direct, sans toucher
         // `updated_at` (une vue n'est pas une modification).
@@ -104,7 +104,7 @@ class RestaurantController extends Controller
 
     public function click(ClickRequest $request, string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
+        $restaurant = $this->findRestaurantOrFail($slug);
 
         DB::table('restaurants')->where('id', $restaurant->id)->increment('clicks_count');
 
@@ -113,7 +113,7 @@ class RestaurantController extends Controller
 
     public function menu(Request $request, string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug, activeOnly: true);
+        $restaurant = $this->findRestaurantOrFail($slug);
 
         return response()->json([
             'categories' => MenuAssembler::forPublic($restaurant, $request),
