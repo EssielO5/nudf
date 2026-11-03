@@ -1,5 +1,6 @@
 import createNextIntlPlugin from "next-intl/plugin";
 import withPwaInit from "@ducanh2912/next-pwa";
+import { pwaRuntimeCaching } from "./pwa-runtime-caching.mjs";
 
 const withPwa = withPwaInit({
   dest: "public",
@@ -17,15 +18,9 @@ const withPwa = withPwaInit({
   extendDefaultRuntimeCaching: true,
   workboxOptions: {
     disableDevLogs: true,
-    runtimeCaching: [
-      {
-        // Le lien magique est un secret porteur : le service worker ne doit
-        // jamais conserver l'écran restaurateur ni son payload RSC, même en
-        // NetworkFirst (le cache HTTP no-store ne suffit pas à Workbox).
-        urlPattern: /^\w+:\/\/[^/]+\/(?:fr|en)\/r\//,
-        handler: "NetworkOnly",
-      },
-    ],
+    // Lien magique hors cache : règle vérifiée par
+    // `src/lib/pwa-runtime-caching.test.ts`.
+    runtimeCaching: pwaRuntimeCaching,
   },
 });
 
