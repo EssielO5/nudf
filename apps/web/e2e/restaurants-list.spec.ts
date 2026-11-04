@@ -208,6 +208,22 @@ test("liste : pagination per_page=5 page=2", async ({ page, request }) => {
 });
 
 /**
+ * LCP de la liste : la première rangée (3 cartes sur desktop) précharge sa
+ * photo, le reste reste en chargement différé. La découverte tardive de la
+ * photo de la première carte portait le LCP mobile au-delà de 3 s (#43).
+ */
+test("liste : la première rangée précharge ses photos (LCP)", async ({
+  page,
+}) => {
+  await page.goto("/fr/restaurants");
+
+  const images = page.locator('main a[href*="/restaurants/"] img');
+  await expect(images.nth(0)).not.toHaveAttribute("loading", "lazy");
+  await expect(images.nth(2)).not.toHaveAttribute("loading", "lazy");
+  await expect(images.nth(3)).toHaveAttribute("loading", "lazy");
+});
+
+/**
  * La liste lit `searchParams` et l'API à chaque visite : aucune réponse,
  * HTML ou payload RSC, ne doit être stockable par un cache de route. Next 15
  * a changé ses défauts, le contrat de fraîcheur ne bouge pas (ADR-015).
