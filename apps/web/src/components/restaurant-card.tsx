@@ -8,7 +8,7 @@ import { RestaurantVisual } from "@/components/restaurant-visual";
 interface RestaurantCardProps {
   restaurant: Restaurant;
   locale: string;
-  /** Photo chargée en priorité : première carte visible, élément LCP. */
+  /** Photo chargée en priorité : première rangée visible, élément LCP. */
   priority?: boolean;
 }
 

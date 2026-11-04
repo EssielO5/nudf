@@ -33,14 +33,24 @@ et #42.
   layout. Aucun changement visuel une fois la page chargée.
 
 ### Modifié
-- `apps/api/composer.lock` : patchs de sécurité Symfony (`http-foundation`
-  7.4.22, `mime` 7.4.22, `yaml` 8.1.10 et polyfills). `composer audit` repasse
-  à zéro avis (2 high et 1 medium apparus depuis le dernier run). Aucune
-  dépendance directe, aucune migration, aucun contrat API modifié.
 - Documentation alignée sur la cible réelle : `README.md`, `ARCHITECTURE.md`,
   `apps/README.md`, `apps/web/README.md`, `apps/web/PRODUCT.md` et `AGENTS.md`
   (Next.js 15.5, React 19, Zod 4, next-intl 4, ADR-015 ; audit vert ; piège
-  Device Guard décrit comme intermittent).
+  Device Guard décrit comme intermittent ; ADR-014 et ADR-015 ajoutés à
+  l'index d'`ARCHITECTURE.md`).
+
+### Sécurité
+- `apps/api/composer.lock` : patchs Symfony (`http-foundation` 7.4.22,
+  `mime` 7.4.22, `yaml` 8.1.10 et polyfills). `composer audit` repasse à zéro
+  avis (2 high et 1 medium apparus depuis le dernier run, advisories
+  PKSA-xmwy-rmx5-m7h4, PKSA-xz3r-9gp4-4m1z et PKSA-wtxr-p26d-nn42). Aucune
+  dépendance directe, aucune migration, aucun contrat API modifié.
+
+### Ajouté
+- E2E `restaurants-list.spec.ts` : la première rangée de cartes charge ses
+  photos sans `loading="lazy"` (donc en priorité, élément LCP) et la quatrième
+  reste différée, ce qui verrouille le comportement sans dépendre d'une mesure
+  Lighthouse.
 
 ### Vérifié
 - `pnpm install --frozen-lockfile` OK (lockfile reproductible) ;
@@ -48,7 +58,7 @@ et #42.
   high/critical) ; `composer audit --abandoned=ignore` sans avis.
 - `next build` (15.5.29) vert, `tsc --noEmit` vert, ESLint 0 warning,
   Vitest 49/49, PHPUnit 65/65 (`DB_HOST=postgres`), Pint `--test` PASS,
-  Playwright 37/37.
+  Playwright 38/38.
 - Lighthouse mobile en `next start` (Edge) : accueil 93/100/100/100, liste
   95/96/100/100, fiche 91/100/100/100, écran restaurateur 96/100/100/60 (SEO
   non bloquant, ADR-014).
