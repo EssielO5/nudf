@@ -10,8 +10,8 @@ export default function Loading(): React.JSX.Element {
   return (
     <main
       className="container flex flex-col gap-6 py-8"
-      id="tables"
       aria-busy="true"
+      aria-live="polite"
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="h-12 w-72 max-w-full animate-pulse rounded bg-muted" />

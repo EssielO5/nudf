@@ -108,6 +108,8 @@ export default async function RestaurantsPage({
               key={restaurant.id}
               restaurant={restaurant}
               locale={resolvedParams.locale}
+              // Première rangée desktop (grille lg:grid-cols-3) : photo
+              // prioritaire, candidate LCP (cf. e2e "première rangée").
               priority={index < 3}
             />
           ))}

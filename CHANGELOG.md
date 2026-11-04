@@ -25,9 +25,12 @@ et #42.
 
 ### Corrigé
 - Liste `/restaurants`, décalage de mise en page : le squelette de chargement
-  (`loading.tsx`) reprend désormais la structure de la page (titre, filtres,
+  (`loading.tsx`) reprend désormais la structure de la page (titre puis
   grille de cartes) et réserve la hauteur de la liste, ce qui maintient le pied
   de page sous la ligne de flottaison. Mesure mobile : CLS 0,175 -> 0.
+- Liste `/restaurants`, accessibilité du chargement : le squelette ne porte
+  plus `id="tables"` (doublon avec la page pendant le streaming) et garde
+  `aria-busy="true"` avec `aria-live="polite"`.
 - Liste `/restaurants`, LCP : les trois premières cartes chargent leur photo
   en priorité (`priority` de `next/image`) au lieu de la découvrir après le
   layout. Aucun changement visuel une fois la page chargée.

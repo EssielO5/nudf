@@ -208,9 +208,10 @@ test("liste : pagination per_page=5 page=2", async ({ page, request }) => {
 });
 
 /**
- * LCP de la liste : la première rangée (3 cartes sur desktop) précharge sa
- * photo, le reste reste en chargement différé. La découverte tardive de la
- * photo de la première carte portait le LCP mobile au-delà de 3 s (#43).
+ * LCP de la liste : la première rangée desktop (grille lg:grid-cols-3,
+ * cf. page.tsx `priority={index < 3}`) précharge sa photo, le reste reste
+ * en chargement différé. La découverte tardive de la photo de la première
+ * carte portait le LCP mobile au-delà de 3 s (#43).
  */
 test("liste : la première rangée précharge ses photos (LCP)", async ({
   page,
@@ -220,6 +221,7 @@ test("liste : la première rangée précharge ses photos (LCP)", async ({
   const images = page.locator('main a[href*="/restaurants/"] img');
   await expect(images.nth(0)).not.toHaveAttribute("loading", "lazy");
   await expect(images.nth(2)).not.toHaveAttribute("loading", "lazy");
+  // 4e carte : hors première rangée, toujours différée.
   await expect(images.nth(3)).toHaveAttribute("loading", "lazy");
 });
 
