@@ -15,6 +15,56 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Intégration finale Next 15 (#43)
+
+### Contexte
+Dernier ticket du parent #19 : vérifier la suite complète et Lighthouse,
+aligner la documentation, puis livrer `chore/19-next-15` sur
+`russ_playground` avec un commit de finition distinct des tickets #40, #41
+et #42.
+
+### Corrigé
+- Liste `/restaurants`, décalage de mise en page : le squelette de chargement
+  (`loading.tsx`) reprend désormais la structure de la page (titre, filtres,
+  grille de cartes) et réserve la hauteur de la liste, ce qui maintient le pied
+  de page sous la ligne de flottaison. Mesure mobile : CLS 0,175 -> 0.
+- Liste `/restaurants`, LCP : les trois premières cartes chargent leur photo
+  en priorité (`priority` de `next/image`) au lieu de la découvrir après le
+  layout. Aucun changement visuel une fois la page chargée.
+
+### Modifié
+- `apps/api/composer.lock` : patchs de sécurité Symfony (`http-foundation`
+  7.4.22, `mime` 7.4.22, `yaml` 8.1.10 et polyfills). `composer audit` repasse
+  à zéro avis (2 high et 1 medium apparus depuis le dernier run). Aucune
+  dépendance directe, aucune migration, aucun contrat API modifié.
+- Documentation alignée sur la cible réelle : `README.md`, `ARCHITECTURE.md`,
+  `apps/README.md`, `apps/web/README.md`, `apps/web/PRODUCT.md` et `AGENTS.md`
+  (Next.js 15.5, React 19, Zod 4, next-intl 4, ADR-015 ; audit vert ; piège
+  Device Guard décrit comme intermittent).
+
+### Vérifié
+- `pnpm install --frozen-lockfile` OK (lockfile reproductible) ;
+  `pnpm audit --prod --audit-level=high` code 0 (3 low, 4 moderate, aucun
+  high/critical) ; `composer audit --abandoned=ignore` sans avis.
+- `next build` (15.5.29) vert, `tsc --noEmit` vert, ESLint 0 warning,
+  Vitest 49/49, PHPUnit 65/65 (`DB_HOST=postgres`), Pint `--test` PASS,
+  Playwright 37/37.
+- Lighthouse mobile en `next start` (Edge) : accueil 93/100/100/100, liste
+  95/96/100/100, fiche 91/100/100/100, écran restaurateur 96/100/100/60 (SEO
+  non bloquant, ADR-014).
+- `pnpm check:dashes` et `pnpm check:lot` verts sur la branche finale.
+- Constat non bloquant, hors périmètre du lot : le badge « vérifié il y a
+  X jours » de la liste mesure un contraste de 4,48:1 pour un seuil de 4,5:1 ;
+  l'accessibilité reste à 96, au-dessus du seuil de 90.
+
+### Notes
+- Aucun changement de schéma, de données ni de contrat API. Next 16 reste hors
+  périmètre (ADR-015).
+- Commit de finition distinct des tickets #40, #41 et #42 ;
+  `chore/19-next-15` est mergée dans `russ_playground`.
+
+---
+
 ## [Non publié] : Non-régression comportementale Next 15 (#42)
 
 ### Contexte

@@ -8,6 +8,8 @@ import { RestaurantVisual } from "@/components/restaurant-visual";
 interface RestaurantCardProps {
   restaurant: Restaurant;
   locale: string;
+  /** Photo chargée en priorité : première carte visible, élément LCP. */
+  priority?: boolean;
 }
 
 /**
@@ -18,6 +20,7 @@ interface RestaurantCardProps {
 export function RestaurantCard({
   restaurant,
   locale,
+  priority = false,
 }: RestaurantCardProps): React.JSX.Element {
   const t = useTranslations("Restaurants");
   const level =
@@ -42,6 +45,7 @@ export function RestaurantCard({
         slug={restaurant.slug}
         name={restaurant.name}
         className="aspect-[4/3]"
+        priority={priority}
       />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">

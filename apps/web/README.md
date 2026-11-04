@@ -1,8 +1,8 @@
 # apps/web - Frontend Nùdutin
 
-Frontend Next.js 14 (App Router) de la plateforme **Nùdutin** (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
+Frontend Next.js 15.5 (App Router) de la plateforme **Nùdutin** (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-> **Source de vérité :** [ADR-003 §Frontend](../../DECISIONS/ADR-003-stack-technique.md) - Next.js 14 + TypeScript strict + Tailwind + shadcn/ui + TanStack Query + Zustand + Zod + next-intl + next-pwa.
+> **Source de vérité :** [ADR-015](../../DECISIONS/ADR-015-supersede-003-next-15.md) (supersède ADR-003 §Frontend) - Next.js 15.5 + React 19 + TypeScript strict + Tailwind + shadcn/ui + TanStack Query + Zustand + Zod 4 + next-intl 4 + next-pwa.
 
 ---
 
@@ -20,13 +20,14 @@ L'environnement local (PostGIS, Redis, mailhog) est fourni par le `docker-compos
 
 ## Stack
 
-- **Next.js 14.2** (App Router, RSC)
+- **Next.js 15.5** (App Router, RSC)
+- **React 19**
 - **TypeScript** strict + `noUncheckedIndexedAccess`
 - **Tailwind CSS 3.4** + **shadcn/ui** (composants Radix + cva)
 - **TanStack Query 5** (fetching / cache serveur)
 - **Zustand 5** (state global léger)
-- **Zod 3** (validation runtime, schémas partagés côté client)
-- **next-intl 3** (i18n - français par défaut, anglais)
+- **Zod 4** (validation runtime, schémas partagés avec `@nudf/shared-types`)
+- **next-intl 4** (i18n - français par défaut, anglais)
 - **next-pwa** (PWA installable - `@ducanh2912/next-pwa`)
 
 ---
@@ -152,11 +153,13 @@ Vérification locale (API et web démarrés) :
 
 ```bash
 cd apps/web
-npx playwright test                 # E2E sur l'application et l'API réelles
-npx vitest run                      # unités hors navigateur
-npx tsc --noEmit && npx next lint
+pnpm exec playwright test           # E2E sur l'application et l'API réelles
+pnpm exec vitest run                # unités hors navigateur
+pnpm exec tsc --noEmit && pnpm exec next lint
 # Lighthouse mobile, seuil 90 sur les 4 catégories (Edge via CHROME_PATH)
 npx -y lighthouse@13.5.0 http://localhost:3000/fr --locale=fr-FR --output=json --quiet --chrome-flags="--headless=new --no-sandbox"
+# Mêmes seuils sur la liste et la fiche ; écran restaurateur : voir ADR-014
+npx -y lighthouse@13.5.0 http://localhost:3000/fr/restaurants --locale=fr-FR --output=json --quiet --chrome-flags="--headless=new --no-sandbox"
 ```
 
 ---
@@ -181,10 +184,10 @@ la confirmation, le toggle, l'échec de toggle, le lien expiré, le lien invalid
 et le mobile 360 px (aucun débordement horizontal, cibles de 44 px minimum,
 focus visible).
 
-Lighthouse mobile de l'écran (lien signé réel) : performance 93,
+Lighthouse mobile de l'écran (lien signé réel) : performance 96,
 accessibilité 100, bonnes pratiques 100. SEO 60, uniquement parce que la page
 est `noindex` par exigence (espace privé non indexé) : seul l'audit
-`is-crawlable` échoue, ce qui est le comportement voulu.
+`is-crawlable` échoue, ce qui est le comportement voulu (ADR-014).
 
 ---
 

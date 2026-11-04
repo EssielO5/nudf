@@ -3,15 +3,18 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-11-03) : Phase 1 livrée en local, Phase 2 quasi terminée.**
-> MVP découverte fonctionnel : accueil géolocalisé, liste filtrable (cuisine, prix,
-> **menus à jour**, tri, pagination), fiche + menu, vrai 404 sur une fiche
-> inexistante, direction visuelle **MAQUIS**, photos de démonstration. Backend = API
-> de découverte + lien magique restaurateur ; **pas encore** de compte, panier,
-> commande ni paiement (ADR-012). CI rangée volontairement ; vérifications locales :
-> PHPUnit 59/59, E2E 27/27 (dont 7 scénarios restaurateur), Vitest 42/42,
-> Lighthouse mobile ≥ 90 (écran restaurateur : 93/100/100, SEO exclu car page
-> `noindex` voulue). Lot restaurateur clos (#33, #34, #35, #36) ;
+> **État réel (2026-11-04) : Phase 1 livrée en local, Phase 2 quasi terminée.**
+> Frontend migré sur **Next.js 15.5, React 19 et next-intl 4** (ADR-015) : audit
+> `pnpm audit --prod --audit-level=high` vert (aucun high/critical), PWA et lien
+> magique inchangés. MVP découverte fonctionnel : accueil géolocalisé, liste
+> filtrable (cuisine, prix, **menus à jour**, tri, pagination), fiche + menu, vrai
+> 404 sur une fiche inexistante, direction visuelle **MAQUIS**, photos de
+> démonstration. Backend = API de découverte + lien magique restaurateur ;
+> **pas encore** de compte, panier, commande ni paiement (ADR-012). CI rangée
+> volontairement ; vérifications locales : PHPUnit 65/65, E2E 37/37 (dont 7
+> scénarios restaurateur), Vitest 49/49, Lighthouse mobile ≥ 90 (écran
+> restaurateur : SEO exclu car page `noindex` voulue, ADR-014). Lot restaurateur
+> clos (#33, #34, #35, #36) ; migration Next 15 close (#40, #41, #42, #43) ;
 > reste preview/déploiement et vraies photos.
 > Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
 
@@ -37,7 +40,7 @@ Détail produit : `DECISIONS/ADR-001-nudf-cadrage.md` (fait foi).
 
 | Couche | Techno | Référence |
 |---|---|---|
-| Web | Next.js 14 (App Router), TS strict, Tailwind + shadcn/ui, TanStack Query, Zustand, Zod, next-intl, next-pwa | ADR-003 |
+| Web | Next.js 15.5 (App Router), React 19, TS strict, Tailwind + shadcn/ui, TanStack Query, Zustand, Zod 4, next-intl 4, next-pwa | ADR-015 |
 | API | Laravel 12, PHP 8.4, Sanctum, Spatie (Permission, QueryBuilder, MediaLibrary, ActivityLog) | ADR-003, ADR-008 |
 | Données | PostgreSQL 16 + PostGIS (`geography`), Redis 7 | ADR-004 |
 | Monorepo | pnpm workspaces + Turborepo, CI GitHub Actions | ADR-006 |

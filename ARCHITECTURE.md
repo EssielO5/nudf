@@ -12,7 +12,7 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
         │                                       │                              │
         ▼                                       ▼                              ▼
 ┌────────────────────────────────────────────────────────────────────────────────────┐
-│                              Vercel - apps/web (Next.js 14)                        │
+│                             Vercel - apps/web (Next.js 15.5)                       │
 │   App Router · TanStack Query · Zustand · Zod · next-intl · next-pwa · shadcn/ui   │
 └────────────────────────────────────────────────────────────────────────────────────┘
         │                       │                                │
@@ -38,7 +38,7 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
 ```
 
 Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) - cf. `README.md`.
-**Sources de vérité :** ADR-003 (stack) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4).
+**Sources de vérité :** ADR-003 (stack) · ADR-015 (frontend Next 15.5, React 19, next-intl 4) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4).
 
 ---
 
