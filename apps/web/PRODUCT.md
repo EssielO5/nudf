@@ -34,7 +34,7 @@ The product is not "another restaurant directory". Its mechanism is **freshness 
 
 **Not in v1:** client accounts, cart, ordering, payment, reviews, favourites, real-time messaging, delivery, admin back-office, English UI, native apps (ADR-012). Do not design screens that imply these exist.
 
-**Technical constraints:** Next.js 14 App Router, TypeScript strict, Tailwind, next-intl (fr), Laravel 12 API. The web app lives in `apps/web`; the API lives in `apps/api`. Design work must stay inside `apps/web` and must not change the API contract.
+**Technical constraints:** Next.js 15.5 App Router (React 19, ADR-015), TypeScript strict, Tailwind, next-intl (fr), Laravel 12 API. The web app lives in `apps/web`; the API lives in `apps/api`. Design work must stay inside `apps/web` and must not change the API contract.
 
 ## Brand Commitments
 

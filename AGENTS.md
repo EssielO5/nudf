@@ -8,7 +8,7 @@
 
 ```
 nudf/                          Monorepo Turborepo + pnpm (ADR-006)
-├── apps/web/                  Next.js 14 (App Router) + PWA - discovery + menus
+├── apps/web/                  Next.js 15.5 (App Router) + PWA - discovery + menus
 ├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) - ADR-003
 ├── packages/shared-types/     Types TS partagés (générés depuis l'API, cf. plan Phase 1)
 ├── docs/annexes/              Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1
@@ -141,8 +141,10 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).
 - `apps/api/package.json` + Vite supprimés au lot 0-B (API pure).
 - `.nvmrc`/CI = Node 20 LTS (ADR-006, conservé au lot 0-D) ; local 24 = écart accepté.
-- Job CI `audit` en non-bloquant depuis 0-D2 : 11 high/critical (next@14,
-  serialize-js 6) incorrigibles sans majeures → upgrade Next 15 en Phase 1 + ADR.
+- Job CI `audit` toujours en non-bloquant (CI rangée), mais l'audit est vert
+  depuis #41/#43 : `pnpm audit --prod --audit-level=high` sans high/critical
+  (Next 15.5.29, `serialize-javascript` 7 par override), `composer audit` sans
+  avis depuis le patch Symfony du lot #43.
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
   (accents corrompus - incident lot 0-E). Textes accentués vers `gh` : uniquement
   via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.
@@ -150,7 +152,9 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
   `php_*.dll`, `turbo`) : `pnpm install` remplacé par 2 jonctions locales
   (gitignorées, `CI = vérité`), outils appelés en direct (`tsc`/`next` via `.ps1`,
   PHP via `docker compose exec api`, `next build` direct). Lockfile régénérable
-  via conteneur (`node:24-alpine` + corepack, `--lockfile-only`).
+  via conteneur (`node:24-alpine` + corepack, `--lockfile-only`). Blocage
+  intermittent : `pnpm` a de nouveau répondu au lot #43 - tester avant de
+  recourir aux jonctions.
 - `.env` local sur noms compose (`postgres`…) : `php artisan serve` semble ignorer
   les `-e` Docker - CLI Windows = repasser en `127.0.0.1` (cf. §2).
 - Ne jamais `migrate:fresh` ni pré-remplir `migrations` ; `docker compose down -v` uniquement pour repartir à blanc (lot 0-C).

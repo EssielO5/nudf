@@ -103,11 +103,12 @@ export default async function RestaurantsPage({
         <EmptyState title={t("empty_title")} hint={t("empty_hint")} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.data.map((restaurant) => (
+          {data.data.map((restaurant, index) => (
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
               locale={resolvedParams.locale}
+              priority={index < 3}
             />
           ))}
         </div>
