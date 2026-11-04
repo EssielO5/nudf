@@ -60,7 +60,7 @@ et #42.
   Vitest 49/49, PHPUnit 65/65 (`DB_HOST=postgres`), Pint `--test` PASS,
   Playwright 38/38.
 - Lighthouse mobile en `next start` (Edge) : accueil 93/100/100/100, liste
-  95/96/100/100, fiche 91/100/100/100, écran restaurateur 96/100/100/60 (SEO
+  93-94/96/100/100, fiche 91/100/100/100, écran restaurateur 96/100/100/60 (SEO
   non bloquant, ADR-014).
 - `pnpm check:dashes` et `pnpm check:lot` verts sur la branche finale.
 - Constat non bloquant, hors périmètre du lot : le badge « vérifié il y a
