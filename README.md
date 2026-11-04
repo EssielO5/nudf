@@ -11,7 +11,7 @@ Marché pilote : Cotonou.
 > 404 sur une fiche inexistante, direction visuelle **MAQUIS**, photos de
 > démonstration. Backend = API de découverte + lien magique restaurateur ;
 > **pas encore** de compte, panier, commande ni paiement (ADR-012). CI rangée
-> volontairement ; vérifications locales : PHPUnit 65/65, E2E 37/37 (dont 7
+> volontairement ; vérifications locales : PHPUnit 65/65, E2E 38/38 (dont 7
 > scénarios restaurateur), Vitest 49/49, Lighthouse mobile ≥ 90 (écran
 > restaurateur : SEO exclu car page `noindex` voulue, ADR-014). Lot restaurateur
 > clos (#33, #34, #35, #36) ; migration Next 15 close (#40, #41, #42, #43) ;

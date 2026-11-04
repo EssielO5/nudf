@@ -101,6 +101,8 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 - [ADR-011 - Modèle éco (abonnement, zéro commission)](./DECISIONS/ADR-011-modele-eco.md) *(Accepté)*
 - [ADR-012 - Hors-scope v1](./DECISIONS/ADR-012-hors-scope-v1.md) *(Accepté)*
 - [ADR-013 - Mini-stats (compteurs)](./DECISIONS/ADR-013-mini-stats.md) *(Accepté)*
+- [ADR-014 - Écrans à lien porteur, SEO Lighthouse non applicable](./DECISIONS/ADR-014-lighthouse-ecrans-porteurs.md) *(Accepté)*
+- [ADR-015 - Frontend Next 15.5, React 19, next-intl 4 (supersède 003 §Frontend)](./DECISIONS/ADR-015-supersede-003-next-15.md) *(Accepté)*
 
 ---
 

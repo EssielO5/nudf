@@ -24,7 +24,8 @@ nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 
 ## 2. Commandes exactes
 
-Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 · pnpm 12.8 · Node 24
+Versions locales vérifiées (lot 0-Z) : PHP 8.4 · Composer 2.10 (2.11.1 dans le
+conteneur API depuis #43) · pnpm 12.8 · Node 24
 (`.nvmrc`/CI = Node 20 LTS per ADR-006 ; local 24 = écart accepté - tranché lot 0-D).
 
 ```powershell
@@ -52,12 +53,12 @@ pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexed
 pnpm --filter web build
 ```
 
-E2E Playwright (lot 1-Tests, via `npx` - pas de dépendance workspace tant que
-pnpm est bloqué) : API + web allumés, puis depuis `apps/web`
-(`NODE_PATH` vers le cache npx pour résoudre `@playwright/test`,
-navigateur = Edge installé via `channel: msedge`, cf. `playwright.config.ts`) :
-`npx -y @playwright/test@1.63.0 test`. **Hygiène obligatoire** : tuer tout
-occupant de `:3000` avant (sinon un serveur zombie fausse les runs).
+E2E Playwright (`@playwright/test` 1.63.0 en devDependency) : API + web
+allumés, puis depuis `apps/web` (navigateur = Edge installé via
+`channel: msedge`, cf. `playwright.config.ts`) : `pnpm exec playwright test`.
+Repli si pnpm est bloqué : `npx -y @playwright/test@1.63.0 test` avec
+`NODE_PATH` vers le cache npx. **Hygiène obligatoire** : tuer tout occupant de
+`:3000` avant (sinon un serveur zombie fausse les runs).
 
 Lighthouse mobile (même prérequis serveurs, Edge via `CHROME_PATH`) :
 `npx -y lighthouse@13.5.0 <url> --locale=fr-FR --output=json --quiet
