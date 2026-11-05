@@ -15,6 +15,62 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Navigation interne en client (perf web)
+
+### Contexte
+Mesure du 2026-11-04 : un clic sur le CTA « Trouver un resto »
+(`/fr` -> `/fr/restaurants`) prenait 4252 ms, rechargeait le document et
+réexécutait 8,85 Mo de JavaScript en `next dev`. La base (12 restaurants,
+89 plats) et l'API à chaud (100 à 160 ms) étaient hors de cause : les liens
+internes étaient des ancres natives, donc chaque clic repartait sur un
+document complet.
+
+### Corrigé
+- 14 liens internes passent de `<a href>` à `next/link` : en-tête (5),
+  carte restaurant (1), carte « À la une » (2), recherche géo (1), accueil
+  (3), en-tête restaurateur (1) et écran de lien invalide (1). Le clic
+  devient une navigation client : le document ne se recharge plus et le
+  JavaScript déjà chargé n'est pas réexécuté.
+- Pagination : les deux liens « Précédent » et « Suivant » restent des
+  ancres natives. `next/link` vers la même route avec d'autres search params
+  reçoit le payload RSC (200) sans committer l'URL en production Next 15.5,
+  défaut déjà contourné dans le formulaire de filtres
+  (`restaurant-filters.tsx`, vercel/next.js#83386). Le test de pagination
+  existant échouait avec `next/link` et repasse avec l'ancre. Écart assumé
+  avec le plan (14 liens sur 16).
+
+### Ajouté
+- E2E `navigation.spec.ts` : deux mesures de navigation client (CTA accueil
+  vers liste, première carte vers fiche). Le test pose `window.__navMarker`,
+  vérifie qu'il survit au clic, compte les requêtes `document` et les octets
+  JavaScript décodés pendant le clic. `PERF_BUDGET=1` impose moins de
+  1500 ms sur un build de production à chaud.
+
+### Vérifié
+- Rouge avant correctif, sur le code `aac97b5` : marqueur perdu,
+  rechargement document, 10 498 603 octets JavaScript en dev (8 fichiers)
+  pour le CTA.
+- Build de production avant correctif : CTA 1978 ms, rechargement oui,
+  477 863 octets JavaScript décodés (12 fichiers) ; carte vers fiche 746 ms,
+  rechargement oui, 476 053 octets.
+- Build de production après correctif, à chaud, `PERF_BUDGET=1` : CTA 410 ms,
+  aucun rechargement, marqueur conservé, 4 433 octets (1 fichier) ; carte vers
+  fiche 256 ms, aucun rechargement, marqueur conservé, 3 337 octets
+  (1 fichier).
+- Playwright 40/40 (38 scénarios existants + 2 nouveaux), Vitest 49/49,
+  `tsc --noEmit` vert, ESLint 0 warning, `next build` vert depuis un `.next`
+  vide et sans API (pages toujours `force-dynamic`), `check:dashes` vert.
+- Aucun changement d'API, de cache, d'image ni de design. Aucune page
+  `force-dynamic` retirée (ADR-013).
+
+### Notes
+- La mesure de production est faite à chaud : le premier appel API à froid
+  (1,4 à 1,9 s) est hors périmètre et préchauffé par le test.
+- Le test de navigation évite `sushis-zen`, sonde de `views_count` de
+  `restaurant-detail.spec.ts`, pour ne pas fausser son delta en parallèle.
+
+---
+
 ## [Non publié] : Intégration finale Next 15 (#43)
 
 ### Contexte

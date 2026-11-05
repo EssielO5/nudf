@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BadgeCheck, MapPin, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Restaurant } from "@nudf/shared-types";
@@ -37,7 +38,7 @@ export function RestaurantCard({
       : t("freshness", { count: restaurant.freshness_days });
 
   return (
-    <a
+    <Link
       href={`/${locale}/restaurants/${restaurant.slug}`}
       className="group flex flex-col border border-border bg-card text-card-foreground transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(14,77,58,.14)]"
     >
@@ -106,6 +107,6 @@ export function RestaurantCard({
           <span className="font-bold text-secondary">{t("menu_short")}</span>
         </div>
       </div>
-    </a>
+    </Link>
   );
 }

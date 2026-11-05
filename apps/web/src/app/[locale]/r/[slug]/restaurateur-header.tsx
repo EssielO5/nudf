@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Restaurant } from "@nudf/shared-types";
@@ -37,13 +38,13 @@ export function RestaurateurHeader({
         <h1 className="min-w-0 break-words font-display text-3xl font-bold leading-tight sm:text-4xl">
           {restaurant.name}
         </h1>
-        <a
+        <Link
           href={`/${locale}/restaurants/${restaurant.slug}`}
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border border-border bg-card px-3 text-sm font-bold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
         >
           {t("public_link")}
           <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
+        </Link>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <div className="w-24 shrink-0" aria-hidden="true">

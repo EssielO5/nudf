@@ -20,7 +20,15 @@ function href(
   return `${basePath}?${query.toString()}`;
 }
 
-/** Pagination serveur (liens, pas d'état client). */
+/**
+ * Pagination serveur (liens, pas d'état client).
+ *
+ * Ces deux liens restent des ancres natives : `next/link` vers la même route
+ * avec d'autres search params reçoit le payload RSC (200) sans committer
+ * l'URL en build de production Next 15.5 (même défaut que le formulaire de
+ * filtres, cf. `restaurant-filters.tsx` et vercel/next.js#83386). Une
+ * navigation document garantit que l'URL et la page affichée correspondent.
+ */
 export function Pagination({
   meta,
   basePath,

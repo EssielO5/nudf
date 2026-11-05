@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 interface SiteHeaderProps {
@@ -16,7 +17,7 @@ export async function SiteHeader({
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/95 backdrop-blur">
       <div className="container flex h-16 items-center justify-between gap-6">
-        <a
+        <Link
           href={`/${locale}`}
           className="inline-flex min-h-11 items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-foreground"
         >
@@ -27,36 +28,36 @@ export async function SiteHeader({
             N
           </span>
           Nùdutin
-        </a>
+        </Link>
         <nav
           aria-label={t("main")}
           className="hidden items-center gap-7 text-sm font-semibold text-muted-foreground md:flex"
         >
-          <a
+          <Link
             className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
             href={`/${locale}/restaurants`}
           >
             {t("tables")}
-          </a>
-          <a
+          </Link>
+          <Link
             className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
             href={`/${locale}#preuve`}
           >
             {t("preuve")}
-          </a>
-          <a
+          </Link>
+          <Link
             href={`/${locale}/restaurants`}
             className="inline-flex min-h-11 items-center bg-secondary px-4 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             {t("cta")}
-          </a>
+          </Link>
         </nav>
-        <a
+        <Link
           href={`/${locale}/restaurants`}
           className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground md:hidden"
         >
           {t("cta")}
-        </a>
+        </Link>
       </div>
     </header>
   );

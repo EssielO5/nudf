@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import {
   getHomeSpotlight,
@@ -165,30 +166,30 @@ export default async function HomePage({
                       {proof.text}
                     </p>
                     {proof.detailSlug !== null ? (
-                      <a
+                      <Link
                         href={`/${locale}/restaurants/${proof.detailSlug}`}
                         className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
                       >
                         {t("preuve3_link")}
-                      </a>
+                      </Link>
                     ) : null}
                   </div>
                 </li>
               ))}
             </ol>
             <div className="flex flex-col items-start gap-4 pt-6">
-              <a
+              <Link
                 href={`/${locale}/restaurants?fresh=1`}
                 className="inline-flex min-h-11 items-center bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/85"
               >
                 {t("cta_fresh")}
-              </a>
-              <a
+              </Link>
+              <Link
                 href={`/${locale}/restaurants`}
                 className="inline-flex min-h-11 items-center text-sm font-bold text-secondary underline underline-offset-4"
               >
                 {t("cta_all")}
-              </a>
+              </Link>
             </div>
           </div>
         </div>

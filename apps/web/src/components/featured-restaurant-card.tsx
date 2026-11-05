@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Check, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { FeaturedRestaurant } from "@/lib/featured-restaurant";
@@ -101,12 +102,12 @@ export function FeaturedRestaurantCard({
           </div>
 
           <div className="mt-3 flex justify-end border-t border-border pt-3 text-xs">
-            <a
+            <Link
               href={`/${locale}/restaurants/${restaurant.slug}`}
               className="inline-flex min-h-11 items-center font-bold text-secondary underline underline-offset-4"
             >
               {t("featured_link")}
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -140,12 +141,12 @@ export function FeaturedRestaurantEmpty({
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         {t("featured_empty_hint")}
       </p>
-      <a
+      <Link
         href={`/${locale}/restaurants`}
         className="mt-4 inline-flex min-h-11 items-center font-bold text-secondary underline underline-offset-4"
       >
         {t("cta_all")}
-      </a>
+      </Link>
     </aside>
   );
 }

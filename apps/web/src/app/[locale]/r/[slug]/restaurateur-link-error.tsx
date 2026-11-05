@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 interface RestaurateurLinkErrorProps {
@@ -26,12 +27,12 @@ export async function RestaurateurLinkError({
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {t("invalid_hint")}
       </p>
-      <a
+      <Link
         href={`/${locale}`}
         className="mt-6 inline-flex min-h-11 items-center border border-border bg-card px-4 text-sm font-bold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
       >
         {t("back_home")}
-      </a>
+      </Link>
     </main>
   );
 }

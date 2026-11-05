@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { MapPin, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -78,12 +79,12 @@ export function GeoSearch(): React.JSX.Element {
           <MapPin size={16} aria-hidden="true" />
           {status === "loading" ? t("geo_loading") : t("cta_geo")}
         </button>
-        <a
+        <Link
           href={`/${locale}/restaurants`}
           className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-foreground/80 underline decoration-primary-foreground/40 underline-offset-4 transition-colors hover:text-primary-foreground"
         >
           {t("cta_all")}
-        </a>
+        </Link>
       </div>
 
       {(status === "denied" || status === "unsupported") ? (
