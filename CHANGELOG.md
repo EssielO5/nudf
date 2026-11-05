@@ -15,6 +15,82 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Navigation perf web, mesure instrumentée et budget CTA
+
+### Contexte
+Revue passe 2 (`8e3d736..6ada0c9`) : la conversion en navigation client est
+prouvée, mais le CTA restait lent (0 run sur 6 sous 1500 ms, 2454 à 6620 ms)
+et la session 3 avait déplacé le budget à 8000/3000 sans décision dans le
+plan. La fiche tenait (254 à 372 ms). Le diagnostic devait établir où
+partaient les 2 à 6 s.
+
+### Diagnostiqué
+- `measureClickNavigation` ventile maintenant le clic vers le départ de la
+  requête RSC, la durée de cette requête et la réponse vers `main#tables`
+  visible, avec l'état au clic (prefetch exact, âge, état du document).
+- Sur le CTA, le clic démarrait le RSC en 7 à 38 ms, le RSC durait 2156 à
+  2989 ms, puis la réponse rendait `main#tables` en 16 à 40 ms. La fiche, même
+  protocole : RSC en 114 à 130 ms, visible en 156 à 201 ms.
+- Cause : la route liste est `force-dynamic` et son prefetch par défaut ne
+  remplit que la frontière de chargement, pas le payload complet. Le clic
+  payait donc un rendu SSR complet de la liste, dépendant de l'API locale :
+  l'API liste montre des stalls de 2,1 à 3,4 s en direct et le `/health` de
+  1 à 3 s, alors que la fiche ne paie qu'un appel détail à 0,13 s.
+  L'ancien matcher de prefetch acceptait aussi `/fr/restaurants/<slug>`, donc
+  la mesure pouvait partir avant le prefetch de la liste.
+
+### Corrigé
+- `site-header.tsx` : les deux CTA « Trouver un resto » (desktop et mobile)
+  passent à `next/link` avec `prefetch={true}`. Le payload complet de la liste
+  est préchargé ; le clic le sert depuis le prefetch, sans requête RSC ni
+  JavaScript supplémentaire (0 octet décodé).
+- `navigation.spec.ts` : matcher de prefetch exact par `pathname`, préchauffage
+  API et route puis attente du prefetch exact, purge `cache:clear` unique en
+  `beforeAll`, budgets nommés à 1500 ms strict (plan §13) et rapport
+  instrumenté.
+- Specs e2e migrées vers `api-bootstrap.ts` et `config.ts` : `home`, `journey`,
+  `restaurant-detail`, `restaurants-list`, `restaurateur`, plus
+  `navigation.spec.ts`. `pnpm check:guardrails` passe.
+
+### Vérifié
+- `next build`, puis 3 runs consécutifs avec serveur `next start` neuf
+  (occupant de :3000 tué), `PERF_BUDGET=1`, `navigation.spec.ts` :
+  - run 1 : CTA 47 ms, fiche 157 ms ;
+  - run 2 : CTA 42 ms, fiche 162 ms ;
+  - run 3 : CTA 47 ms, fiche 169 ms.
+  CTA : prefetch exact 2, âge 563 à 578 ms, aucune requête RSC au clic,
+  0 octet JS, marqueur conservé, aucune requête document.
+  Fiche : RSC 114 à 131 ms, visible 157 à 169 ms, 3 337 octets JS.
+- Préchauffage : sur ces runs finaux, les prefetchs ont terminé entre 715 et
+  3 605 ms selon les stalls API ; le diagnostic a observé jusqu'à 6 172 ms.
+  Cela explique la variance 2454 à 6620 ms de la revue. Le clic ne dépend
+  plus de cette variance.
+- Suite E2E complète sur le serveur de production : 39 passés et 1 ignoré
+  (pagination fraîcheur, seed avec moins de 2 menus frais), 2,8 min ;
+  navigation dans la suite : CTA 40 ms, fiche 293 ms.
+- Vitest 49/49, typecheck `src` et `e2e`, ESLint 0 warning, `pnpm test:hooks`
+  21/21, `check:dashes` et `check:guardrails` verts.
+- `next build` sans API : pages toujours `force-dynamic`, aucun changement
+  d'API, de cache, d'image ou de page.
+
+### Notes
+- `PERF_BUDGET=1` reste réservé au run isolé de `navigation.spec.ts`, serveur
+  neuf avant chaque run.
+- Flake `home.spec.ts:314` (lien « La preuve ») : non reproduit sur le run
+  complet, les 3 runs navigation ni 5 répétitions ciblées ; à surveiller.
+- Pagination : décision propriétaire du 2026-11-05, les 2 liens restent natifs
+  (plan §13), inchangé.
+
+### Reste
+- Ticket de suite proposé : « API locale : supprimer les stalls de 2 à 3 s ».
+  Périmètre : API et Docker uniquement (bind mount Windows, `artisan serve`,
+  healthchecks), hors de ce ticket. Critère : `/api/v1/restaurants` p95 sous
+  300 ms sur 20 appels consécutifs et `/health` sous 300 ms.
+- Brancher `check:guardrails` en CI maintenant que la dette des specs est
+  soldée.
+
+---
+
 ## [Non publié] : Garde-fous de revue et de critères d'acceptation
 
 ### Contexte
@@ -56,9 +132,8 @@ visible et bloquant.
 - Aucun changement de code produit, d'API, de cache ou de design.
 
 ### Reste
-- Session 5 du ticket navigation : retirer les seuils 8000/3000 inventés,
-  remettre 1500 ms strict, instrumenter la mesure et migrer les 5 specs vers
-  le helper. Ensuite seulement, brancher `check:guardrails` en CI.
+- Session 5 du ticket navigation : fait, voir l'entrée « Navigation perf web »
+  ci-dessus. `check:guardrails` passe et peut être branché en CI.
 
 ---
 
@@ -68,9 +143,9 @@ visible et bloquant.
 Mesure du 2026-11-04 en `next dev` : un clic sur le CTA « Trouver un resto »
 (`/fr` -> `/fr/restaurants`) prenait 4252 ms, rechargeait le document et
 réexécutait 8 850 750 octets (8,85 Mo) de JavaScript pour 8 fichiers. La base
-(12 restaurants, 89 plats) et l'API à chaud (100 à 160 ms) étaient hors de
-cause : les liens internes étaient des ancres natives, donc chaque clic
-repartait sur un document complet.
+(12 restaurants, 89 plats) et l'API à chaud (100 à 160 ms) ne suffisaient pas
+à expliquer la lenteur : les liens internes étaient des ancres natives, donc
+chaque clic repartait sur un document complet.
 
 ### Corrigé
 - 14 liens internes passent de `<a href>` à `next/link` : en-tête (5),
@@ -92,11 +167,10 @@ repartait sur un document complet.
   vers liste, première carte vers fiche). Le test pose `window.__navMarker`,
   vérifie qu'il survit au clic, compte les requêtes `document` et les octets
   JavaScript décodés pendant le clic.
-- Budget `PERF_BUDGET=1`, build de production uniquement, deux seuils datés
-  du 2026-11-05 : liste 8000 ms et fiche 3000 ms. Ce sont des garde-fous
-  anti-régression, pas des cibles : la preuve du ticket reste le marqueur
-  conservé, l'absence de requête document et les 4 433 octets. La cible de
-  1500 ms reviendra avec le ticket API et cache (voir Bloqué).
+- Budget `PERF_BUDGET=1`, build de production uniquement. La session 3 avait
+  porté des seuils provisoires 8000 ms (liste) et 3000 ms (fiche) sans
+  décision dans le plan ; la session 5 les retire et remet 1500 ms strict sur
+  les deux parcours (décision propriétaire du 2026-11-05, plan §13).
 - Helper E2E `api-bootstrap.ts` : `repoRoot()` et `clearApiCache()` sortent de
   `navigation.spec.ts`, sur le motif de `cache-contract.ts`.
 
@@ -124,10 +198,10 @@ repartait sur un document complet.
   pas `main#tables` (428 ms images bloquées, 404 ms réchauffées).
 - Variance mesurée avant les trois runs finaux : liste 2462 à 5095 ms, fiche
   246 à 1897 ms, avec un health API à 1 à 6 s et un rendu de 12 cartes sous
-  charge CPU. Les seuils de garde-fou couvrent ces pics ; les runs finaux,
-  après arrêt d'un `turbo run dev` résiduel datant du 2026-11-04, sont tous
-  sous 2000 ms côté liste.
-- Suite E2E complète sur le serveur de production : 40/40, dont les deux
+  charge CPU. La session 5 explique ces pics par les stalls de l'API locale et
+  sort le clic de cette dépendance par le prefetch complet.
+- Suite E2E complète sur le serveur de production : 39 passés et 1 ignoré
+  (pagination fraîcheur, seed avec moins de 2 menus frais), dont les deux
   scénarios de navigation (budget non asserté dans ce mode).
 - Vitest 49/49, `tsc --noEmit` vert, ESLint 0 warning, `next build` vert
   depuis un `.next` vide et sans API (pages toujours `force-dynamic`),
@@ -140,25 +214,25 @@ repartait sur un document complet.
   prefetch RSC de la destination. `networkidle` ne suffit pas : le prefetch
   démarre après l'hydratation et peut être encore en vol quand le réseau
   retombe au repos.
-- En `PERF_BUDGET=1`, la purge `cache:clear` du `beforeEach` est sautée : elle
-  refroidit l'API (1,5 à 3 s) avant chaque test et empêche toute mesure « à
-  chaud ». Le run isolé fait une dizaine de requêtes, loin du throttle de
-  60 req/min.
+- En `PERF_BUDGET=1`, la purge `cache:clear` est faite une seule fois en
+  `beforeAll`, avant le préchauffage. Elle n'est jamais rejouée entre le
+  préchauffage et la mesure, sinon l'API se refroidit (1,5 à 3 s) et la
+  mesure ne porte plus sur une navigation à chaud.
 - Le test de navigation évite `sushis-zen`, sonde de `views_count` de
   `restaurant-detail.spec.ts`, pour ne pas fausser son delta en parallèle.
 
 ### Bloqué
-- Cible de 1500 ms non tenue sur les deux parcours : la liste dépend du SSR
-  (Laravel liste à 2 s au froid, rendu Next de 12 cartes) et l'environnement
-  local varie (health API 1 à 6 s). L'API et le cache sont hors périmètre de
-  ce ticket (plan §4, tickets séparés). Les seuils de sortie sont donc des
-  garde-fous larges (8000 ms liste, 3000 ms fiche), datés du 2026-11-05.
+- Cible de 1500 ms non tenue sur le CTA à la session 3 : le clic déclenchait
+  un RSC complet de 2 à 3 s, dépendant des stalls de l'API locale. La fiche
+  tenait (254 à 372 ms). Les seuils provisoires 8000/3000 sont retirés en
+  session 5 ; le CTA devient déterministe par prefetch complet (voir l'entrée
+  « Navigation perf web » ci-dessus).
 
 ### Reste
-- Ticket API et cache des réponses : viser le retour des deux budgets à
-  1500 ms, puis resserrer les seuils de garde-fou.
-- Revue de code passe 2 : périmètre `8e3d736..HEAD`, spec
-  `C:\Users\Russell\.opencode\plan\2026-11-05-perf-navigation-web.md`.
+- Ticket serveur/API : réduire les stalls de 2 à 3 s de l'API locale. Le
+  prefetch complet les absorbe côté clic, mais les rend visibles au
+  préchauffage (718 à 6 172 ms). Périmètre et critère dans l'entrée de
+  session 5.
 - Pagination : reconvertir les 2 liens si une montée de Next corrige
   vercel/next.js#83386 ; reproduire d'abord le test de pagination.
 - `PERF_BUDGET=1` à réserver au run isolé de `navigation.spec.ts`, serveur
