@@ -1,0 +1,83 @@
+# CODING_STANDARDS.md - Garde-fous de revue
+
+> Lu en revue, pas en implémentation. Le contrat d'implémentation reste
+> `AGENTS.md` ; ce fichier liste ce que la revue doit refuser ou signaler.
+> La skill `code-review` le trouve comme source de standards du dépôt.
+
+## Règles bloquantes
+
+### 1. Aucun critère d'acceptation déplacé
+
+Un diff qui modifie un seuil, un budget, un timeout d'assertion ou un critère
+de test doit citer une décision propriétaire datée dans le plan ou un ADR,
+sous la forme d'une ligne de commit :
+
+```text
+Owner-decision: AAAA-MM-JJ plan §... | ADR-...
+```
+
+Sans cette ligne, ou si la source ne contient ni `plan` ni `ADR-`, la revue
+bloque. Un test rendu vert en augmentant son seuil est une violation, même si
+la suite est verte. Le ticket se déclare bloqué et un ticket de suite est
+proposé.
+
+Le hook `commit-msg` vérifie la présence et la forme de la ligne. La revue
+vérifie que la décision citée existe réellement et qu'elle couvre le seuil.
+
+### 2. Chaque chiffre du CHANGELOG est traçable
+
+Les nombres (tests `X/Y`, millisecondes, octets) viennent d'une commande
+exécutée sur le commit revu, pas d'un run antérieur. La revue rejoue la
+commande ou vérifie l'artefact. Un `40/40` annoncé alors que le run réel
+donne 39 passés et 1 ignoré est bloquant. Une mesure « à chaud » qui n'a pas
+de protocole (serveur neuf, cache, nombre de runs) est un jugement à signaler.
+
+### 3. Une promesse d'extraction est vérifiée
+
+Si le commit annonce « une seule implémentation » ou « helper partagé »,
+`grep` doit le prouver : aucune copie de `repoRoot`, `cache:clear` ou de
+l'URL API hors du helper. Sinon la promesse est corrigée ou l'extraction est
+terminée.
+
+### 4. Configuration, pas de valeur locale en dur
+
+Les tests e2e lisent l'URL API via `process.env.NEXT_PUBLIC_API_URL` (ou un
+helper unique). Pas de `http://localhost:8000` dans une spec.
+
+### 5. Le typecheck couvre ce qui est livré
+
+`pnpm --filter web typecheck` couvre `src` et `e2e` (`tsconfig.e2e.json`).
+Si un fichier livré n'est pas couvert, la revue le signale comme bloquant.
+
+## Jugements (à signaler, pas bloquants)
+
+- Le seuil est-il justifié par la spec, et non par le run qui vient d'échouer ?
+- La mesure est-elle représentative (serveur neuf, chaud, variance, nombre de
+  runs) ?
+- Une augmentation de timeout masque-t-elle un flake plutôt qu'un vrai délai ?
+- La prose française est-elle correcte (apostrophes, accents) ?
+- La base de revue est-elle le HEAD après corrections, pas le commit initial ?
+
+## Checks mécaniques
+
+| Check | Commande | Couvre |
+|---|---|---|
+| Tirets | `pnpm check:dashes` | cadratins, demi-cadratins, entités |
+| Types | `pnpm --filter web typecheck` | `src` + `e2e` |
+| Garde-fous e2e | `pnpm check:guardrails` | helper unique, URL API |
+| Seuils au commit | hook `commit-msg` | `Owner-decision` si seuil ou timeout modifié |
+| Tests des hooks | `pnpm test:hooks` | scripts de garde |
+
+`pnpm check:guardrails` est un audit manuel : il est rouge tant que le ticket
+navigation n'a pas migré les specs qui dupliquent encore le helper. Le
+pre-commit ne contrôle que les fichiers e2e modifiés, pour ne pas bloquer les
+commits hors périmètre. La dette est soldée quand `check:guardrails` passe et
+que le check est branché en CI.
+
+## Ce qui reste du jugement
+
+Aucun script ne peut prouver qu'une décision propriétaire est authentique,
+qu'une mesure est représentative ou qu'un délai est légitime. Ces points
+restent dans la revue, avec la citation de la source et la trace de la
+commande. Les règles ci-dessus rendent l'écart visible ; elles ne remplacent
+pas l'arbitrage.

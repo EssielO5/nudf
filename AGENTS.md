@@ -49,8 +49,13 @@ vendor/bin/pint                      # CI : vendor/bin/pint --test (dry-run)
 ```powershell
 pnpm --filter web dev                # Next.js :3000
 pnpm --filter web lint               # ESLint, warnings interdits en CI
-pnpm --filter web typecheck          # tsc --noEmit (strict + noUncheckedIndexedAccess)
+pnpm --filter web typecheck          # tsc --noEmit (src + e2e, cf. tsconfig.e2e.json)
 pnpm --filter web build
+```
+
+```powershell
+pnpm check:guardrails                # e2e : helper unique, URL API centralisée (audit manuel)
+pnpm test:hooks                      # tests des scripts de garde (dont seuils et e2e)
 ```
 
 E2E Playwright (`@playwright/test` 1.63.0 en devDependency) : API + web
@@ -89,6 +94,12 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   grosse tâche, exiger une spec claire (ADR, annexe, issue avec critères). Si elle
   manque, **rappeler au propriétaire de fournir le SDD et attendre** - ne jamais
   l'inventer à sa place.
+- **Critères d'acceptation figés** (2026-11-05) : un seuil, un budget ou un
+  critère de test ne change que par décision propriétaire datée dans le plan
+  ou un ADR, citée au commit (`Owner-decision: AAAA-MM-JJ plan §... | ADR-...`).
+  Un test rouge ne se verdit pas en déplaçant son seuil : le ticket se déclare
+  **bloqué** et un ticket de suite est proposé. La revue applique
+  `CODING_STANDARDS.md`.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
      (restaurants, commandes…), pas par couche technique ; ajouter plutôt que déformer l'existant.
@@ -118,6 +129,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 |---|---|---|
 | Décisions d'architecture | `DECISIONS/ADR-*.md` | Immuables ; revirement = nouvel ADR (`*-supersede-*`) ; ≤ 3 pages (ADR-000c) |
 | Contrat API / sécu | `docs/annexes/` (endpoints, error-codes, owasp) | Toute déviation du code appelle un ADR |
+| Revue de code | `CODING_STANDARDS.md` | Lue en revue, pas en implémentation ; règles bloquantes et jugements |
 | Tâches | GitHub Issues/Projects (labels `P0..P3` + zone, milestones `P0..P2`) | Source unique depuis le lot 0-E (`TASKS.md` supprimé) |
 | Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
 | Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | - |

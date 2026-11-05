@@ -73,6 +73,9 @@ jobs:
       - name: TypeScript (apps/web)
         run: pnpm --filter web typecheck
 
+      - name: Tests des garde-fous
+        run: pnpm test:hooks
+
       - name: Laravel Pint - dry-run (apps/api)
         working-directory: apps/api
         run: vendor/bin/pint --test

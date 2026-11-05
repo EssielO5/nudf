@@ -2,8 +2,9 @@
 set -eu
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Node introuvable: garde-fou tirets impossible."
+  echo "Node introuvable: garde-fous impossibles."
   exit 1
 fi
 
-exec node scripts/check-no-dashes.mjs --message "$1"
+node scripts/check-no-dashes.mjs --message "$1"
+node scripts/check-acceptance-thresholds.mjs --message "$1"
