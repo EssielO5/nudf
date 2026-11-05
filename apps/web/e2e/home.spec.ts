@@ -1,8 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
+import { clearApiCache } from "./api-bootstrap";
+import { API_URL } from "./config";
 
 /**
  * Lot accueil vivant (#29, #30) : le compteur, la carte vedette et « La preuve
@@ -10,25 +9,6 @@ import type { APIRequestContext } from "@playwright/test";
  * seed n'est figée : la liste `fresh=1`, le menu de la vedette et ses horaires
  * servent d'oracle.
  */
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-/** Racine du monorepo, que le test soit lancé depuis `apps/web` ou la racine. */
-function repoRoot(): string {
-  let current = process.cwd();
-
-  for (;;) {
-    if (existsSync(path.join(current, "docker-compose.yml"))) {
-      return current;
-    }
-
-    const parent = path.dirname(current);
-    if (parent === current) {
-      throw new Error("Racine du monorepo introuvable (docker-compose.yml).");
-    }
-    current = parent;
-  }
-}
 
 test.beforeEach(() => {
   // Hygiène de quota : les fetches SSR et API de la suite partagent l'IP du
@@ -36,10 +16,7 @@ test.beforeEach(() => {
   // 33×429). On repart de zéro avant chaque test pour que chacun mesure son
   // périmètre, pas le quota des précédents (même purge que restaurateur,
   // #39). Le contrôle du 429 lui-même est verrouillé côté API (PHPUnit).
-  execFileSync("docker", ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"], {
-    cwd: repoRoot(),
-    encoding: "utf8",
-  });
+  clearApiCache();
 });
 
 /** Même borne que `MAX_FEATURED_ATTEMPTS` du lib. */

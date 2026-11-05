@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { clearApiCache, repoRoot } from "./api-bootstrap";
+import { API_URL } from "./config";
 
 /**
  * Lot écran restaurateur (#34) : parcours réel depuis le vrai lien signé produit
@@ -45,23 +45,6 @@ async function fulfillJsonError(
       error: { code: "HTTP_ERROR", message: "Erreur", details: [] },
     }),
   });
-}
-
-/** Racine du monorepo, que le test soit lancé depuis `apps/web` ou la racine. */
-function repoRoot(): string {
-  let current = process.cwd();
-
-  for (;;) {
-    if (existsSync(path.join(current, "docker-compose.yml"))) {
-      return current;
-    }
-
-    const parent = path.dirname(current);
-    if (parent === current) {
-      throw new Error("Racine du monorepo introuvable (docker-compose.yml).");
-    }
-    current = parent;
-  }
 }
 
 function buildMagicLink(expired: boolean): string {
@@ -155,10 +138,7 @@ test.beforeEach(() => {
   // 33×429). On repart de zéro avant chaque test pour que chacun mesure son
   // périmètre, pas le quota des précédents (#39). Le contrôle du 429
   // lui-même est verrouillé côté API (PHPUnit).
-  execFileSync("docker", ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"], {
-    cwd: repoRoot(),
-    encoding: "utf8",
-  });
+  clearApiCache();
 });
 
 test("écran restaurateur : le lien signé ouvre le restaurant, les stats et le menu", async ({
@@ -503,7 +483,7 @@ test("chargement en échec : écran d'erreur avec bouton Réessayer", async ({
       .poll(
         async () => {
           try {
-            const response = await fetch("http://localhost:8000/up");
+            const response = await fetch(`${API_URL}/up`);
             return response.status;
           } catch {
             return 0;
