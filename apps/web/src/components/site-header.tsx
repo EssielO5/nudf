@@ -47,6 +47,7 @@ export async function SiteHeader({
           </Link>
           <Link
             href={`/${locale}/restaurants`}
+            prefetch={true}
             className="inline-flex min-h-11 items-center bg-secondary px-4 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             {t("cta")}
@@ -54,6 +55,7 @@ export async function SiteHeader({
         </nav>
         <Link
           href={`/${locale}/restaurants`}
+          prefetch={true}
           className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground md:hidden"
         >
           {t("cta")}
