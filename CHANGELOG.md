@@ -15,6 +15,53 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Garde-fous de revue et de critères d'acceptation
+
+### Contexte
+La revue du ticket navigation a montré qu'un seuil d'acceptation peut être
+déplacé pour verdir un test, sans décision propriétaire, et que l'environnement
+ne l'empêchait pas : hooks limités aux tirets, e2e hors typecheck, helper
+partiel non contrôlé, URL API figée dans les specs. Cette entrée ne corrige
+pas le ticket navigation ; elle ajoute les garde-fous qui rendent l'écart
+visible et bloquant.
+
+### Ajouté
+- `CODING_STANDARDS.md` : règles de revue bloquantes (critère déplacé,
+  chiffres du CHANGELOG non traçables, promesse d'extraction non tenue, URL
+  API en dur, typecheck incomplet) et jugements qui restent à la revue.
+- Hook `commit-msg` : un changement de seuil, de budget ou de timeout dans
+  `apps/web/e2e` exige une ligne `Owner-decision: AAAA-MM-JJ plan|ADR`.
+  Le script vérifie la forme et la date ; la revue vérifie que la décision
+  citée existe.
+- Hook `pre-commit` : `check-e2e-guardrails` sur les specs modifiées, pour
+  refuser une nouvelle copie de `repoRoot`, de `cache:clear` ou de l'URL API.
+- `apps/web/tsconfig.e2e.json` : `pnpm --filter web typecheck` couvre
+  désormais `src` et `e2e`.
+- `AGENTS.md` : règle « critères d'acceptation figés » et pointeur vers
+  `CODING_STANDARDS.md`.
+
+### Vérifié
+- `pnpm test:hooks` : tests des scripts de garde, verts.
+- `pnpm --filter web typecheck` : `src` + `e2e`, vert.
+- `pnpm check:dashes` vert.
+- `pnpm check:guardrails` constate la dette restante : 5 specs dupliquent
+  encore `repoRoot` et `cache:clear` (`home`, `journey`, `restaurant-detail`,
+  `restaurants-list`, `restaurateur`), et 5 specs figent l'URL API. Le
+  pre-commit bloque toute nouvelle occurrence dans une spec modifiée.
+
+### Notes
+- Le check complet `check:guardrails` reste un audit manuel tant que le
+  ticket navigation n'a pas migré les specs. Il sera branché en CI quand il
+  passera, pas avant.
+- Aucun changement de code produit, d'API, de cache ou de design.
+
+### Reste
+- Session 5 du ticket navigation : retirer les seuils 8000/3000 inventés,
+  remettre 1500 ms strict, instrumenter la mesure et migrer les 5 specs vers
+  le helper. Ensuite seulement, brancher `check:guardrails` en CI.
+
+---
+
 ## [Non publié] : Navigation interne en client (perf web)
 
 ### Contexte
@@ -48,7 +95,7 @@ repartait sur un document complet.
 - Budget `PERF_BUDGET=1`, build de production uniquement, deux seuils datés
   du 2026-11-05 : liste 8000 ms et fiche 3000 ms. Ce sont des garde-fous
   anti-régression, pas des cibles : la preuve du ticket reste le marqueur
-  conservé, l absence de requête document et les 4 433 octets. La cible de
+  conservé, l'absence de requête document et les 4 433 octets. La cible de
   1500 ms reviendra avec le ticket API et cache (voir Bloqué).
 - Helper E2E `api-bootstrap.ts` : `repoRoot()` et `clearApiCache()` sortent de
   `navigation.spec.ts`, sur le motif de `cache-contract.ts`.
@@ -72,7 +119,7 @@ repartait sur un document complet.
   ponctuel sur un serveur déjà chaud, sans protocole reproductible. La mesure
   instrumentée de la session 3 montre que la navigation client est bien en
   place (4 433 octets, aucun document) et que le coût restant est le SSR de
-  la liste : Laravel liste repart à 2 s au froid malgré les chauffes (l API
+  la liste : Laravel liste repart à 2 s au froid malgré les chauffes (l'API
   détail reste à 0,13 s) et Next rend 12 cartes. Les images ne conditionnent
   pas `main#tables` (428 ms images bloquées, 404 ms réchauffées).
 - Variance mesurée avant les trois runs finaux : liste 2462 à 5095 ms, fiche
@@ -89,12 +136,12 @@ repartait sur un document complet.
   `force-dynamic` retirée (ADR-013).
 
 ### Notes
-- Le test chauffe l API directement (3 essais, arrêt sous 1 s) puis attend le
+- Le test chauffe l'API directement (3 essais, arrêt sous 1 s) puis attend le
   prefetch RSC de la destination. `networkidle` ne suffit pas : le prefetch
-  démarre après l hydratation et peut être encore en vol quand le réseau
+  démarre après l'hydratation et peut être encore en vol quand le réseau
   retombe au repos.
 - En `PERF_BUDGET=1`, la purge `cache:clear` du `beforeEach` est sautée : elle
-  refroidit l API (1,5 à 3 s) avant chaque test et empêche toute mesure « à
+  refroidit l'API (1,5 à 3 s) avant chaque test et empêche toute mesure « à
   chaud ». Le run isolé fait une dizaine de requêtes, loin du throttle de
   60 req/min.
 - Le test de navigation évite `sushis-zen`, sonde de `views_count` de
@@ -102,8 +149,8 @@ repartait sur un document complet.
 
 ### Bloqué
 - Cible de 1500 ms non tenue sur les deux parcours : la liste dépend du SSR
-  (Laravel liste à 2 s au froid, rendu Next de 12 cartes) et l environnement
-  local varie (health API 1 à 6 s). L API et le cache sont hors périmètre de
+  (Laravel liste à 2 s au froid, rendu Next de 12 cartes) et l'environnement
+  local varie (health API 1 à 6 s). L'API et le cache sont hors périmètre de
   ce ticket (plan §4, tickets séparés). Les seuils de sortie sont donc des
   garde-fous larges (8000 ms liste, 3000 ms fiche), datés du 2026-11-05.
 
