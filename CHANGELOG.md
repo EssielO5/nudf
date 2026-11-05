@@ -69,6 +69,18 @@ document complet.
 - Le test de navigation évite `sushis-zen`, sonde de `views_count` de
   `restaurant-detail.spec.ts`, pour ne pas fausser son delta en parallèle.
 
+### Bloqué
+- Rien.
+
+### Reste
+- Revue de code du ticket (session 2, skill code-review) : périmètre
+  `aac97b5..8e3d736`, spec `C:\Users\Russell\.opencode\plan\2026-11-05-perf-navigation-web.md`.
+- Pagination : reconvertir les 2 liens si une montée de Next corrige
+  vercel/next.js#83386 ; reproduire d'abord le test de pagination.
+- `PERF_BUDGET=1` à réserver au run isolé de `navigation.spec.ts` : face à la
+  suite complète en 6 workers, la contention fausse la mesure (le CTA tombe
+  à 1984 ms sans le dépasser côté navigation).
+
 ---
 
 ## [Non publié] : Intégration finale Next 15 (#43)
