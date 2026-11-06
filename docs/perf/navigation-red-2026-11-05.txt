@@ -1,0 +1,41 @@
+# Mutation documentée du 2026-11-05, ticket navigation (passe 3, S1)
+# But : prouver que le budget CTA dépend du prefetch complet, sans réécrire l'histoire.
+# Mutation temporaire : prefetch={true} retiré des deux CTA de site-header.tsx, puis restauré.
+# Build : pnpm --filter web build. Serveur : pnpm --filter web start, API sur :8000.
+# Commande : PERF_BUDGET=1 pnpm exec playwright test e2e/navigation.spec.ts -g "CTA Trouver un resto"
+# Run conservé : 2168 ms clic vers visible, RSC 2130 ms, prefetch exact 1, aucune requête document.
+# Un premier run de la même mutation avait mesuré 1850 ms (RSC 1810 ms). Le rejeu de la revue
+# avait mesuré 3019 ms ; ces valeurs ne sont pas une preuve rétroactive du rouge historique.
+# Ce fichier est la sortie brute du run, précédée de ce contexte.
+
+Running 1 test using 1 worker
+
+[navigation] préchauffage CTA : API 139 ms, route 3079 ms, prefetch RSC exact terminé à 5283 ms
+[navigation] CTA /fr -> /fr/restaurants : 2168 ms clic vers visible | RSC départ 9 ms, durée 2130 ms, réponse vers visible 28 ms | préchauffage : prefetch exact 1, âge 609 ms, en vol au clic false | état au clic complete/visible/navigate | rechargement document false | marqueur conservé true | JavaScript 4433 octets décodés (1 fichiers) | appel Playwright vers visible 2490 ms
+  x  1 e2e\navigation.spec.ts:550:5 › navigation : le CTA Trouver un resto reste en navigation client (19.9s)
+
+
+  1) e2e\navigation.spec.ts:550:5 › navigation : le CTA Trouver un resto reste en navigation client 
+
+    Error: clic vers page visible sous 1500 ms (build de production)
+
+    expect(received).toBeLessThan(expected)
+
+    Expected: < 1500
+    Received:   2167.5
+
+      480 |       metrics.clickToVisibleMs,
+      481 |       `clic vers page visible sous ${budgetMs} ms (build de production)`,
+    > 482 |     ).toBeLessThan(budgetMs);
+          |       ^
+      483 |   }
+      484 | }
+      485 |
+        at assertBudget (C:\Disque D\mesprog\nudf\apps\web\e2e\navigation.spec.ts:482:7)
+        at measureCta (C:\Disque D\mesprog\nudf\apps\web\e2e\navigation.spec.ts:546:3)
+        at C:\Disque D\mesprog\nudf\apps\web\e2e\navigation.spec.ts:554:3
+
+    Error Context: test-results\navigation-navigation-le-C-6fd12--reste-en-navigation-client\error-context.md
+
+  1 failed
+    e2e\navigation.spec.ts:550:5 › navigation : le CTA Trouver un resto reste en navigation client ─

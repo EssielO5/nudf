@@ -22,7 +22,9 @@ Revue passe 2 (`8e3d736..6ada0c9`) : la conversion en navigation client est
 prouvée, mais le CTA restait lent (0 run sur 6 sous 1500 ms, 2454 à 6620 ms)
 et la session 3 avait déplacé le budget à 8000/3000 sans décision dans le
 plan. La fiche tenait (254 à 372 ms). Le diagnostic devait établir où
-partaient les 2 à 6 s.
+partaient les 2 à 6 s. Revue passe 3 (`6ada0c9..dee58e8`) : le budget est tenu
+3/3 sur le CTA d'en-tête et la fiche, mais la clôture reste bloquée par le CTA
+`?fresh=1` (ticket API #44) et par les preuves et garde-fous corrigés ici.
 
 ### Diagnostiqué
 - `measureClickNavigation` ventile maintenant le clic vers le départ de la
@@ -40,10 +42,10 @@ partaient les 2 à 6 s.
   la mesure pouvait partir avant le prefetch de la liste.
 
 ### Corrigé
-- `site-header.tsx` : les deux CTA « Trouver un resto » (desktop et mobile)
-  passent à `next/link` avec `prefetch={true}`. Le payload complet de la liste
-  est préchargé ; le clic le sert depuis le prefetch, sans requête RSC ni
-  JavaScript supplémentaire (0 octet décodé).
+- `site-header.tsx` : les deux CTA « Trouver un resto » (desktop et mobile),
+  déjà en `next/link` depuis `8e3d736`, reçoivent `prefetch={true}`. Le payload
+  complet de la liste est préchargé ; le clic le sert depuis le prefetch, sans
+  requête RSC ni JavaScript supplémentaire (0 octet décodé).
 - `navigation.spec.ts` : matcher de prefetch exact par `pathname`, préchauffage
   API et route puis attente du prefetch exact, purge `cache:clear` unique en
   `beforeAll`, budgets nommés à 1500 ms strict (plan §13) et rapport
@@ -54,22 +56,44 @@ partaient les 2 à 6 s.
 
 ### Vérifié
 - `next build`, puis 3 runs consécutifs avec serveur `next start` neuf
-  (occupant de :3000 tué), `PERF_BUDGET=1`, `navigation.spec.ts` :
+  (occupant de :3000 tué), `PERF_BUDGET=1`, `navigation.spec.ts`, session 5 :
   - run 1 : CTA 47 ms, fiche 157 ms ;
   - run 2 : CTA 42 ms, fiche 162 ms ;
   - run 3 : CTA 47 ms, fiche 169 ms.
-  CTA : prefetch exact 2, âge 563 à 578 ms, aucune requête RSC au clic,
-  0 octet JS, marqueur conservé, aucune requête document.
-  Fiche : RSC 114 à 131 ms, visible 157 à 169 ms, 3 337 octets JS.
-- Préchauffage : sur ces runs finaux, les prefetchs ont terminé entre 715 et
-  3 605 ms selon les stalls API ; le diagnostic a observé jusqu'à 6 172 ms.
-  Cela explique la variance 2454 à 6620 ms de la revue. Le clic ne dépend
-  plus de cette variance.
-- Suite E2E complète sur le serveur de production : 39 passés et 1 ignoré
-  (pagination fraîcheur, seed avec moins de 2 menus frais), 2,8 min ;
-  navigation dans la suite : CTA 40 ms, fiche 293 ms.
+  Le rejeu de la revue, même protocole, donne :
+  - run 1 : CTA 69 ms, fiche 924 ms ;
+  - run 2 : CTA 59 ms, fiche 334 ms ;
+  - run 3 : CTA 49 ms, fiche 203 ms.
+  Sur ces six runs de référence : CTA 42 à 69 ms, fiche 157 à 924 ms, 3/3
+  sous 1500 ms pour chaque série. Les 52/46/48 ms du diagnostic ne sont pas
+  des runs finaux.
+  Passe 3, après ajout des tests différé et mobile, 3 runs :
+  - run 1 : CTA 49 ms, différé 63 ms, mobile 60 ms, fiche 217 ms ;
+  - run 2 : CTA 36 ms, différé 70 ms, mobile 53 ms, fiche 155 ms ;
+  - run 3 : CTA 46 ms, différé 38 ms, mobile 50 ms, fiche 176 ms.
+  Tous sous 1500 ms. Prefetch : 717 à 9 016 ms selon les stalls.
+  CTA : prefetch exact 2, dont l'auto-prefetch du lien « Tables » ; âge 563 à
+  578 ms, aucune requête RSC au clic, 0 octet JS, marqueur conservé, aucune
+  requête document. Le test ne prouve pas que le prefetch complet du CTA est
+  terminé : il prouve le résultat utilisateur. Le budget est le critère ; le
+  prefetch complet est une optimisation.
+  Fiche : RSC 114 à 131 ms en session 5, visible 157 à 924 ms sur les six runs,
+  3 337 octets JS.
+- Préchauffage : en session 5, les prefetchs ont terminé entre 715 et 3 605 ms
+  selon les stalls API ; le diagnostic a observé jusqu'à 6 172 ms. Pour un clic
+  moins de 5 minutes après un prefetch complet terminé, le clic ne dépend plus
+  de cette variance. Le clic pendant le prefetch (1,2 à 12,9 s) et l'expiration
+  à 5 minutes ne sont pas couverts.
+- Coût du prefetch : 1 render SSR et 1 appel API liste par page localisée,
+  prefetch de 715 à 3 605 ms (6 172 en diagnostic), cache de 5 minutes, données
+  mobiles. Conservé comme décidé ; à retirer si l'API le rend inutile.
+- Suite E2E complète sur le serveur de production, session 5 : 39 passés et
+  1 ignoré (pagination fraîcheur, seed avec moins de 2 menus frais), 2,8 à
+  3,5 min ; navigation dans la suite : CTA 40 ms, fiche 293 ms. Passe 3, après
+  ajout des tests différé, mobile et `?fresh=1` ignoré : 41 passés et 2 ignorés,
+  2,8 min.
 - Vitest 49/49, typecheck `src` et `e2e`, ESLint 0 warning, `pnpm test:hooks`
-  21/21, `check:dashes` et `check:guardrails` verts.
+  24/24, `check:dashes` et `check:guardrails` verts.
 - `next build` sans API : pages toujours `force-dynamic`, aucun changement
   d'API, de cache, d'image ou de page.
 
@@ -80,14 +104,20 @@ partaient les 2 à 6 s.
   complet, les 3 runs navigation ni 5 répétitions ciblées ; à surveiller.
 - Pagination : décision propriétaire du 2026-11-05, les 2 liens restent natifs
   (plan §13), inchangé.
+- Le timeout `PREFETCH_TIMEOUT_MS = 20000` et le `timeout: 60000` de
+  `playwright.config.ts` sont des timeouts d'orchestration, pas des budgets
+  d'acceptation (ADR-016).
 
 ### Reste
-- Ticket de suite proposé : « API locale : supprimer les stalls de 2 à 3 s ».
-  Périmètre : API et Docker uniquement (bind mount Windows, `artisan serve`,
-  healthchecks), hors de ce ticket. Critère : `/api/v1/restaurants` p95 sous
-  300 ms sur 20 appels consécutifs et `/health` sous 300 ms.
-- Brancher `check:guardrails` en CI maintenant que la dette des specs est
-  soldée.
+- Ticket API #44 « API locale : supprimer les stalls de 2 à 3 s » : périmètre
+  API et Docker uniquement (bind mount Windows, `artisan serve`, healthchecks),
+  hors de ce ticket. Critères : `/api/v1/restaurants` p95 sous 300 ms sur
+  20 appels consécutifs, `/health` sous 300 ms, puis CTA `?fresh=1` sous
+  1500 ms. Le ticket navigation reste ouvert et bloqué sur ce point.
+- Réactiver la CI (`workflow_dispatch` rangé) pour que `check:guardrails`
+  tourne ; le check figure déjà dans `.github/workflows/ci.yml`.
+- Non couverts : expiration du prefetch à 5 minutes, clic pendant le prefetch
+  (1,2 à 12,9 s).
 
 ---
 
@@ -126,14 +156,16 @@ visible et bloquant.
   pre-commit bloque toute nouvelle occurrence dans une spec modifiée.
 
 ### Notes
-- Le check complet `check:guardrails` reste un audit manuel tant que le
-  ticket navigation n'a pas migré les specs. Il sera branché en CI quand il
-  passera, pas avant.
+- Le check complet `check:guardrails` est un audit manuel dans cette entrée.
+  Depuis `217f1a2`, les six specs sont migrées et il est vert ; il figure dans
+  `.github/workflows/ci.yml`, mais la CI reste rangée et ne tourne pas sur
+  `russ_playground`.
 - Aucun changement de code produit, d'API, de cache ou de design.
 
 ### Reste
 - Session 5 du ticket navigation : fait, voir l'entrée « Navigation perf web »
-  ci-dessus. `check:guardrails` passe et peut être branché en CI.
+  ci-dessus. `check:guardrails` est vert et branché dans le workflow ; la CI
+  reste à réactiver.
 
 ---
 
@@ -188,7 +220,9 @@ chaque clic repartait sur un document complet.
   - run 3 : CTA 1467 ms, fiche 244 ms.
   Dans les trois : aucun rechargement document, marqueur conservé,
   4 433 octets JavaScript décodés (1 fichier) pour le CTA et 3 337 octets
-  (1 fichier) pour la fiche.
+  (1 fichier) pour la fiche. Ces runs étaient sous les seuils provisoires
+  8000/3000 de l'époque ; 1935 ms dépasse 1500 ms, donc ils ne prouvent pas le
+  budget actuel de 1500 ms.
 - Écart avec les 410 ms de la session 1 : cette valeur venait d'un run
   ponctuel sur un serveur déjà chaud, sans protocole reproductible. La mesure
   instrumentée de la session 3 montre que la navigation client est bien en
@@ -199,7 +233,8 @@ chaque clic repartait sur un document complet.
 - Variance mesurée avant les trois runs finaux : liste 2462 à 5095 ms, fiche
   246 à 1897 ms, avec un health API à 1 à 6 s et un rendu de 12 cartes sous
   charge CPU. La session 5 explique ces pics par les stalls de l'API locale et
-  sort le clic de cette dépendance par le prefetch complet.
+  sort le clic du CTA d'en-tête de cette dépendance par le prefetch complet ;
+  le CTA `?fresh=1` reste hors périmètre.
 - Suite E2E complète sur le serveur de production : 39 passés et 1 ignoré
   (pagination fraîcheur, seed avec moins de 2 menus frais), dont les deux
   scénarios de navigation (budget non asserté dans ce mode).
@@ -225,14 +260,15 @@ chaque clic repartait sur un document complet.
 - Cible de 1500 ms non tenue sur le CTA à la session 3 : le clic déclenchait
   un RSC complet de 2 à 3 s, dépendant des stalls de l'API locale. La fiche
   tenait (254 à 372 ms). Les seuils provisoires 8000/3000 sont retirés en
-  session 5 ; le CTA devient déterministe par prefetch complet (voir l'entrée
-  « Navigation perf web » ci-dessus).
+  session 5 ; le CTA d'en-tête devient déterministe par prefetch complet (voir
+  l'entrée « Navigation perf web » ci-dessus). Le CTA `?fresh=1` reste lent et
+  part dans le ticket API #44 ; le ticket navigation reste ouvert et bloqué sur
+  ce point.
 
 ### Reste
-- Ticket serveur/API : réduire les stalls de 2 à 3 s de l'API locale. Le
-  prefetch complet les absorbe côté clic, mais les rend visibles au
-  préchauffage (718 à 6 172 ms). Périmètre et critère dans l'entrée de
-  session 5.
+- Ticket API #44 : réduire les stalls de 2 à 3 s de l'API locale. Le prefetch
+  complet les absorbe côté CTA d'en-tête, mais les rend visibles au préchauffage
+  (718 à 6 172 ms). Périmètre et critères dans l'entrée de session 5.
 - Pagination : reconvertir les 2 liens si une montée de Next corrige
   vercel/next.js#83386 ; reproduire d'abord le test de pagination.
 - `PERF_BUDGET=1` à réserver au run isolé de `navigation.spec.ts`, serveur
