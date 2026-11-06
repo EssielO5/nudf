@@ -161,6 +161,10 @@ visible et bloquant.
   `.github/workflows/ci.yml`, mais la CI reste rangée et ne tourne pas sur
   `russ_playground`.
 - Aucun changement de code produit, d'API, de cache ou de design.
+- ADR-016 passe en **Accepté** le 2026-11-06 (décision propriétaire) : citation
+  ADR-013 retirée du header, preuves chiffrées renvoyées à
+  `docs/perf/navigation-runs-2026-11-05.md`, document ramené à 698 mots
+  (ADR-000c §2).
 
 ### Reste
 - Session 5 du ticket navigation : fait, voir l'entrée « Navigation perf web »

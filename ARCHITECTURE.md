@@ -103,6 +103,7 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 - [ADR-013 - Mini-stats (compteurs)](./DECISIONS/ADR-013-mini-stats.md) *(Accepté)*
 - [ADR-014 - Écrans à lien porteur, SEO Lighthouse non applicable](./DECISIONS/ADR-014-lighthouse-ecrans-porteurs.md) *(Accepté)*
 - [ADR-015 - Frontend Next 15.5, React 19, next-intl 4 (supersède 003 §Frontend)](./DECISIONS/ADR-015-supersede-003-next-15.md) *(Accepté)*
+- [ADR-016 - Critères d'acceptation figés et budget de navigation](./DECISIONS/ADR-016-criteres-acceptation-figes.md) *(Accepté)*
 
 ---
 

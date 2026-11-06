@@ -4,7 +4,7 @@
 - Branche : `russ_playground`.
 - Build : production (`next build` + `next start`), API locale sur `:8000`.
 - Décisions propriétaire : plan `2026-11-05-perf-navigation-web.md` §13
-  (hors dépôt) et ADR-016 (registre repo, statut Proposé).
+  (hors dépôt) et ADR-016 (registre repo).
 
 ## Protocole
 
