@@ -15,6 +15,36 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : API locale, stalls 2-3 s supprimés (issue #44)
+
+### Contexte
+Ticket de suite du ticket navigation : le CTA d'en-tête tient son budget par
+prefetch complet, mais `?fresh=1` ne doit jamais être prefetché et payait un
+RSC de 2 à 3 s (3113 ms clic vers visible en rouge TDD). Même `/` (JSON
+trivial) stallait à 2,9 s : la cause était dans le démarrage par requête,
+pas dans SQL/Redis.
+
+### Corrigé
+- `apps/api/docker/php-opcache.ini` (nouveau) : OPcache du serveur built-in
+  (`enable_cli=1`, `validate_timestamps=0`, sans `file_cache`).
+- `apps/api/Dockerfile` : copie de l'ini vers `conf.d`, commentaire OPcache.
+  Contrepartie dev inchangée : `docker compose restart api` après modif PHP.
+- `apps/web/e2e/navigation.spec.ts` : `test.fixme` vers `test` pour
+  `?fresh=1`, timeouts d'assertion à 15000 ms.
+  Owner-decision: 2026-11-05 plan §13 | ADR-016.
+
+### Vérifié
+- `/up` : p95 108 à 143 ms sur 20 appels, tous 200. `/api/v1/restaurants` :
+  p95 126 à 169 ms, sans 429. Avant : p95 1366 ms et 2617 ms.
+- CTA `?fresh=1`, `PERF_BUDGET=1`, serveur neuf : 343, 339, 343 ms, 3/3 sous
+  1500 ms, aucun rechargement document.
+- Protocole et sorties : `docs/perf/api-bench-2026-11-06.md`.
+- Suite E2E 42 passés 1 ignoré, lint 0 warning, typecheck src+e2e, Vitest
+  49/49, PHPUnit 65 tests 360 assertions, `next build` sans API,
+  `test:hooks` 26/26, `check:guardrails` et `check:dashes` verts.
+
+---
+
 ## [Non publié] : Navigation perf web, mesure instrumentée et budget CTA
 
 ### Contexte
