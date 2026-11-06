@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isComment } from "./lib/comment-lines.mjs";
 
 /**
  * Garde-fous e2e : le helper de bootstrap doit rester unique, et l'URL de
@@ -36,16 +37,6 @@ const RULES = [
   },
 ];
 
-export function isCommentLine(line) {
-  const trimmed = line.trimStart();
-  return (
-    trimmed.startsWith("//") ||
-    trimmed.startsWith("*") ||
-    trimmed.startsWith("/*") ||
-    trimmed.startsWith("#")
-  );
-}
-
 export function checkFile(file, content) {
   if (ALLOWED_FILES.has(file)) {
     return [];
@@ -53,7 +44,7 @@ export function checkFile(file, content) {
 
   const code = content
     .split(/\r?\n/)
-    .filter((line) => !isCommentLine(line))
+    .filter((line) => !isComment(line))
     .join("\n");
 
   return RULES.filter((rule) => rule.matches(code)).map((rule) => ({

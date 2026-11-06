@@ -59,7 +59,7 @@ test("ignore un commentaire qui cite une valeur", () => {
   assert.equal(hits.length, 0);
 });
 
-test("ignore une ligne de seuil supprimée", () => {
+test("détecte une suppression de seuil", () => {
   const diff = [
     "diff --git a/apps/web/e2e/navigation.spec.ts b/apps/web/e2e/navigation.spec.ts",
     "--- a/apps/web/e2e/navigation.spec.ts",
@@ -69,7 +69,37 @@ test("ignore une ligne de seuil supprimée", () => {
     "   return metrics;",
   ].join("\n");
 
-  assert.equal(findThresholdChanges(diff).length, 0);
+  const hits = findThresholdChanges(diff);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].file, "apps/web/e2e/navigation.spec.ts");
+  assert.equal(hits[0].line, 1);
+  assert.equal(hits[0].text, "assertBudget(metrics, 1500);");
+});
+
+test("ignore un fichier de budgets hors e2e", () => {
+  const hits = findThresholdChanges(
+    diffFor("apps/web/src/budgets.ts", ["export const ctaMs = 1500;"]),
+  );
+
+  assert.equal(hits.length, 0);
+});
+
+test("ignore un timeout d'orchestration du prefetch", () => {
+  const hits = findThresholdChanges(
+    diffFor("apps/web/e2e/navigation.spec.ts", [
+      "const PREFETCH_TIMEOUT_MS = 20000;",
+    ]),
+  );
+
+  assert.equal(hits.length, 0);
+});
+
+test("ignore le timeout global de Playwright", () => {
+  const hits = findThresholdChanges(
+    diffFor("apps/web/playwright.config.ts", ["  timeout: 60000,"]),
+  );
+
+  assert.equal(hits.length, 0);
 });
 
 test("détecte un fichier de budgets dédié", () => {

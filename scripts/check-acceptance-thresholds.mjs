@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isComment } from "./lib/comment-lines.mjs";
 
 /**
  * Garde-fou de commit : un seuil, un budget ou un timeout d'assertion qui
@@ -13,70 +14,89 @@ import { pathToFileURL } from "node:url";
  */
 
 const E2E_DIR = /^apps\/web\/e2e\//;
-const THRESHOLD_FILE = /(?:^|\/)(?:budgets?|thresholds?)\.(?:ts|js|mjs)$/i;
+const THRESHOLD_FILE =
+  /^apps\/web\/e2e\/(?:[^/]+\/)*(?:budgets?|thresholds?)\.(?:ts|js|mjs)$/i;
 
 const THRESHOLD_CODE = [
   /assertBudget\s*\([^)]*\d/,
   /toBeLessThan\s*\(\s*\d/,
   /timeout\s*:\s*\d+/i,
-  /(?:BUDGET|THRESHOLD|TIMEOUT|LIMIT|SEUIL|MAX_\w*)\w*\s*[:=]\s*\d/i,
+  /(?:BUDGET|THRESHOLD|LIMIT|SEUIL|MAX_\w*)\w*\s*[:=]\s*\d/i,
 ];
 
 const OWNER_DECISION = /^Owner-decision:\s*(\d{4}-\d{2}-\d{2})\s+(.+)$/m;
 
-export function isComment(line) {
-  const trimmed = line.trimStart();
-  return (
-    trimmed.startsWith("//") ||
-    trimmed.startsWith("*") ||
-    trimmed.startsWith("/*") ||
-    trimmed.startsWith("#")
-  );
+function isThresholdLine(file, line) {
+  if (file === "" || isComment(line)) {
+    return false;
+  }
+
+  const inE2e = E2E_DIR.test(file);
+  const thresholdFile = THRESHOLD_FILE.test(file);
+  const thresholdCode = THRESHOLD_CODE.some((pattern) => pattern.test(line));
+
+  return (inE2e && thresholdCode) || thresholdFile;
 }
 
 /**
- * Retourne les lignes ajoutées qui ressemblent à un seuil. Les lignes
- * supprimées et les commentaires sont ignorés : un commentaire qui cite une
- * valeur ne change pas le critère.
+ * Retourne les lignes ajoutées ou supprimées qui ressemblent à un seuil.
+ * Une suppression compte : retirer `assertBudget(metrics, 1500)` déplace le
+ * critère autant que le modifier. Les commentaires sont ignorés.
+ *
+ * Les timeouts d'orchestration (`PREFETCH_TIMEOUT_MS`, timeout global de
+ * Playwright) ne sont pas des budgets d'acceptation : ils sont hors du motif
+ * de seuil et documentés dans l'ADR-016.
  */
 export function findThresholdChanges(diff) {
   const hits = [];
   let file = "";
+  let oldLine = 0;
   let newLine = 0;
 
   for (const raw of diff.split(/\r?\n/)) {
     if (raw.startsWith("+++ b/")) {
       file = raw.slice(6).trim();
+      oldLine = 0;
       newLine = 0;
       continue;
     }
 
+    if (raw.startsWith("--- a/")) {
+      continue;
+    }
+
     if (raw.startsWith("@@")) {
-      const match = raw.match(/\+(\d+)/);
-      newLine = match ? Number(match[1]) : 0;
+      const oldMatch = raw.match(/-(\d+)/);
+      const newMatch = raw.match(/\+(\d+)/);
+      oldLine = oldMatch ? Number(oldMatch[1]) : 0;
+      newLine = newMatch ? Number(newMatch[1]) : 0;
       continue;
     }
 
     if (raw.startsWith("+")) {
       const line = raw.slice(1);
 
-      if (file !== "" && !isComment(line)) {
-        const inE2e = E2E_DIR.test(file);
-        const thresholdFile = THRESHOLD_FILE.test(file);
-        const thresholdCode = THRESHOLD_CODE.some((pattern) =>
-          pattern.test(line),
-        );
-
-        if ((inE2e && thresholdCode) || thresholdFile) {
-          hits.push({ file, line: newLine, text: line.trim() });
-        }
+      if (isThresholdLine(file, line)) {
+        hits.push({ file, line: newLine, text: line.trim() });
       }
 
       newLine += 1;
       continue;
     }
 
+    if (raw.startsWith("-")) {
+      const line = raw.slice(1);
+
+      if (isThresholdLine(file, line)) {
+        hits.push({ file, line: oldLine, text: line.trim() });
+      }
+
+      oldLine += 1;
+      continue;
+    }
+
     if (raw.startsWith(" ")) {
+      oldLine += 1;
       newLine += 1;
     }
   }
