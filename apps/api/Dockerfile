@@ -26,6 +26,8 @@ RUN composer install \
     --optimize-autoloader \
     --no-scripts
 
+COPY docker/php-opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+
 COPY . .
 
 RUN composer dump-autoload --optimize \
@@ -35,6 +37,7 @@ EXPOSE 8000
 
 # Serveur built-in multi-workers (4) SANS reload : en mono-worker, les
 # requêtes s'enfilent (~1 s chacune) et la suite e2e tombe en timeout dès
-# que navigateur et SSR frappent en rafale (#39). Contrepartie dev :
-# redémarrer le conteneur après une modif PHP (`docker compose restart api`).
+# que navigateur et SSR frappent en rafale (#39). OPcache actif
+# (docker/php-opcache.ini, #44) : redémarrer le conteneur après une modif
+# PHP (`docker compose restart api`), le bytecode ne se révalide pas seul.
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
