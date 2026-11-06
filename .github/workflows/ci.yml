@@ -76,6 +76,9 @@ jobs:
       - name: Tests des garde-fous
         run: pnpm test:hooks
 
+      - name: Garde-fous e2e
+        run: pnpm check:guardrails
+
       - name: Laravel Pint - dry-run (apps/api)
         working-directory: apps/api
         run: vendor/bin/pint --test

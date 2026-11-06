@@ -68,11 +68,12 @@ Si un fichier livré n'est pas couvert, la revue le signale comme bloquant.
 | Seuils au commit | hook `commit-msg` | `Owner-decision` si seuil ou timeout modifié |
 | Tests des hooks | `pnpm test:hooks` | scripts de garde |
 
-`pnpm check:guardrails` est un audit manuel : il est rouge tant que le ticket
-navigation n'a pas migré les specs qui dupliquent encore le helper. Le
-pre-commit ne contrôle que les fichiers e2e modifiés, pour ne pas bloquer les
-commits hors périmètre. La dette est soldée quand `check:guardrails` passe et
-que le check est branché en CI.
+`pnpm check:guardrails` est vert depuis `217f1a2` : les six specs e2e sont
+migrées vers `api-bootstrap.ts` et `config.ts`. Le check figure dans
+`.github/workflows/ci.yml`, mais la CI est rangée depuis le 2026-10-02 et ne
+tourne pas sur `russ_playground` ; il ne s'exécute donc qu'en local et au
+pre-commit, sur les fichiers e2e modifiés. À rebrancher à la réactivation de la
+CI (décommenter `workflow_dispatch`, puis relancer le workflow).
 
 ## Ce qui reste du jugement
 
