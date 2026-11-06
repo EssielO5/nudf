@@ -91,7 +91,7 @@ partaient les 2 à 6 s. Revue passe 3 (`6ada0c9..dee58e8`) : le budget est tenu
   1 ignoré (pagination fraîcheur, seed avec moins de 2 menus frais), 2,8 à
   3,5 min ; navigation dans la suite : CTA 40 ms, fiche 293 ms. Passe 3, après
   ajout des tests différé, mobile et `?fresh=1` ignoré : 41 passés et 2 ignorés,
-  2,8 min.
+  2,8 à 2,9 min.
 - Vitest 49/49, typecheck `src` et `e2e`, ESLint 0 warning, `pnpm test:hooks`
   26/26, `check:dashes` et `check:guardrails` verts.
 - `next build` sans API : pages toujours `force-dynamic`, aucun changement

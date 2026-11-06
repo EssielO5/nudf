@@ -83,7 +83,7 @@ Trois runs après ajout du clic différé de 5 s, du CTA mobile 390 x 844 et du
 - Prefetch terminé entre 717 et 9 016 ms selon les stalls API ; le run 1 a
   observé 9 016 ms. Le clic mesuré reste indépendant de cette variance tant
   qu'il a lieu moins de 5 minutes après un prefetch complet terminé.
-- Suite complète après ajout : 41 passés et 2 ignorés, 2,8 min. Les deux
+- Suite complète après ajout : 41 passés et 2 ignorés, 2,8 à 2,9 min. Les deux
   ignorés sont la pagination fraîcheur et le `test.fixme` `?fresh=1`
   (ticket API #44).
 
