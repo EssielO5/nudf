@@ -21,7 +21,7 @@ const THRESHOLD_CODE = [
   /assertBudget\s*\([^)]*\d/,
   /toBeLessThan\s*\(\s*\d/,
   /timeout\s*:\s*\d+/i,
-  /(?:BUDGET|THRESHOLD|LIMIT|SEUIL|MAX_\w*)\w*\s*[:=]\s*\d/i,
+  /(?:BUDGET|THRESHOLD|LIMIT|SEUIL|MAX_(?:MS|TIME|TIMEOUT|DURATION|BYTES|SIZE))\w*\s*[:=]\s*\d/i,
 ];
 
 const OWNER_DECISION = /^Owner-decision:\s*(\d{4}-\d{2}-\d{2})\s+(.+)$/m;

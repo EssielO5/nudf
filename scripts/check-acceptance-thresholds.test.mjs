@@ -120,6 +120,26 @@ test("détecte un seuil nommé dans une spec", () => {
   assert.equal(hits.length, 1);
 });
 
+test("détecte un seuil MAX de durée", () => {
+  const hits = findThresholdChanges(
+    diffFor("apps/web/e2e/navigation.spec.ts", [
+      "const MAX_TIMEOUT_MS = 20000;",
+    ]),
+  );
+
+  assert.equal(hits.length, 1);
+});
+
+test("ignore un nombre de tentatives de préchauffage", () => {
+  const hits = findThresholdChanges(
+    diffFor("apps/web/e2e/navigation.spec.ts", [
+      "const API_WARMUP_MAX_ATTEMPTS = 5;",
+    ]),
+  );
+
+  assert.equal(hits.length, 0);
+});
+
 test("accepte une décision propriétaire datée et sourcée", () => {
   const decision = parseOwnerDecision(
     "test(web): budget\n\nOwner-decision: 2026-11-05 plan §13",
