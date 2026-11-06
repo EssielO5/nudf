@@ -29,7 +29,7 @@ const DETAIL_BUDGET_MS = 1500;
  * d'acceptation (ADR-016). Il évite qu'un prefetch absent bloque le run.
  */
 const PREFETCH_TIMEOUT_MS = 20000;
-const API_WARMUP_MAX_ATTEMPTS = 5;
+const API_WARMUP_ATTEMPTS = 5;
 /** Un appel API sous 1 s est considéré à chaud (hors démarrage Laravel). */
 const API_WARMUP_TARGET_MS = 1000;
 const API_WARMUP_RETRY_MS = 250;
@@ -52,7 +52,7 @@ async function warmApi(page: Page, path: string): Promise<number> {
 
   for (
     let attempt = 1;
-    attempt <= API_WARMUP_MAX_ATTEMPTS;
+    attempt <= API_WARMUP_ATTEMPTS;
     attempt += 1
   ) {
     const startedAt = Date.now();
