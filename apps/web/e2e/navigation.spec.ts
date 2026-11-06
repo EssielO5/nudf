@@ -24,7 +24,15 @@ import { API_URL } from "./config";
 const CTA_BUDGET_MS = 1500;
 /** Budget fiche : même décision, plan §13. */
 const DETAIL_BUDGET_MS = 1500;
+/**
+ * Timeout d'orchestration de l'attente du prefetch, pas un budget
+ * d'acceptation (ADR-016). Il évite qu'un prefetch absent bloque le run.
+ */
 const PREFETCH_TIMEOUT_MS = 20000;
+const API_WARMUP_MAX_ATTEMPTS = 5;
+/** Un appel API sous 1 s est considéré à chaud (hors démarrage Laravel). */
+const API_WARMUP_TARGET_MS = 1000;
+const API_WARMUP_RETRY_MS = 250;
 
 test.beforeAll(() => {
   // Une seule purge pour le fichier : elle remet à zéro le quota du throttle
@@ -42,15 +50,19 @@ test.beforeAll(() => {
 async function warmApi(page: Page, path: string): Promise<number> {
   let lastDurationMs = 0;
 
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
+  for (
+    let attempt = 1;
+    attempt <= API_WARMUP_MAX_ATTEMPTS;
+    attempt += 1
+  ) {
     const startedAt = Date.now();
     const response = await page.request.get(`${API_URL}${path}`);
     lastDurationMs = Date.now() - startedAt;
     expect(response.ok(), `préchauffage API ${path}`).toBeTruthy();
-    if (lastDurationMs < 1000) {
+    if (lastDurationMs < API_WARMUP_TARGET_MS) {
       return lastDurationMs;
     }
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(API_WARMUP_RETRY_MS);
   }
 
   return lastDurationMs;
@@ -80,6 +92,44 @@ function normalizedPath(url: string): string | null {
   }
 }
 
+interface RscEntry {
+  url: string;
+  startTime: number;
+  responseEnd: number;
+  decodedBodySize: number;
+}
+
+/** Entrées RSC de la timeline, brutes, dans l'ordre du navigateur. */
+async function readRscEntries(page: Page): Promise<RscEntry[]> {
+  return page.evaluate(() =>
+    (
+      performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+    )
+      .filter((entry) => entry.name.includes("_rsc"))
+      .map((entry) => ({
+        url: entry.name,
+        startTime: entry.startTime,
+        responseEnd: entry.responseEnd,
+        decodedBodySize: entry.decodedBodySize,
+      })),
+  );
+}
+
+/**
+ * Prefetchs RSC dont le chemin correspond exactement à la destination.
+ * Un prefetch de fiche `/fr/restaurants/<slug>` ne doit pas satisfaire
+ * l'attente de la liste `/fr/restaurants`.
+ */
+function exactRscPrefetches(
+  entries: RscEntry[],
+  destinationPath: string,
+): RscEntry[] {
+  const destination = destinationPath.replace(/\/+$/, "");
+  return entries
+    .filter((entry) => normalizedPath(entry.url) === destination)
+    .sort((a, b) => a.startTime - b.startTime);
+}
+
 /**
  * Attend qu'un prefetch RSC de la destination exacte soit terminé. Le test
  * d'origine acceptait n'importe quelle URL contenant la destination : le
@@ -99,40 +149,19 @@ async function waitForRscPrefetch(
   const deadline = Date.now() + timeoutMs;
 
   for (;;) {
-    const prefetchEnd = await page.evaluate((expected) => {
-      const entries = performance.getEntriesByType(
-        "resource",
-      ) as PerformanceResourceTiming[];
-      const exact = entries.filter((entry) => {
-        if (!entry.name.includes("_rsc")) {
-          return false;
-        }
-        try {
-          return (
-            new URL(entry.name).pathname.replace(/\/+$/, "") === expected
-          );
-        } catch {
-          return false;
-        }
-      });
-      return exact.length === 0 ? null : (exact.at(-1)?.responseEnd ?? null);
-    }, destination);
-
-    if (prefetchEnd !== null) {
-      return prefetchEnd;
+    const exact = exactRscPrefetches(
+      await readRscEntries(page),
+      destination,
+    );
+    const last = exact.at(-1);
+    if (last !== undefined && last.responseEnd > 0) {
+      return last.responseEnd;
     }
     if (Date.now() >= deadline) {
       throw new Error(`prefetch RSC exact absent pour ${destination}`);
     }
     await page.waitForTimeout(100);
   }
-}
-
-interface RscEntry {
-  url: string;
-  startTime: number;
-  responseEnd: number;
-  decodedBodySize: number;
 }
 
 interface PreClickState {
@@ -263,39 +292,31 @@ async function measureClickNavigation(
 
   await armNavigationProbe(page, visibleSelector);
 
-  const preClick = await page.evaluate(
-    ({ value, expected }) => {
-      (window as unknown as { __navMarker?: string }).__navMarker = value;
-      const entries = performance.getEntriesByType(
-        "resource",
-      ) as PerformanceResourceTiming[];
-      const exact = entries.filter((entry) => {
-        if (!entry.name.includes("_rsc")) {
-          return false;
-        }
-        try {
-          return (
-            new URL(entry.name).pathname.replace(/\/+$/, "") === expected
-          );
-        } catch {
-          return false;
-        }
-      });
-      const last = exact.at(-1);
-      const navigation = performance.getEntriesByType(
-        "navigation",
-      )[0] as PerformanceNavigationTiming | undefined;
-      return {
-        callStartedAt: performance.now(),
-        readyState: document.readyState,
-        visibilityState: document.visibilityState,
-        navigationType: navigation?.type ?? "unknown",
-        exactPrefetchCount: exact.length,
-        lastPrefetchEnd: last?.responseEnd ?? null,
-      };
-    },
-    { value: marker, expected: destination },
-  );
+  const preClick = await page.evaluate((value) => {
+    (window as unknown as { __navMarker?: string }).__navMarker = value;
+    const rscEntries = (
+      performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+    )
+      .filter((entry) => entry.name.includes("_rsc"))
+      .map((entry) => ({
+        url: entry.name,
+        startTime: entry.startTime,
+        responseEnd: entry.responseEnd,
+        decodedBodySize: entry.decodedBodySize,
+      }));
+    const navigation = performance.getEntriesByType(
+      "navigation",
+    )[0] as PerformanceNavigationTiming | undefined;
+    return {
+      callStartedAt: performance.now(),
+      readyState: document.readyState,
+      visibilityState: document.visibilityState,
+      navigationType: navigation?.type ?? "unknown",
+      rscEntries,
+    };
+  }, marker);
+  const exactBeforeClick = exactRscPrefetches(preClick.rscEntries, destination);
+  const lastPrefetch = exactBeforeClick.at(-1);
 
   let documentRequests = 0;
   const onRequest = (request: Request): void => {
@@ -371,11 +392,10 @@ async function measureClickNavigation(
   }
   const clickToVisibleMs = Math.max(0, visibleAt - clickAt);
 
-  const exactAfterClick = (runtime?.rscEntries ?? [])
-    .filter(
-      (entry) => normalizedPath(entry.url) === destination,
-    )
-    .sort((a, b) => a.startTime - b.startTime);
+  const exactAfterClick = exactRscPrefetches(
+    runtime?.rscEntries ?? [],
+    destination,
+  );
   const startedAfterClick = exactAfterClick.filter(
     (entry) => entry.startTime >= clickAt - 1,
   );
@@ -403,11 +423,11 @@ async function measureClickNavigation(
       readyState: preClick.readyState,
       visibilityState: preClick.visibilityState,
       navigationType: preClick.navigationType,
-      exactPrefetchCount: preClick.exactPrefetchCount,
+      exactPrefetchCount: exactBeforeClick.length,
       prefetchAgeMs:
-        preClick.lastPrefetchEnd === null
+        lastPrefetch === undefined
           ? null
-          : Math.max(0, clickAt - preClick.lastPrefetchEnd),
+          : Math.max(0, clickAt - lastPrefetch.responseEnd),
     },
     rscUrl: rsc?.url ?? null,
   };
@@ -463,12 +483,24 @@ function assertBudget(metrics: NavMetrics, budgetMs: number): void {
   }
 }
 
-test("navigation : le CTA Trouver un resto reste en navigation client", async ({
-  page,
-}) => {
-  // Préparer Next et l'API sur la destination exacte, puis charger la page de
-  // départ. Le prefetch liste est déclenché par l'accueil ; on attend son
-  // entrée exacte dans la timeline, pas `networkidle`.
+/** Résultat utilisateur : navigation client, sans rechargement document. */
+function assertClientNavigation(metrics: NavMetrics): void {
+  expect(
+    metrics.markerSurvived,
+    "le marqueur window doit survivre : navigation client, pas rechargement",
+  ).toBe(true);
+  expect(
+    metrics.fullDocumentReload,
+    "aucune requête document ne doit partir pendant le clic",
+  ).toBe(false);
+}
+
+/**
+ * Prépare Next et l'API sur la destination exacte, puis charge l'accueil.
+ * Le prefetch liste est déclenché par l'accueil ; on attend son entrée exacte
+ * dans la timeline, pas `networkidle`.
+ */
+async function prepareCtaNavigation(page: Page): Promise<void> {
   const apiWarmupMs = await warmApi(
     page,
     "/api/v1/restaurants?per_page=12",
@@ -480,10 +512,22 @@ test("navigation : le CTA Trouver un resto reste en navigation client", async ({
   console.log(
     `[navigation] préchauffage CTA : API ${apiWarmupMs} ms, route ${warmupMs} ms, prefetch RSC exact terminé à ${Math.round(prefetchEnd)} ms`,
   );
+}
 
-  const cta = page
-    .getByRole("navigation", { name: "Navigation principale" })
-    .getByRole("link", { name: "Trouver un resto" });
+/** CTA de l'en-tête, quel que soit le viewport (desktop ou mobile). */
+function headerCta(page: Page) {
+  return page
+    .getByRole("banner")
+    .getByRole("link", { name: "Trouver un resto" })
+    .filter({ visible: true });
+}
+
+async function measureCta(
+  page: Page,
+  label: string,
+): Promise<NavMetrics> {
+  const cta = headerCta(page);
+  await expect(cta).toHaveCount(1);
 
   const metrics = await measureClickNavigation(
     page,
@@ -497,18 +541,81 @@ test("navigation : le CTA Trouver un resto reste en navigation client", async ({
     "/fr/restaurants",
     "main#tables",
   );
-  report("CTA /fr -> /fr/restaurants", metrics);
-
-  expect(
-    metrics.markerSurvived,
-    "le marqueur window doit survivre : navigation client, pas rechargement",
-  ).toBe(true);
-  expect(
-    metrics.fullDocumentReload,
-    "aucune requête document ne doit partir pendant le clic",
-  ).toBe(false);
+  report(label, metrics);
+  assertClientNavigation(metrics);
   assertBudget(metrics, CTA_BUDGET_MS);
+  return metrics;
+}
+
+test("navigation : le CTA Trouver un resto reste en navigation client", async ({
+  page,
+}) => {
+  await prepareCtaNavigation(page);
+  await measureCta(page, "CTA /fr -> /fr/restaurants");
 });
+
+/**
+ * Le prefetch complet est une optimisation, pas le critère : le budget porte
+ * sur le résultat utilisateur. On vérifie qu'il tient encore 5 s après la fin
+ * du prefetch, dans la fenêtre de cache de 5 minutes. L'expiration à 5 minutes
+ * et le clic pendant le prefetch (1,2 à 12,9 s) ne sont pas couverts ici.
+ */
+test("navigation : le CTA tient le budget 5 s après le prefetch", async ({
+  page,
+}) => {
+  await prepareCtaNavigation(page);
+  await page.waitForTimeout(5000);
+  await measureCta(
+    page,
+    "CTA /fr -> /fr/restaurants (5 s après prefetch)",
+  );
+});
+
+/** CTA mobile de l'en-tête, viewport téléphone (390 x 844). */
+test("navigation mobile : le CTA d'en-tête tient le budget", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareCtaNavigation(page);
+  await measureCta(page, "CTA mobile 390x844 -> /fr/restaurants");
+});
+
+/**
+ * Ticket API #44 : le CTA de l'accueil `?fresh=1` reste lent (5973 ms) parce
+ * que la liste n'est pas préfetchée et paie le RSC de 2 à 3 s. Ne jamais
+ * préfetcher `?fresh=1` : la liste des menus à jour ne doit pas être servie
+ * depuis un cache de 5 minutes. Ce test reste ignoré tant que le ticket API
+ * n'est pas livré ; il doit être activé en premier dans ce ticket, rouge
+ * avant correctif.
+ */
+test.fixme(
+  "navigation : le CTA menus à jour (?fresh=1) tient le budget (ticket API #44)",
+  async ({ page }) => {
+    await warmApi(page, "/api/v1/restaurants?per_page=12");
+    await warmRoute(page, "/fr/restaurants?fresh=1");
+    await page.goto("/fr");
+    await page.waitForLoadState("networkidle");
+
+    const cta = page.getByRole("link", {
+      name: "Voir les menus à jour",
+      exact: true,
+    });
+    const metrics = await measureClickNavigation(
+      page,
+      () => cta.click(),
+      async () => {
+        // Le ticket #44 fixera le timeout d'assertion à l'activation du test.
+        await expect(page.locator("main#tables")).toBeVisible();
+        await expect(page).toHaveURL(/\/fr\/restaurants\?fresh=1$/);
+      },
+      "/fr/restaurants",
+      "main#tables",
+    );
+    report("CTA accueil -> /fr/restaurants?fresh=1 (ticket API #44)", metrics);
+    assertClientNavigation(metrics);
+    assertBudget(metrics, CTA_BUDGET_MS);
+  },
+);
 
 test("navigation : la première carte ouvre la fiche en navigation client", async ({
   page,
@@ -525,7 +632,7 @@ test("navigation : la première carte ouvre la fiche en navigation client", asyn
   expect(firstCardHref, "la première carte doit porter un href").not.toBeNull();
   const destinationPath = new URL(
     firstCardHref ?? "/fr/restaurants",
-    "http://localhost:3000",
+    page.url(),
   ).pathname;
 
   const warmupMs = await warmRoute(page, destinationPath);
@@ -547,14 +654,6 @@ test("navigation : la première carte ouvre la fiche en navigation client", asyn
     "header h1",
   );
   report("carte liste -> fiche", metrics);
-
-  expect(
-    metrics.markerSurvived,
-    "le marqueur window doit survivre : navigation client, pas rechargement",
-  ).toBe(true);
-  expect(
-    metrics.fullDocumentReload,
-    "aucune requête document ne doit partir pendant le clic",
-  ).toBe(false);
+  assertClientNavigation(metrics);
   assertBudget(metrics, DETAIL_BUDGET_MS);
 });
