@@ -584,11 +584,11 @@ test("navigation mobile : le CTA d'en-tête tient le budget", async ({
  * Ticket API #44 : le CTA de l'accueil `?fresh=1` reste lent (5973 ms) parce
  * que la liste n'est pas préfetchée et paie le RSC de 2 à 3 s. Ne jamais
  * préfetcher `?fresh=1` : la liste des menus à jour ne doit pas être servie
- * depuis un cache de 5 minutes. Ce test reste ignoré tant que le ticket API
- * n'est pas livré ; il doit être activé en premier dans ce ticket, rouge
- * avant correctif.
+ * depuis un cache de 5 minutes. Test activé en premier dans le ticket #44
+ * (rouge avant correctif, TDD) : `test.fixme` devenu `test`, timeouts
+ * d'assertion alignés sur les autres parcours (15000 ms).
  */
-test.fixme(
+test(
   "navigation : le CTA menus à jour (?fresh=1) tient le budget (ticket API #44)",
   async ({ page }) => {
     await warmApi(page, "/api/v1/restaurants?per_page=12");
@@ -604,9 +604,17 @@ test.fixme(
       page,
       () => cta.click(),
       async () => {
-        // Le ticket #44 fixera le timeout d'assertion à l'activation du test.
-        await expect(page.locator("main#tables")).toBeVisible();
-        await expect(page).toHaveURL(/\/fr\/restaurants\?fresh=1$/);
+        // Timeouts d'assertion, pas budgets d'acceptation : décision
+        // propriétaire du 2026-11-05, plan §13.
+        // Owner-decision: 2026-11-05 plan §13 | ADR-016.
+        // Délai large : une API lente doit produire une mesure et un
+        // dépassement de budget, pas un timeout d'attente.
+        await expect(page.locator("main#tables")).toBeVisible({
+          timeout: 15000,
+        });
+        await expect(page).toHaveURL(/\/fr\/restaurants\?fresh=1$/, {
+          timeout: 15000,
+        });
       },
       "/fr/restaurants",
       "main#tables",
