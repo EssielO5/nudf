@@ -85,7 +85,7 @@ Trois runs après ajout du clic différé de 5 s, du CTA mobile 390 x 844 et du
   qu'il a lieu moins de 5 minutes après un prefetch complet terminé.
 - Suite complète après ajout : 41 passés et 2 ignorés, 2,8 à 2,9 min. Les deux
   ignorés sont la pagination fraîcheur et le `test.fixme` `?fresh=1`
-  (ticket API #44).
+  (ticket API #44). État de ce run : `?fresh=1` est actif depuis #44.
 
 ## Limites de la mesure
 
@@ -94,8 +94,10 @@ Trois runs après ajout du clic différé de 5 s, du CTA mobile 390 x 844 et du
   visible sous 1500 ms.
 - Ne sont pas couverts : l'expiration du prefetch à 5 minutes et le clic
   pendant le prefetch (1,2 à 12,9 s). Le ticket API #44 porte la suite.
-- Le CTA `/fr/restaurants?fresh=1` n'est pas prefetché et reste hors budget
-  tant que #44 n'est pas livré. Son `test.fixme` porte le numéro du ticket.
+- Le CTA `/fr/restaurants?fresh=1` n'est pas prefetché et n'était budgété
+  qu'après #44. Depuis #44, livré, le test est actif (plus de `test.fixme`)
+  et tient le budget : 343, 339, 343 ms sur 3 runs, 3/3 sous 1500 ms
+  (`docs/perf/api-bench-2026-11-06.md`).
 - La preuve rouge historique n'existe pas. La mutation documentée (prefetch
   retiré temporairement des deux CTA, puis restauré) est dans
   `docs/perf/navigation-red-2026-11-05.txt` ; elle ne vaut pas preuve

@@ -22,7 +22,7 @@ Ticket de suite du ticket navigation : le CTA d'en-tête tient son budget par
 prefetch complet, mais `?fresh=1` ne doit jamais être prefetché et payait un
 RSC de 2 à 3 s (3113 ms clic vers visible en rouge TDD). Même `/` (JSON
 trivial) stallait à 2,9 s : la cause était dans le démarrage par requête,
-pas dans SQL/Redis.
+pas dans SQL/Redis. Cette livraison clôt le ticket navigation.
 
 ### Corrigé
 - `apps/api/docker/php-opcache.ini` (nouveau) : OPcache du serveur built-in
@@ -34,7 +34,8 @@ pas dans SQL/Redis.
   Owner-decision: 2026-11-05 plan §13 | ADR-016.
 
 ### Vérifié
-- `/up` : p95 108 à 143 ms sur 20 appels, tous 200. `/api/v1/restaurants` :
+- `/up` est la sonde de santé réelle (`bootstrap/app.php`), pas `/health` :
+  p95 108 à 143 ms sur 20 appels, tous 200. `/api/v1/restaurants` :
   p95 126 à 169 ms, sans 429. Avant : p95 1366 ms et 2617 ms.
 - CTA `?fresh=1`, `PERF_BUDGET=1`, serveur neuf : 343, 339, 343 ms, 3/3 sous
   1500 ms, aucun rechargement document.
@@ -53,8 +54,9 @@ prouvée, mais le CTA restait lent (0 run sur 6 sous 1500 ms, 2454 à 6620 ms)
 et la session 3 avait déplacé le budget à 8000/3000 sans décision dans le
 plan. La fiche tenait (254 à 372 ms). Le diagnostic devait établir où
 partaient les 2 à 6 s. Revue passe 3 (`6ada0c9..dee58e8`) : le budget est tenu
-3/3 sur le CTA d'en-tête et la fiche, mais la clôture reste bloquée par le CTA
-`?fresh=1` (ticket API #44) et par les preuves et garde-fous corrigés ici.
+3/3 sur le CTA d'en-tête et la fiche, mais la clôture restait bloquée par le CTA
+`?fresh=1` (ticket API #44, soldé depuis) et par les preuves et garde-fous
+corrigés ici.
 
 ### Diagnostiqué
 - `measureClickNavigation` ventile maintenant le clic vers le départ de la
@@ -67,7 +69,8 @@ partaient les 2 à 6 s. Revue passe 3 (`6ada0c9..dee58e8`) : le budget est tenu
   remplit que la frontière de chargement, pas le payload complet. Le clic
   payait donc un rendu SSR complet de la liste, dépendant de l'API locale :
   l'API liste montre des stalls de 2,1 à 3,4 s en direct et le `/health` de
-  1 à 3 s, alors que la fiche ne paie qu'un appel détail à 0,13 s.
+  1 à 3 s (sonde réelle `/up`, cf. entrée #44), alors que la fiche ne paie
+  qu'un appel détail à 0,13 s.
   L'ancien matcher de prefetch acceptait aussi `/fr/restaurants/<slug>`, donc
   la mesure pouvait partir avant le prefetch de la liste.
 
@@ -139,11 +142,11 @@ partaient les 2 à 6 s. Revue passe 3 (`6ada0c9..dee58e8`) : le budget est tenu
   d'acceptation (ADR-016).
 
 ### Reste
-- Ticket API #44 « API locale : supprimer les stalls de 2 à 3 s » : périmètre
-  API et Docker uniquement (bind mount Windows, `artisan serve`, healthchecks),
-  hors de ce ticket. Critères : `/api/v1/restaurants` p95 sous 300 ms sur
-  20 appels consécutifs, `/health` sous 300 ms, puis CTA `?fresh=1` sous
-  1500 ms. Le ticket navigation reste ouvert et bloqué sur ce point.
+- Ticket API #44 « API locale : supprimer les stalls de 2 à 3 s » : livré et
+  clos (OPcache du serveur built-in). Critères tenus : `/api/v1/restaurants`
+  p95 126 à 169 ms sur 20 appels, `/up` p95 108 à 143 ms, CTA `?fresh=1` à
+  343, 339, 343 ms, 3/3 sous 1500 ms. Le ticket navigation est livré et clos :
+  plus aucun point bloqué.
 - Réactiver la CI (`workflow_dispatch` rangé) pour que `check:guardrails`
   tourne ; le check figure déjà dans `.github/workflows/ci.yml`.
 - Non couverts : expiration du prefetch à 5 minutes, clic pendant le prefetch
@@ -290,19 +293,20 @@ chaque clic repartait sur un document complet.
 - Le test de navigation évite `sushis-zen`, sonde de `views_count` de
   `restaurant-detail.spec.ts`, pour ne pas fausser son delta en parallèle.
 
-### Bloqué
+### Bloqué, soldé depuis (#44)
 - Cible de 1500 ms non tenue sur le CTA à la session 3 : le clic déclenchait
   un RSC complet de 2 à 3 s, dépendant des stalls de l'API locale. La fiche
   tenait (254 à 372 ms). Les seuils provisoires 8000/3000 sont retirés en
   session 5 ; le CTA d'en-tête devient déterministe par prefetch complet (voir
-  l'entrée « Navigation perf web » ci-dessus). Le CTA `?fresh=1` reste lent et
-  part dans le ticket API #44 ; le ticket navigation reste ouvert et bloqué sur
-  ce point.
+  l'entrée « Navigation perf web » ci-dessus). Le CTA `?fresh=1` restait lent et
+  partait dans le ticket API #44, livré et clos : test actif, 343, 339, 343 ms,
+  3/3 sous 1500 ms. Le ticket navigation est clos.
 
 ### Reste
-- Ticket API #44 : réduire les stalls de 2 à 3 s de l'API locale. Le prefetch
-  complet les absorbe côté CTA d'en-tête, mais les rend visibles au préchauffage
-  (718 à 6 172 ms). Périmètre et critères dans l'entrée de session 5.
+- Ticket API #44 : livré et clos (OPcache du serveur built-in). Le prefetch
+  complet absorbait les stalls côté CTA d'en-tête, mais les rendait visibles au
+  préchauffage (718 à 6 172 ms) ; l'API locale passe désormais sous 300 ms.
+  Périmètre, critères et preuves dans les entrées #44 et session 5.
 - Pagination : reconvertir les 2 liens si une montée de Next corrige
   vercel/next.js#83386 ; reproduire d'abord le test de pagination.
 - `PERF_BUDGET=1` à réserver au run isolé de `navigation.spec.ts`, serveur
