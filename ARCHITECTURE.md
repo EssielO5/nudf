@@ -107,7 +107,53 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 
 ---
 
-## 6. Évolution de ce document
+## 6. Performance et navigation
+
+Checklist opposable pour toute nouvelle page publique ou modification d'un
+layout partagé. Elle rend explicites les décisions déjà prises (ADR-010,
+ADR-013, ADR-016) sans créer de nouveau seuil.
+
+### 6.1 Navigation
+
+- Les liens internes utilisent `next/link`, sauf bug Next documenté (cas de la
+  pagination native, vercel/next.js#83386).
+- `prefetch={true}` est réservé aux routes dont le payload complet est utile
+  et dont le coût est mesuré.
+- Une route `?fresh=1` n'est jamais prefetchée en complet. Une route
+  `force-dynamic` ne reçoit un prefetch complet que par décision explicite.
+- Le prefetch du CTA d'en-tête est documenté avec son coût (1 render SSR et
+  1 appel API liste par page localisée) et sa fenêtre de fraîcheur de
+  5 minutes.
+
+### 6.2 Données et rendu
+
+- Pas de fetch lourd dans un layout partagé, un header ou un composant global.
+- Une page publique ne duplique pas un appel API déjà fait par son parent.
+  Mesurer le nombre d'appels et le temps de rendu.
+- `use client` reste limité au strict nécessaire. Un composant serveur est
+  préféré quand l'interactivité n'est pas requise.
+- Ne pas retirer `force-dynamic` d'une page dont la fraîcheur l'exige sans
+  ADR.
+
+### 6.3 Images et bundle
+
+- Images via `next/image`, `sizes` explicite, lazy par défaut. `priority` est
+  réservé à l'image LCP.
+- Pas de nouvelle dépendance client lourde sans mesure du bundle et
+  justification en revue.
+- Pas d'import de code serveur dans un composant client.
+
+### 6.4 Preuve
+
+- Toute nouvelle page publique ou modification d'un parcours de navigation
+  fournit une mesure avant/après et une entrée `CHANGELOG.md`.
+- Les budgets existants restent la référence : navigation à chaud sous
+  1500 ms, API p95 sous 300 ms sur 20 appels.
+- La revue bloque si la checklist n'est pas respectée ou si la mesure manque.
+
+---
+
+## 7. Évolution de ce document
 
 - Toute modification d'architecture **doit** être précédée d'un nouvel ADR.
 - Le sommaire de ce fichier **doit** rester à jour.

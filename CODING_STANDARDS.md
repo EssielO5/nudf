@@ -49,6 +49,21 @@ helper unique). Pas de `http://localhost:8000` dans une spec.
 `pnpm --filter web typecheck` couvre `src` et `e2e` (`tsconfig.e2e.json`).
 Si un fichier livré n'est pas couvert, la revue le signale comme bloquant.
 
+### 6. Performance et navigation
+
+Toute nouvelle page publique, tout nouveau lien interne ou toute modification
+d'un layout partagé respecte `ARCHITECTURE.md` §6 et fournit une mesure
+avant/après quand le parcours est mesurable. La revue bloque si :
+
+- un fetch lourd est ajouté dans un layout, un header ou un composant global
+  sans mesure ;
+- un lien interne n'utilise pas `next/link` sans bug Next documenté ;
+- un prefetch complet est ajouté sur `?fresh=1` ou sur une route
+  `force-dynamic` sans décision ;
+- une nouvelle dépendance client lourde ou une image non optimisée est
+  ajoutée sans justification ;
+- un budget existant est dégradé sans ticket et sans mesure.
+
 ## Jugements (à signaler, pas bloquants)
 
 - Le seuil est-il justifié par la spec, et non par le run qui vient d'échouer ?
@@ -57,6 +72,10 @@ Si un fichier livré n'est pas couvert, la revue le signale comme bloquant.
 - Une augmentation de timeout masque-t-elle un flake plutôt qu'un vrai délai ?
 - La prose française est-elle correcte (apostrophes, accents) ?
 - La base de revue est-elle le HEAD après corrections, pas le commit initial ?
+- Le prefetch ajouté est-il justifié par un coût mesuré, et pas seulement par
+  un gain local ?
+- Le fetch est-il au bon niveau, sans doubler un appel déjà fait par le
+  parent ?
 
 ## Checks mécaniques
 

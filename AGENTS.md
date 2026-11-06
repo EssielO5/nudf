@@ -100,6 +100,15 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   Un test rouge ne se verdit pas en déplaçant son seuil : le ticket se déclare
   **bloqué** et un ticket de suite est proposé. La revue applique
   `CODING_STANDARDS.md`.
+- **Checklist architecture et performance** (2026-11-06) : toute nouvelle page
+  publique ou modification d'un layout partagé respecte `ARCHITECTURE.md` §6.
+  Points bloquants : navigation interne via `next/link` sauf bug Next documenté,
+  images via `next/image` avec `sizes` explicite et lazy par défaut, pas de
+  nouveau `use client` sans nécessité, pas de fetch lourd dans un layout ou un
+  header partagé, aucun prefetch complet de `?fresh=1`, respect des budgets
+  existants (navigation à chaud, p95 API). Une mesure avant/après et une entrée
+  `CHANGELOG.md` sont exigées. Le détail est dans `ARCHITECTURE.md` §6 et
+  `CODING_STANDARDS.md` §6.
 - **Principes d'ingénierie** (ex-charte, opposables ; toute dérogation = justification écrite + périmètre + revoyure) :
   1. **Responsabilité unique** : un fichier = une raison de changer ; organiser par domaine
      (restaurants, commandes…), pas par couche technique ; ajouter plutôt que déformer l'existant.

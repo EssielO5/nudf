@@ -15,6 +15,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Checklist d'architecture et de performance
+
+### Ajouté
+- `AGENTS.md`, `ARCHITECTURE.md` §6 et `CODING_STANDARDS.md` §6 : checklist
+  opposable pour les nouvelles pages publiques et les layouts partagés.
+  Navigation via `next/link`, prefetch mesuré et jamais complet sur
+  `?fresh=1`, images `next/image` avec `sizes`, `use client` limité, pas de
+  fetch lourd dans un layout, mesure avant/après et respect des budgets
+  existants.
+- Aucun changement de code, de CI, de budget ou de seuil.
+
+---
+
 ## [Non publié] : API locale, stalls 2-3 s supprimés (issue #44)
 
 ### Contexte
