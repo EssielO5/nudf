@@ -34,6 +34,7 @@ Aucun déploiement n'est engagé.
 - `.github/ISSUE_TEMPLATE/ticket.md` : section sécurité obligatoire.
 - Skill projet `security-review` pour la revue dédiée.
 - Recherche primaire `docs/research/2026-11-20-paiements-hebergement-monitoring.md`.
+- Spec `docs/specs/mvp-transactionnel.md`, publiée en issue #45.
 - Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
 
 ### Modifié

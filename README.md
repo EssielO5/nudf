@@ -88,6 +88,7 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
 | `DECISIONS/` | ADR immuables (conflit → l'ADR prime) |
 | `docs/annexes/` | Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1 |
 | `docs/security-checklist.md` | **Checklist sécurité obligatoire** par ticket (ADR-022) |
+| `docs/specs/` | Specs de chantier, dont le MVP transactionnel (issue #45) |
 | `docs/research/` | Recherches sourcées : paiements, hébergement, monitoring |
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
 | `plan_test.md` | Plan d'exécution par lots |
