@@ -103,6 +103,38 @@ class RestaurantStatsEndpointTest extends TestCase
             ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
     }
 
+    public function test_client_owning_a_restaurant_cannot_read_stats(): void
+    {
+        $clientRestaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->client->id,
+                'slug' => Str::slug('client-owned-'.Str::random(10)),
+            ]),
+        );
+
+        Sanctum::actingAs($this->client);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?restaurant='.$clientRestaurant->slug)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_admin_owning_a_restaurant_cannot_read_stats(): void
+    {
+        $adminRestaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->admin->id,
+                'slug' => Str::slug('admin-owned-'.Str::random(10)),
+            ]),
+        );
+
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?restaurant='.$adminRestaurant->slug)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
     public function test_restaurateur_without_restaurant_is_forbidden(): void
     {
         $lonely = $this->trackAnalyticsUser(
