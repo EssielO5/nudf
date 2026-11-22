@@ -20,8 +20,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Ajouté
 - `/sitemap.xml` : accueil, liste non filtrée et toutes les fiches actives,
   sans lien magique `/r/`, route admin, API ni `?fresh=1`.
-- `/robots.txt` : public autorisé ; `/r/`, `/*/r/`, `/admin`, `/*/admin` et
-  `/api` interdits ; sitemap déclaré.
+- `/robots.txt` : public autorisé ; `/admin`, `/*/admin` et `/api` interdits ;
+  le lien magique `/r/` reste crawlable pour que son `noindex` soit lu ;
+  sitemap déclaré.
 - Canonical absolu, description et Open Graph sur l'accueil, la liste et la
   fiche ; `NEXT_PUBLIC_SITE_URL` fixe l'origine publique.
 - JSON-LD restaurant et menu, sans `aggregateRating` ni nombre d'avis inventé.
@@ -63,6 +64,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   un nom de restaurant ou de plat.
 - `?fresh=1`, pages hors bornes et `/r/` restent `noindex` ; `/r/` conserve
   `no-referrer` et `no-store`.
+- Décision propriétaire 2026-11-22 : `/r/` n'est plus dans le `Disallow` de
+  `robots.txt`. Google peut crawler la page pour lire son `noindex` (ADR-014),
+  qui reste la protection ; le lien magique ne doit pas être partagé
+  publiquement.
 - Sitemap borné et caché 5 minutes : un crawler ne peut pas épuiser le
   throttle API de 60 requêtes par minute.
 

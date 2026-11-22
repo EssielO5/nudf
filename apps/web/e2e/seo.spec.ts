@@ -79,7 +79,7 @@ async function allActiveSlugs(
   throw new Error("Sitemap : plus de 100 pages d'API à vérifier.");
 }
 
-test("robots.txt ouvre le public et ferme lien magique, admin et API", async ({
+test("robots.txt ouvre le public, laisse /r/ crawlable et ferme admin et API", async ({
   request,
 }) => {
   const response = await request.get("/robots.txt");
@@ -91,9 +91,14 @@ test("robots.txt ouvre le public et ferme lien magique, admin et API", async ({
   expect(body).toContain("User-Agent: *");
   expect(body).toContain("Allow: /");
 
-  for (const path of ["/r/", "/*/r/", "/admin", "/*/admin", "/api"]) {
+  for (const path of ["/admin", "/*/admin", "/api"]) {
     expect(body).toContain(`Disallow: ${path}`);
   }
+
+  // Le lien magique doit rester crawlable pour que son noindex soit lu
+  // (ADR-014, décision propriétaire 2026-11-22, option A).
+  expect(body).not.toContain("Disallow: /r/");
+  expect(body).not.toContain("Disallow: /*/r/");
 
   expect(body).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
 });
@@ -286,7 +291,19 @@ test("fiche : canonical, Open Graph et JSON-LD honnête", async ({ page }) => {
   expect(Array.isArray(menu.hasMenuSection)).toBeTruthy();
 });
 
-test("lien magique : la page /r/ reste noindex", async ({ page }) => {
+test("lien magique : crawlable mais noindex par en-tête et métadonnée", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/fr/r/le-palais-beninois");
+  expect(response.ok()).toBeTruthy();
+
+  const headers = response.headers();
+  expect(headers["x-robots-tag"]).toContain("noindex");
+  expect(headers["x-robots-tag"]).toContain("nofollow");
+  expect(headers["referrer-policy"]).toBe("no-referrer");
+  expect(headers["cache-control"]).toContain("no-store");
+
   await page.goto("/fr/r/le-palais-beninois");
 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(

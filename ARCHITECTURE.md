@@ -183,9 +183,11 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
 - `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
   Les pages `?fresh=1`, les liens magiques `/r/` et l'admin n'y entrent jamais.
   Le chargement des fiches est borné et mis en cache 5 minutes.
-- `/robots.txt` autorise le public et interdit `/r/`, `/*/r/`, `/admin`,
-  `/*/admin` et `/api`. La page du lien magique reste aussi `noindex` et
-  `no-referrer` par en-tête et métadonnée.
+- `/robots.txt` autorise le public et interdit `/admin`, `/*/admin` et `/api`.
+  Le lien magique `/r/` n'est pas interdit : Google doit pouvoir le crawler
+  pour lire son `noindex` (ADR-014, décision propriétaire 2026-11-22). La page
+  reste `noindex`, `nofollow`, `no-referrer` et `no-store` par en-tête et
+  métadonnée.
 - Chaque page publique porte un canonical absolu, une description et un
   `og:url` absolu. La liste expose `rel=prev`/`rel=next` et un canonical de
   page stable (paramètres triés, page 1 sans `page=`). Une page au-delà de la

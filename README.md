@@ -86,8 +86,9 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
   ouverture publique.
 - `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
   Aucun lien magique `/r/`, aucune route admin, aucune page `?fresh=1`.
-- `/robots.txt` autorise le public et interdit `/r/`, `/*/r/`, `/admin`,
-  `/*/admin` et `/api`.
+- `/robots.txt` autorise le public et interdit `/admin`, `/*/admin` et `/api`.
+  Le lien magique `/r/` reste crawlable pour que son `noindex` soit lu, et
+  conserve `no-referrer` et `no-store`.
 - Accueil, liste et fiche portent un canonical absolu et un Open Graph. La
   pagination expose `rel=prev`/`rel=next` ; les filtres `?fresh=1` passent en
   `noindex`.
