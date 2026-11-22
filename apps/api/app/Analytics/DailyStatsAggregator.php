@@ -96,7 +96,9 @@ final class DailyStatsAggregator
                     ->where('type', AnalyticsEventType::ContactClicked->value)
                     ->count(),
                 'orders' => $activeOrderIds->count(),
-                'revenue' => $this->revenue($activeOrderIds, (int) $restaurantId),
+                // Le revenu suit les paiements, pas le statut de la commande :
+                // une annulation seule ne rembourse pas l'argent encaisse.
+                'revenue' => $this->revenue($orderIds, (int) $restaurantId),
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
@@ -164,6 +166,8 @@ final class DailyStatsAggregator
     /**
      * Chiffre d'affaires net, attribué à la journée de création de la
      * commande : paiements réussis moins remboursements, jamais négatif.
+     * Le statut de la commande est volontairement ignoré : une annulation
+     * seule ne retire pas l'argent encaisse, seul un remboursement le fait.
      *
      * @param  Collection<int, int|string>  $orderIds
      */

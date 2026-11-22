@@ -106,7 +106,31 @@ class AnalyticsAggregationTest extends TestCase
         );
     }
 
-    public function test_cancelled_order_updates_the_day_it_was_created(): void
+    public function test_cancelled_order_without_refund_keeps_revenue(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        $order = $this->paidOrder(2500);
+
+        Artisan::call('analytics:aggregate');
+
+        $this->assertSame(1, (int) $this->statsOn('2026-11-18')->orders);
+        $this->assertSame(2500, (int) $this->statsOn('2026-11-18')->revenue);
+
+        // Annulation seule : la commande sort du compteur, mais l'argent
+        // encaisse reste dans le chiffre d'affaires tant qu'il n'est pas
+        // rembourse.
+        Carbon::setTestNow('2026-11-20 09:00:00');
+        $order->update(['status' => 'cancelled']);
+
+        Artisan::call('analytics:aggregate');
+
+        $corrected = $this->statsOn('2026-11-18');
+
+        $this->assertSame(0, (int) $corrected->orders);
+        $this->assertSame(2500, (int) $corrected->revenue);
+    }
+
+    public function test_cancelled_and_refunded_order_clears_orders_and_revenue(): void
     {
         Carbon::setTestNow('2026-11-18 12:00:00');
         $order = $this->paidOrder(2500);
