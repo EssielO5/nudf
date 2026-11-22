@@ -15,6 +15,60 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Chantier MVP transactionnel, décisions et sécurité obligatoire
+
+### Contexte
+Le MVP local de découverte et de fraîcheur est tagué `v0.4.0-mvp-local`. Le
+propriétaire ouvre le chantier transactionnel : comptes, back-office
+restaurateur, panier, commande, paiement FedaPay, abonnement et observabilité.
+Aucun déploiement n'est engagé.
+
+### Ajouté
+- ADR-017 : périmètre transactionnel, commande sans flotte de livraison.
+- ADR-018 : comptes client, restaurateur et admin, onboarding et rôles.
+- ADR-019 : FedaPay Marketplace, frais, KYC, webhooks et remboursements.
+- ADR-020 : plans configurables, pilote gratuit et facturation différée.
+- ADR-021 : journal d'audit métier, journal d'erreurs et back-office admin.
+- ADR-022 : sécurité obligatoire par ticket, tests négatifs et revue dédiée.
+- `docs/security-checklist.md` : checklist opposable par type de fonctionnalité.
+- `.github/ISSUE_TEMPLATE/ticket.md` : section sécurité obligatoire.
+- Skill projet `security-review` pour la revue dédiée.
+- Recherche primaire `docs/research/2026-11-20-paiements-hebergement-monitoring.md`.
+- Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
+
+### Modifié
+- `AGENTS.md` : état du chantier, gate sécurité, CI locale, DoD et pièges.
+- `CODING_STANDARDS.md` : règle bloquante de sécurité et checks mécaniques.
+- `ARCHITECTURE.md` : cible transactionnelle, tables actives, section sécurité.
+- `README.md` : état réel au 2026-11-22 et commandes de gate local.
+- `GLOSSARY.md` : rôles, commande, paiement, abonnement et observabilité.
+- `.github/workflows/ci.yml` : déclenchement manuel uniquement.
+- `.githooks/pre-commit` : scan de secrets.
+
+### Sécurité
+- Aucun secret, token ou donnée carte dans le code, les logs ou les fixtures.
+- Webhooks FedaPay : signature, idempotence, rejeu et montant côté serveur.
+- Tests négatifs obligatoires : 401, 403, 404, 422, 429, isolation, upload,
+  webhook et XSS.
+- Audits de dépendances et scan de secrets bloquants en local.
+
+### Vérifié le 2026-11-22
+- `composer update` des dépendances Laravel et Symfony concernées :
+  `composer audit --abandoned=ignore` ne remonte plus aucun avis.
+- `pnpm check:ci` et `pnpm check:ci:full` verts.
+- PHPUnit 65 tests, 360 assertions ; Pint 93 fichiers ; Vitest 49/49 ;
+  33 tests de garde.
+- `pnpm audit` : 5 vulnérabilités low/moderate, aucune high/critical.
+- Scan de secrets : aucun secret détecté.
+
+### Notes
+- Aucun comportement applicatif n'est modifié par cette entrée.
+- Le tag `v0.4.0-mvp-local` reste la référence du dernier état livré.
+- La CI GitHub ne se déclenche plus automatiquement, pour ne pas notifier le
+  propriétaire du dépôt. Le gate est `pnpm check:ci`.
+
+---
+
 ## [Non publié] : Checklist d'architecture et de performance
 
 ### Ajouté

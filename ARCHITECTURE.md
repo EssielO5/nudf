@@ -2,6 +2,12 @@
 
 > Vue technique du projet `nudf`. Ce document **vit en miroir** des ADR Acceptés.
 > En cas de divergence, **l'ADR prime**. Modifié au fil des lots (entrée CHANGELOG à chaque fois).
+>
+> **État au 2026-11-22** : le MVP local est tagué `v0.4.0-mvp-local`. Le
+> chantier **MVP transactionnel** (ADR-017 à ADR-022) ajoute les comptes, le
+> back-office, le panier, la commande, le paiement et l'observabilité. Aucun
+> déploiement n'est engagé. Les sections ci-dessous décrivent la cible, pas
+> encore l'état livré.
 
 ---
 
@@ -38,7 +44,12 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
 ```
 
 Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) - cf. `README.md`.
-**Sources de vérité :** ADR-003 (stack) · ADR-015 (frontend Next 15.5, React 19, next-intl 4) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4).
+**Sources de vérité :** ADR-003 (stack) · ADR-015 (frontend Next 15.5, React 19, next-intl 4) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4) · ADR-017 à ADR-022 (chantier transactionnel, paiements, abonnement, observabilité, sécurité).
+
+Le chantier transactionnel ajoute des commandes, des paiements FedaPay et un
+back-office restaurateur. Il ne déploie **aucune flotte de livraison** : le
+retrait et la livraison gérée par le restaurant sont les deux modes. La
+plateforme reste sans commission sur les commandes (ADR-011, ADR-019).
 
 ---
 
@@ -62,7 +73,7 @@ Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) - cf. `READM
 - **3.1 Données** - ADR-004 (12 tables métier, PostGIS, JSONB) ; source unique : §5.
 - **3.2 API** - ADR-005 (REST, Sanctum, `/api/v1/…`, pagination, erreurs) ; contrat : `docs/annexes/`.
 - **3.3 Sécurité** - ADR-007 (parent) · ADR-007a (auth, mots de passe argon2id, sessions, CSP, HSTS) · ADR-007b (chiffrement, secrets, audit, backups).
-- **3.4 Déploiement** - ADR-006 (Vercel + Render + Postgres/Redis managés + Cloudinary + Pusher).
+- **3.4 Déploiement** - ADR-006 (Vercel + Render + Postgres/Redis managés + Cloudinary + Pusher). **Aucun déploiement au 2026-11-22** : le développement reste local, le choix d'hébergement est reporté au lot de mise en service. Cible de coût pour un pilote : Vercel Hobby + Render Hobby, environ 13 $ par mois. Voir `docs/research/2026-11-20-paiements-hebergement-monitoring.md`.
 
 ---
 
@@ -74,13 +85,20 @@ a été supprimé au lot 0-C après validation : les migrations sont la seule v�
 
 | Tables | Statut | Lots |
 |---|---|---|
-| `users`, `restaurants`, `categories`, `dishes` (+ infra auth : tokens, permissions) | **Actives v1** - modèles, Resources, Policies | Phase 1 |
-| `orders`, `order_items`, `reviews`, `favorites`, `conversations`, `messages`, `subscriptions`, `payment_gateways` (+ media, activity) | **Dormantes** - migrations conservées comme contrat de roadmap, aucun modèle tant que le besoin n'existe pas | Phase 2+ |
+| `users`, `restaurants`, `categories`, `dishes` (+ infra auth : tokens, permissions, media, activity) | **Actives** - MVP local livré et tagué `v0.4.0-mvp-local` | Phase 1 et 2 |
+| `orders`, `order_items`, `payments`, `payment_events`, `refunds`, `settlements`, `plans`, `subscriptions`, `audit_events`, `error_events`, `order_status_events` | **Actives du chantier transactionnel** - migrations additives, modèles et Policies à écrire | ADR-017 à ADR-022 |
+| `reviews`, `favorites`, `conversations`, `messages`, `payment_gateways` | **Dormantes** - migrations conservées comme contrat de roadmap | Après le pilote |
 
 Règles d'évolution (rappel `AGENTS.md`) : migrations **additives uniquement** ·
 index sur chaque FK · `timestamps` + soft delete partout · montants en centimes ·
 géoloc utilisateur jamais persistée (ADR-002) · tout changement structurel = nouvel ADR.
 Types `packages/shared-types` générés depuis l'API (une seule vérité de contrat).
+
+Règles commandes et paiements : prix et total recalculés côté serveur ·
+instantané du nom et du prix dans `order_items` · référence marchande unique ·
+webhooks signés, idempotents et dédupliqués · aucune donnée carte stockée ·
+journaux `audit_events` en append-only pour les commandes, paiements,
+remboursements et actions admin.
 
 ---
 
@@ -104,6 +122,12 @@ Types `packages/shared-types` générés depuis l'API (une seule vérité de con
 - [ADR-014 - Écrans à lien porteur, SEO Lighthouse non applicable](./DECISIONS/ADR-014-lighthouse-ecrans-porteurs.md) *(Accepté)*
 - [ADR-015 - Frontend Next 15.5, React 19, next-intl 4 (supersède 003 §Frontend)](./DECISIONS/ADR-015-supersede-003-next-15.md) *(Accepté)*
 - [ADR-016 - Critères d'acceptation figés et budget de navigation](./DECISIONS/ADR-016-criteres-acceptation-figes.md) *(Accepté)*
+- [ADR-017 - MVP transactionnel et périmètre de commande](./DECISIONS/ADR-017-mvp-transactionnel.md) *(Accepté)*
+- [ADR-018 - Comptes, rôles et onboarding](./DECISIONS/ADR-018-comptes-roles-onboarding.md) *(Accepté)*
+- [ADR-019 - Paiements FedaPay, frais et remboursements](./DECISIONS/ADR-019-paiements-fedaypay.md) *(Accepté)*
+- [ADR-020 - Abonnement, plans et pilote gratuit](./DECISIONS/ADR-020-abonnement-plans.md) *(Accepté)*
+- [ADR-021 - Observabilité et journal d'audit](./DECISIONS/ADR-021-observabilite-audit.md) *(Accepté)*
+- [ADR-022 - Sécurité obligatoire par ticket](./DECISIONS/ADR-022-securite-obligatoire.md) *(Accepté)*
 
 ---
 
@@ -153,7 +177,29 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
 
 ---
 
-## 7. Évolution de ce document
+## 7. Sécurité
+
+La sécurité est un gate par ticket (ADR-022), pas une revue finale. Chaque
+spec et chaque ticket remplit `docs/security-checklist.md` avant le code, et
+la revue sécurité est bloquante avant fusion.
+
+- **Authentification** : Sanctum, argon2id, rate limit, vérification email
+  pour les restaurateurs, OTP SMS différé.
+- **Autorisation** : Policy sur chaque écriture, isolation entre restaurants,
+  aucun IDOR, tests 401, 403 et 404.
+- **Paiements** : signature de webhook, idempotence, rejeu, montant et devise
+  recalculés côté serveur, statut final vérifié chez FedaPay, aucune donnée
+  carte.
+- **Uploads** : MIME et taille contrôlés, stockage hors public, URL signée,
+  réencodage, SVG interdit.
+- **Données personnelles** : minimisation, pas de PII dans les logs, rétention,
+  accès admin limité, export et suppression prévus.
+- **En-têtes** : CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy` à activer avant l'ouverture publique.
+- **Contrôles locaux** : `pnpm check:security` et `pnpm check:ci` sont
+  bloquants. Aucun déclenchement GitHub automatique.
+
+## 8. Évolution de ce document
 
 - Toute modification d'architecture **doit** être précédée d'un nouvel ADR.
 - Le sommaire de ce fichier **doit** rester à jour.

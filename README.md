@@ -3,20 +3,24 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-11-04) : Phase 1 livrée en local, Phase 2 quasi terminée.**
-> Frontend migré sur **Next.js 15.5, React 19 et next-intl 4** (ADR-015) : audit
-> `pnpm audit --prod --audit-level=high` vert (aucun high/critical), PWA et lien
-> magique inchangés. MVP découverte fonctionnel : accueil géolocalisé, liste
-> filtrable (cuisine, prix, **menus à jour**, tri, pagination), fiche + menu, vrai
-> 404 sur une fiche inexistante, direction visuelle **MAQUIS**, photos de
-> démonstration. Backend = API de découverte + lien magique restaurateur ;
-> **pas encore** de compte, panier, commande ni paiement (ADR-012). CI rangée
-> volontairement ; vérifications locales : PHPUnit 65/65, E2E 38/38 (dont 7
-> scénarios restaurateur), Vitest 49/49, Lighthouse mobile ≥ 90 (écran
-> restaurateur : SEO exclu car page `noindex` voulue, ADR-014). Lot restaurateur
-> clos (#33, #34, #35, #36) ; migration Next 15 close (#40, #41, #42, #43) ;
-> reste preview/déploiement et vraies photos.
-> Exécution par lots : `plan_test.md` ; audit : `analyse_russ_v1.md`.
+> **État réel (2026-11-22) : MVP local livré et tagué `v0.4.0-mvp-local`.**
+> Le parcours découverte et fraîcheur fonctionne en local : accueil
+> géolocalisé, liste filtrable (cuisine, prix, **menus à jour**, tri,
+> pagination), fiche + menu, vrai 404, direction visuelle **MAQUIS**, PWA, lien
+> magique restaurateur, vérification du menu, disponibilité des plats, relances
+> et mini-stats. Dernier état vert : PHPUnit 65/65, E2E 42/42 (1 ignoré),
+> Vitest 49/49, Lighthouse mobile ≥ 90.
+>
+> **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
+> comptes client et restaurateur, le back-office, le panier, la commande, le
+> paiement FedaPay et le modèle d'abonnement. **Aucun déploiement n'est
+> engagé.** La sécurité est un gate obligatoire par ticket
+> (`docs/security-checklist.md`), et la CI GitHub est volontairement manuelle :
+> le contrôle est local (`pnpm check:ci`).
+>
+> Le contenu réel, les photos, le cadre légal et l'hébergement restent à faire
+> avant une ouverture publique. Exécution par lots : `plan_test.md` ; audit :
+> `analyse_russ_v1.md` ; recherche : `docs/research/`.
 
 ## Vision
 
@@ -44,7 +48,7 @@ Détail produit : `DECISIONS/ADR-001-nudf-cadrage.md` (fait foi).
 | API | Laravel 12, PHP 8.4, Sanctum, Spatie (Permission, QueryBuilder, MediaLibrary, ActivityLog) | ADR-003, ADR-008 |
 | Données | PostgreSQL 16 + PostGIS (`geography`), Redis 7 | ADR-004 |
 | Monorepo | pnpm workspaces + Turborepo, CI GitHub Actions | ADR-006 |
-| Services | Pusher, Cloudinary, FedaPay, Sentry (à partir de la Phase 2 - inutiles avant) | ADR-003 |
+| Services | FedaPay (paiements, sandbox d'abord), Cloudinary et Pusher plus tard, Sentry non retenu au lancement | ADR-003, ADR-019, ADR-021 |
 
 ## Démarrage rapide
 
@@ -69,11 +73,13 @@ pnpm --filter web dev    # Web : http://localhost:3000
 
 Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
 
-Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (garde-fou des
-tirets : `pre-commit`, `commit-msg` et `pre-push`). Scan global :
-`pnpm check:dashes`. Fin de lot : `pnpm check:lot`.
+Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (tirets et
+scan de secrets sur `pre-commit`). Scan global : `pnpm check:dashes`.
+Gate local : `pnpm check:ci` (lint, types, tests, garde-fous, sécurité), puis
+`pnpm check:ci:full` avec Docker pour l'API. Fin de lot : `pnpm check:lot`.
+La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique.
 
-## Documentation (~8 docs suivis - ADR-009)
+## Documentation
 
 | Document | Rôle |
 |---|---|
@@ -81,6 +87,8 @@ tirets : `pre-commit`, `commit-msg` et `pre-push`). Scan global :
 | `ARCHITECTURE.md` | Vue technique + données et évolution |
 | `DECISIONS/` | ADR immuables (conflit → l'ADR prime) |
 | `docs/annexes/` | Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1 |
+| `docs/security-checklist.md` | **Checklist sécurité obligatoire** par ticket (ADR-022) |
+| `docs/research/` | Recherches sourcées : paiements, hébergement, monitoring |
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
 | `plan_test.md` | Plan d'exécution par lots |
 | `analyse_russ_v1.md` | Audit + pièges (à archiver une fois soldé) |

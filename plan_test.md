@@ -3,6 +3,13 @@
 > **Statut : PLAN - en attente du top du propriétaire. Rien n'est exécuté.**
 > Créé : 2026-09-30. Propriétaire : Russ.
 > Document de référence : `analyse_russ_v1.md` (audit + recherches + directives).
+>
+> **Mise à jour 2026-11-22** : le MVP local est livré et tagué
+> `v0.4.0-mvp-local`. Le chantier **MVP transactionnel** est cadré par
+> ADR-017 à ADR-022 (comptes, back-office, panier, commande, paiement,
+> abonnement, observabilité, sécurité). Les phases 0 à 2 ci-dessous restent
+> l'historique. Les nouveaux lots seront créés dans GitHub Issues après la
+> spec et les tickets.
 
 ## Décisions actées (2026-09-30)
 
