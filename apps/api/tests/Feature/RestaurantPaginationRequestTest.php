@@ -40,21 +40,6 @@ class RestaurantPaginationRequestTest extends TestCase
         }
     }
 
-    public function test_page_out_of_range_is_rejected(): void
-    {
-        $this->getJson('/api/v1/restaurants?page=10000')
-            ->assertOk()
-            ->assertJsonPath('meta.current_page', 10000)
-            ->assertJsonCount(0, 'data');
-
-        foreach (['10001', '1000000000', '9223372036854775807', '0', '-1', 'abc'] as $invalid) {
-            $this->assertValidationFailureWithoutSqlLeak(
-                $this->getJson('/api/v1/restaurants?page='.urlencode($invalid)),
-                'page',
-            );
-        }
-    }
-
     public function test_explicit_sort_is_stable_on_name_ties(): void
     {
         $created = $this->createTiedRestaurants();
@@ -97,8 +82,11 @@ class RestaurantPaginationRequestTest extends TestCase
                 ->assertOk()
                 ->json('data');
 
-            $paged = [];
-            for ($page = 1; $page <= 4; $page++) {
+            $first = $this->getJson('/api/v1/restaurants?sort=name&per_page=4')->assertOk();
+            $lastPage = $first->json('meta.last_page');
+            $paged = $first->json('data');
+
+            for ($page = 2; $page <= $lastPage; $page++) {
                 $paged = array_merge($paged, $this->getJson(
                     "/api/v1/restaurants?sort=name&per_page=4&page={$page}"
                 )->assertOk()->json('data'));

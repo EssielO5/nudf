@@ -32,9 +32,10 @@ commandes et les paiements. Aucun budget existant n'est déplacé : API p95 sous
 | Menu avec 10 plats et 2 catégories de plus | 3 | aucun N+1 |
 
 Avant ce ticket, les compteurs étaient déjà à 2, 3 et 3 : l'audit n'a trouvé
-aucun N+1, le ticket verrouille le budget par des tests
-(`RestaurantQueryBudgetTest`). Les compteurs ne dépendent ni de `per_page`, ni
-du nombre de catégories ou de plats.
+aucun N+1. Le ticket verrouille ces valeurs par des tests de non-régression
+(`RestaurantQueryBudgetTest`), sans en faire un nouveau critère d'acceptation.
+Les compteurs ne dépendent ni de `per_page`, ni du nombre de catégories ou de
+plats.
 
 ## Index
 
@@ -65,11 +66,13 @@ permissions sont exclues.
 - `per_page` est validé dans `ListRestaurantsRequest` : entier de 1 à 100,
   défaut 15. Une valeur hors plage (101, 0, -1, texte, nombre hors bornes)
   répond 422 `VALIDATION_FAILED`, sans erreur SQL.
-- `page` est borné à 10 000 : un OFFSET géant (page 1 000 000 000 ou
-  `PHP_INT_MAX`, qui débordait et renvoyait la première page) répond 422.
 - Les index sont créés en `CONCURRENTLY`, hors transaction
-  (`$withinTransaction = false`), pour ne pas bloquer les écritures de la
-  table lors d'un futur déploiement.
+  (`$withinTransaction = false`), et le nom est nettoyé avant chaque création :
+  un build interrompu ne bloque pas le rejeu.
+- Suivi hors #47 : `page` n'est pas borné (comportement pré-existant). Une page
+  gigantesque garde une réponse 200 vide ; l'OFFSET peut coûter cher quand le
+  catalogue grandira. Le throttle de 60 req/min limite l'abus ; un plafond de
+  page demande une décision propriétaire, car il change le contrat public.
 - Les filtres restent sur liste blanche. `price_range`, `is_verified` et `sort`
   rejettent une charge d'injection en 422 ; un filtre texte injecté est lié et
   renvoie zéro ligne, jamais toutes les lignes.
@@ -118,7 +121,9 @@ budget. Aucun seuil n'est déplacé.
 
 ## Vérification
 
-- `vendor/bin/phpunit` : 78 tests, 599 assertions, vert.
+- `vendor/bin/phpunit` : 77 tests, 536 assertions, vert.
 - `vendor/bin/pint --test` : vert.
 - `pnpm check:ci`, `pnpm check:ci:full` et `pnpm check:security` : verts.
+- Migration rejouée sur une base neuve : `migrate`, `migrate:rollback --step=1`,
+  `migrate`, index `indisvalid = true`.
 - Mesures et gates consignés dans ce fichier, le ticket #47 et `CHANGELOG.md`.

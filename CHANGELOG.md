@@ -33,14 +33,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Modifié
 - Plafond de pagination centralisé dans `ListRestaurantsRequest`
   (`DEFAULT_PER_PAGE` 15, `MAX_PER_PAGE` 100) et utilisé par le contrôleur.
-- `page` borné à 10 000 : une page énorme ou un OFFSET en débordement répond
-  422 au lieu de renvoyer la première page avec des métadonnées incohérentes.
+
 - `docs/annexes/endpoints-v1.md` documente le rejet 422 de `per_page` hors
-  plage ; le budget SQL reste documenté hors seuils opposables, dans
-  `docs/perf/database-queries-2026-11-22.md`.
+  plage. Le budget SQL est verrouillé par des tests de non-régression, sans
+  nouveau seuil d'acceptation, dans `docs/perf/database-queries-2026-11-22.md`.
+- `docs/annexes/error-codes.md` aligne `VALIDATION_FAILED` sur la réponse
+  réelle (`details.<champ>`).
 
 ### Vérifié
-- PHPUnit 78/78, 599 assertions ; Pint vert ; `pnpm check:ci`,
+- PHPUnit 77/77, 536 assertions ; Pint vert ; `pnpm check:ci`,
   `pnpm check:ci:full` et `pnpm check:security` verts.
 - Compteurs SQL avant et après identiques : liste 2, fiche 3, menu 3.
 - p95 applicatif sur disque conteneur : liste 30,3 à 31,6 ms sur trois séries
@@ -57,8 +58,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `SQLSTATE` ni détail PostgreSQL ; filtre texte lié, zéro ligne.
 - Index de filtre public partiel sur `deleted_at IS NULL` ; index de clés
   étrangères complets, aucune donnée exposée.
-- Index créés en `CONCURRENTLY`, hors transaction, pour ne pas bloquer les
-  écritures lors d'un futur déploiement.
+- Index créés en `CONCURRENTLY`, hors transaction et rejouables après un
+  build interrompu, pour ne pas bloquer les écritures lors d'un futur
+  déploiement.
 
 ## [Non publié] : SEO et pagination publics (#46)
 

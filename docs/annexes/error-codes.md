@@ -205,7 +205,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
-| `VALIDATION_FAILED` | 422 | Données de requête invalides. | `details.errors` par champ |
+| `VALIDATION_FAILED` | 422 | Données de requête invalides. | `details.<champ>` : messages par champ |
 | `VALIDATION_FIELD_REQUIRED` | 422 | Champ requis manquant. | |
 | `VALIDATION_FIELD_TYPE` | 422 | Type de champ invalide. | |
 | `VALIDATION_FIELD_VALUE` | 422 | Valeur de champ hors plage. | |
