@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Analytics;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -63,46 +62,121 @@ final class DailyStatsAggregator
     {
         [$start, $end] = $this->bounds($day);
 
-        $events = DB::table('analytics_events')
+        // Les compteurs sont calculés en base : aucun événement de la journée
+        // n'est chargé en mémoire, même sous une rafale de vues ou de clics.
+        $counts = DB::table('analytics_events')
+            ->selectRaw(
+                'restaurant_id,
+                 COUNT(*) FILTER (WHERE type = ?) AS views,
+                 COUNT(*) FILTER (WHERE type = ?) AS clicks',
+                [
+                    AnalyticsEventType::RestaurantViewed->value,
+                    AnalyticsEventType::ContactClicked->value,
+                ],
+            )
             ->where('occurred_at', '>=', $start)
             ->where('occurred_at', '<', $end)
-            ->get();
+            ->groupBy('restaurant_id')
+            ->get()
+            ->keyBy(static fn (object $row): int => (int) $row->restaurant_id);
 
-        if ($events->isEmpty()) {
+        $orders = DB::select(<<<'SQL'
+            SELECT created.restaurant_id, COUNT(*) AS orders
+            FROM (
+                SELECT restaurant_id, subject_id
+                FROM analytics_events
+                WHERE type = ?
+                  AND occurred_at >= ? AND occurred_at < ?
+                  AND subject_id IS NOT NULL
+            ) AS created
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM analytics_events AS terminal
+                WHERE terminal.restaurant_id = created.restaurant_id
+                  AND terminal.subject_type = 'order'
+                  AND terminal.subject_id = created.subject_id
+                  AND terminal.type = ?
+                  AND terminal.metadata->>'to' IN (?, ?, ?)
+            )
+            GROUP BY created.restaurant_id
+            SQL, [
+                AnalyticsEventType::OrderCreated->value,
+                $start,
+                $end,
+                AnalyticsEventType::OrderStatusChanged->value,
+                ...self::TERMINAL_ORDER_STATUSES,
+            ]);
+
+        // Le revenu suit les paiements du jour de création, sans regarder le
+        // statut de la commande : une annulation seule ne rembourse rien.
+        $revenues = DB::select(<<<'SQL'
+            WITH created AS (
+                SELECT restaurant_id, subject_id
+                FROM analytics_events
+                WHERE type = ?
+                  AND occurred_at >= ? AND occurred_at < ?
+                  AND subject_id IS NOT NULL
+            ),
+            payments AS (
+                SELECT event.restaurant_id, event.subject_id,
+                    SUM(CASE WHEN event.type = ? THEN COALESCE((event.metadata->>'amount')::bigint, 0) ELSE 0 END) AS succeeded,
+                    SUM(CASE WHEN event.type = ? THEN COALESCE((event.metadata->>'amount')::bigint, 0) ELSE 0 END) AS refunded
+                FROM analytics_events AS event
+                WHERE event.type IN (?, ?)
+                  AND event.subject_id IN (SELECT subject_id FROM created)
+                GROUP BY event.restaurant_id, event.subject_id
+            )
+            SELECT created.restaurant_id,
+                COALESCE(SUM(GREATEST(0, COALESCE(payments.succeeded, 0) - COALESCE(payments.refunded, 0))), 0) AS revenue
+            FROM created
+            LEFT JOIN payments
+              ON payments.restaurant_id = created.restaurant_id
+             AND payments.subject_id = created.subject_id
+            GROUP BY created.restaurant_id
+            SQL, [
+                AnalyticsEventType::OrderCreated->value,
+                $start,
+                $end,
+                AnalyticsEventType::PaymentSucceeded->value,
+                AnalyticsEventType::PaymentRefunded->value,
+                AnalyticsEventType::PaymentSucceeded->value,
+                AnalyticsEventType::PaymentRefunded->value,
+            ]);
+
+        $ordersByRestaurant = collect($orders)
+            ->keyBy(static fn (object $row): int => (int) $row->restaurant_id);
+        $revenueByRestaurant = collect($revenues)
+            ->keyBy(static fn (object $row): int => (int) $row->restaurant_id);
+
+        $restaurantIds = $counts->keys()
+            ->merge($ordersByRestaurant->keys())
+            ->merge($revenueByRestaurant->keys())
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($restaurantIds->isEmpty()) {
             return 0;
         }
 
-        $rows = [];
+        $now = now();
+        $rows = $restaurantIds->map(function (int $restaurantId) use ($day, $counts, $ordersByRestaurant, $revenueByRestaurant, $now): array {
+            $count = $counts->get($restaurantId);
+            $order = $ordersByRestaurant->get($restaurantId);
+            $revenue = $revenueByRestaurant->get($restaurantId);
 
-        foreach ($events->groupBy('restaurant_id') as $restaurantId => $restaurantEvents) {
-            $orderIds = $restaurantEvents
-                ->where('type', AnalyticsEventType::OrderCreated->value)
-                ->pluck('subject_id')
-                ->filter()
-                ->unique()
-                ->values();
-
-            $activeOrderIds = $orderIds
-                ->diff($this->terminalOrderIds($orderIds, (int) $restaurantId))
-                ->values();
-
-            $rows[] = [
-                'restaurant_id' => (int) $restaurantId,
+            return [
+                'restaurant_id' => $restaurantId,
                 'date' => $day,
-                'views' => $restaurantEvents
-                    ->where('type', AnalyticsEventType::RestaurantViewed->value)
-                    ->count(),
-                'clicks' => $restaurantEvents
-                    ->where('type', AnalyticsEventType::ContactClicked->value)
-                    ->count(),
-                'orders' => $activeOrderIds->count(),
-                // Le revenu suit les paiements, pas le statut de la commande :
-                // une annulation seule ne rembourse pas l'argent encaisse.
-                'revenue' => $this->revenue($orderIds, (int) $restaurantId),
-                'created_at' => now(),
-                'updated_at' => now(),
+                'views' => (int) ($count->views ?? 0),
+                'clicks' => (int) ($count->clicks ?? 0),
+                'orders' => (int) ($order->orders ?? 0),
+                'revenue' => (int) ($revenue->revenue ?? 0),
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
-        }
+        })->all();
 
         DB::table('restaurant_daily_stats')->upsert(
             $rows,
@@ -133,79 +207,4 @@ final class DailyStatsAggregator
         return (string) config('analytics.timezone', 'Africa/Porto-Novo');
     }
 
-    /**
-     * @param  Collection<int, int|string>  $orderIds
-     * @return Collection<int, int|string>
-     */
-    private function terminalOrderIds(Collection $orderIds, int $restaurantId): Collection
-    {
-        if ($orderIds->isEmpty()) {
-            return collect();
-        }
-
-        return DB::table('analytics_events')
-            ->where('restaurant_id', $restaurantId)
-            ->where('type', AnalyticsEventType::OrderStatusChanged->value)
-            ->where('subject_type', 'order')
-            ->whereIn('subject_id', $orderIds)
-            ->get()
-            ->filter(static function (object $event): bool {
-                $metadata = json_decode((string) $event->metadata, true);
-
-                return in_array(
-                    $metadata['to'] ?? null,
-                    self::TERMINAL_ORDER_STATUSES,
-                    true,
-                );
-            })
-            ->pluck('subject_id')
-            ->unique()
-            ->values();
-    }
-
-    /**
-     * Chiffre d'affaires net, attribué à la journée de création de la
-     * commande : paiements réussis moins remboursements, jamais négatif.
-     * Le statut de la commande est volontairement ignoré : une annulation
-     * seule ne retire pas l'argent encaisse, seul un remboursement le fait.
-     *
-     * @param  Collection<int, int|string>  $orderIds
-     */
-    private function revenue(Collection $orderIds, int $restaurantId): int
-    {
-        if ($orderIds->isEmpty()) {
-            return 0;
-        }
-
-        $payments = DB::table('analytics_events')
-            ->where('restaurant_id', $restaurantId)
-            ->whereIn('type', [
-                AnalyticsEventType::PaymentSucceeded->value,
-                AnalyticsEventType::PaymentRefunded->value,
-            ])
-            ->whereIn('subject_id', $orderIds)
-            ->get()
-            ->groupBy('subject_id');
-
-        $revenue = 0;
-
-        foreach ($orderIds as $orderId) {
-            $succeeded = 0;
-            $refunded = 0;
-
-            foreach ($payments->get($orderId, collect()) as $event) {
-                $amount = (int) (json_decode((string) $event->metadata, true)['amount'] ?? 0);
-
-                if ($event->type === AnalyticsEventType::PaymentSucceeded->value) {
-                    $succeeded += $amount;
-                } else {
-                    $refunded += $amount;
-                }
-            }
-
-            $revenue += max(0, $succeeded - $refunded);
-        }
-
-        return $revenue;
-    }
 }

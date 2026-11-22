@@ -75,6 +75,41 @@ class AnalyticsAggregationTest extends TestCase
         $this->assertSame(2500, (int) $row->revenue);
     }
 
+    public function test_daily_aggregation_keeps_restaurants_separate(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+
+        $otherOwner = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'restaurant']),
+        );
+        $other = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $otherOwner->id,
+                'slug' => Str::slug('other-aggregate-'.Str::random(10)),
+            ]),
+        );
+
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+        $this->getJson('/api/v1/restaurants/'.$other->slug)->assertOk();
+        $this->postJson('/api/v1/restaurants/'.$other->slug.'/click', [
+            'target' => 'phone',
+        ])->assertOk();
+
+        Artisan::call('analytics:aggregate');
+
+        $mine = $this->statsOn('2026-11-18');
+        $theirs = DB::table('restaurant_daily_stats')
+            ->where('restaurant_id', $other->id)
+            ->where('date', '2026-11-18')
+            ->first();
+
+        $this->assertSame(2, (int) $mine->views);
+        $this->assertSame(0, (int) $mine->clicks);
+        $this->assertSame(1, (int) $theirs->views);
+        $this->assertSame(1, (int) $theirs->clicks);
+    }
+
     public function test_daily_aggregation_is_idempotent(): void
     {
         Carbon::setTestNow('2026-11-18 12:00:00');
