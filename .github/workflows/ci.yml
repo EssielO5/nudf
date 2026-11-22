@@ -1,6 +1,6 @@
 # =============================================================================
 # CI - Nùdutin
-# Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · Charte §5
+# Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · AGENTS.md
 # Trigger : workflow_dispatch uniquement (décision propriétaire 2026-11-22).
 # Aucun déclenchement automatique : le gate obligatoire est local.
 # =============================================================================

@@ -52,9 +52,9 @@ L'API est alors servie sur `http://localhost:8000`.
 | `app/MagicLink/` + `app/Mail/` | Lien magique restaurateur et relances | ADR-010 |
 | `routes/api.php` | Routes `/api/v1/*` | ADR-005 §3 |
 | `database/migrations/` | Tables actives et tables de roadmap (source unique) | ADR-004 |
-| `database/seeders/` | Données de démonstration Cotonou | `plan_test.md` |
+| `database/seeders/` | Données de démonstration Cotonou | - |
 | `config/` | Configuration par environnement | - |
-| `tests/Feature/` | Tests PHPUnit des endpoints et parcours (≥ 80 % visés) | ADR-007 §2 |
+| `tests/Feature/` + `tests/Unit/` | Tests PHPUnit des endpoints et parcours (≥ 80 % visés) | ADR-007 §2 |
 
 ## Conventions
 

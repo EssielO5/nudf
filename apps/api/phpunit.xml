@@ -5,6 +5,10 @@
          colors="true"
 >
     <testsuites>
+        <!-- tests/Unit est vide mais suivi par .gitkeep : la suite reste branchée. -->
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>

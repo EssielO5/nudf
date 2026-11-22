@@ -19,8 +19,8 @@ Marché pilote : Cotonou.
 > le contrôle est local (`pnpm check:ci`).
 >
 > Le contenu réel, les photos, le cadre légal et l'hébergement restent à faire
-> avant une ouverture publique. Exécution par lots : `plan_test.md` ; audit :
-> `analyse_russ_v1.md` ; recherche : `docs/research/`.
+> avant une ouverture publique. Plan historique : `plan_test.md` ; audit
+> historique : `analyse_russ_v1.md` ; recherche : `docs/research/`.
 
 ## Vision
 
@@ -91,7 +91,7 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
 | `docs/specs/` | Specs de chantier, dont le MVP transactionnel (issue #45) |
 | `docs/research/` | Recherches sourcées : paiements, hébergement, monitoring |
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
-| `plan_test.md` | Plan d'exécution par lots |
+| `plan_test.md` | Plan historique d'exécution (phases 0 à 2 livrées) |
 | `analyse_russ_v1.md` | Audit historique (§1 soldé), recherches et directives |
 | [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) - importées de `TASKS.md` au lot 0-E |
 

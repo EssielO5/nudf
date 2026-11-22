@@ -21,7 +21,7 @@ nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 ├── docs/research/             Recherches sourcées (paiements, hébergement, monitoring)
 ├── DECISIONS/                 ADR immuables (ne jamais éditer ; nouvel ADR en cas de revirement)
 ├── docker-compose.yml         Postgres 16 + PostGIS, Redis 7, mailhog (dev local)
-├── plan_test.md               Plan d'exécution par lots (0-Z → 0-A → … → 2)
+├── plan_test.md               Plan historique d'exécution (phases 0 à 2 livrées)
 └── analyse_russ_v1.md         Audit historique (§1 soldé) - ne décrit pas l'état courant
 ```
 
@@ -172,7 +172,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 | Revue de code | `CODING_STANDARDS.md` | Lue en revue, pas en implémentation ; règles bloquantes et jugements |
 | Tâches | GitHub Issues/Projects (labels `P0..P3` + zone, milestones `P0..P2`) | Source unique depuis le lot 0-E (`TASKS.md` supprimé) |
 | Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
-| Plan d'exécution | `plan_test.md` (lots 0-Z → 2) + audit `analyse_russ_v1.md` | - |
+| Plan historique | `plan_test.md` (phases 0 à 2 livrées) + audit `analyse_russ_v1.md` (soldé) | - |
 
 ## 5. Definition of Done (par lot)
 
@@ -190,7 +190,7 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 
 ## 6. Pièges connus
 
-Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
+Détail historique : `analyse_russ_v1.md` §1 (soldé) ; pièges courants ci-dessous.
 - `restaurants.location` passé en `geography(Point,4326)` au lot 0-C (mètres vérifiés ; `AddGeometryColumn` banni).
 - Mots de passe en argon2id depuis le lot 0-D (`config/hashing.php`, ADR-007a).
 - `pnpm-workspace.yaml` : `allowBuilds` corrigé en booléens au lot 0-B (pnpm ≥ 10 bloque les postinstall).

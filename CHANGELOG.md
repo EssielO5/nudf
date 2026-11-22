@@ -21,8 +21,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - `apps/api/public/favicon.ico` : fichier vide du squelette Laravel, sans
   référence (API pure JSON, aucune vue Blade).
 - `apps/api/tests/Unit/ExampleTest.php` : test factice `assertTrue(true)`,
-  sans contrat ni valeur. La suite `Unit` de `phpunit.xml` est retirée tant
-  qu'aucun test unitaire n'existe.
+  sans contrat ni valeur. Le dossier `tests/Unit` reste suivi par un
+  `.gitkeep` et la suite `Unit` reste branchée dans `phpunit.xml` : un futur
+  test unitaire sera bien exécuté.
 - `apps/web/src/stores/use-ui-store.ts` : store Zustand jamais importé
   (aucune sidebar ni thème dans l'interface). La dépendance reste prévue par
   ADR-003.
@@ -40,7 +41,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   partagés manuels).
 - `analyse_russ_v1.md` et `plan_test.md` : statut historique explicite, §1 de
   l'audit soldé.
-- `AGENTS.md`, `README.md` : libellés de l'audit alignés sur son statut.
+- `AGENTS.md`, `README.md` : statut historique propagé pour l'audit et le plan.
 - `.github/workflows/ci.yml` : commentaire aligné sur le déclenchement manuel.
 - `TRASH.md` : état réel au 2026-11-22, journal du nettoyage et caches locaux.
 

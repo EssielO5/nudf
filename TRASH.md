@@ -14,7 +14,7 @@
 | Élément | État | Justification |
 |---|---|---|
 | `apps/api/public/favicon.ico` | Supprimé | Fichier vide (0 octet) du squelette Laravel, aucune référence, API pure JSON sans HTML. |
-| `apps/api/tests/Unit/ExampleTest.php` | Supprimé | Test factice `assertTrue(true)`, sans contrat ni valeur. La suite `Unit` de `phpunit.xml` est retirée tant qu'aucun test unitaire n'existe. |
+| `apps/api/tests/Unit/ExampleTest.php` | Supprimé | Test factice `assertTrue(true)`, sans contrat ni valeur. Le dossier `tests/Unit` reste suivi par un `.gitkeep` et la suite `Unit` reste branchée dans `phpunit.xml`. |
 | `apps/web/src/stores/use-ui-store.ts` | Supprimé | Store Zustand jamais importé : ni sidebar ni thème dans l'interface. La dépendance reste prévue par ADR-003. |
 | `apps/api/tests/Feature/ExampleTest.php` | Renommé | Devenu `RootEndpointTest.php` : la sonde `/` est conservée avec un nom et des assertions explicites. |
 | `apps/api/.gitattributes` | Nettoyé | Références `export-ignore` vers des fichiers absents retirées. |
@@ -22,6 +22,17 @@
 | `.github/workflows/ci.yml` | Corrigé | Commentaire aligné sur le déclenchement manuel `workflow_dispatch`. |
 | `apps/api/README.md`, `apps/web/README.md`, `packages/README.md` | Corrigés | Affirmations obsolètes retirées (12 modèles, Policies, `schema-v1.sql`, icônes PWA manquantes, génération des types). |
 | `analyse_russ_v1.md`, `plan_test.md` | Reclassés | Statut historique explicite ; le §1 de l'audit est soldé. |
+
+### Inventaire vérifié
+
+- 297 fichiers suivis après nettoyage (296 avant le `.gitkeep` de `tests/Unit`).
+- 27 ADR, 22 migrations, 10 fichiers `docs/`, 3 hooks Git.
+- 13 photos de démonstration + `CREDITS.md`, 2 icônes PWA et `src/app/icon.svg`
+  (convention Next.js) : aucune image orpheline.
+- 13 fichiers dans `scripts/` (8 outils, 4 tests, 1 lib) tous appelés par
+  `package.json`, `check-ci.mjs`, les hooks ou les tests : aucun script mort.
+- Doublons : `.gitignore` uniquement (nettoyé). Les deux `.php-version` (racine
+  et `apps/api`) ont des portées distinctes documentées et sont conservés.
 
 Conservé après vérification : les 27 ADR, les migrations actives et de roadmap,
 les preuves `docs/perf/`, les recherches `docs/research/`, les 13 photos de
