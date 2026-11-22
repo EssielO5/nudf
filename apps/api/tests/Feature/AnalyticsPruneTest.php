@@ -58,9 +58,14 @@ class AnalyticsPruneTest extends TestCase
         $this->insertEvent(now()->subDays(100));
         $this->insertEvent(now()->subDays(89));
 
+        // Simule un agregat historique calcule avant le resserrage de la
+        // retention : l'evenement ancien doit avoir sa ligne conservee.
+        config(['analytics.retention_days' => 200]);
         Artisan::call('analytics:aggregate');
 
         $this->assertSame(2, $this->statsCount());
+
+        config(['analytics.retention_days' => 90]);
 
         $this->assertSame(0, Artisan::call('analytics:prune'));
 

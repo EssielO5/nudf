@@ -38,7 +38,8 @@ class PruneAnalyticsCommand extends Command
             return self::FAILURE;
         }
 
-        $cutoff = CarbonImmutable::now('UTC')->subDays($days);
+        $timezone = (string) config('analytics.timezone', 'Africa/Porto-Novo');
+        $cutoff = CarbonImmutable::now($timezone)->subDays($days)->startOfDay()->utc();
 
         $deleted = DB::table('analytics_events')
             ->where('occurred_at', '<', $cutoff)

@@ -110,6 +110,29 @@ class AnalyticsAggregationTest extends TestCase
         $this->assertSame(1, (int) $theirs->clicks);
     }
 
+    public function test_daily_aggregation_ignores_days_older_than_retention(): void
+    {
+        Carbon::setTestNow('2026-11-22 12:00:00');
+        config(['analytics.retention_days' => 90]);
+
+        $oldDate = now()->subDays(100)->toDateString();
+
+        DB::table('analytics_events')->insert([
+            'restaurant_id' => $this->restaurant->id,
+            'type' => 'restaurant_viewed',
+            'subject_type' => null,
+            'subject_id' => null,
+            'metadata' => null,
+            'occurred_at' => now()->subDays(100),
+            'created_at' => now()->subDays(100),
+            'updated_at' => now()->subDays(100),
+        ]);
+
+        Artisan::call('analytics:aggregate');
+
+        $this->assertNull($this->statsOn($oldDate));
+    }
+
     public function test_daily_aggregation_is_idempotent(): void
     {
         Carbon::setTestNow('2026-11-18 12:00:00');

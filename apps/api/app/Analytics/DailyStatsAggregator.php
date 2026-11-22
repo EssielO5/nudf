@@ -44,7 +44,8 @@ final class DailyStatsAggregator
             ->selectRaw(
                 "DISTINCT DATE((occurred_at AT TIME ZONE 'UTC') AT TIME ZONE ?) AS day",
                 [$this->timezone()],
-            );
+            )
+            ->where('occurred_at', '>=', $this->retentionCutoff());
 
         if ($date !== null) {
             [$start, $end] = $this->bounds($date->toDateString());
@@ -60,6 +61,14 @@ final class DailyStatsAggregator
 
     private function rebuildDay(string $day): int
     {
+        $dayStart = CarbonImmutable::parse($day, $this->timezone())->startOfDay()->utc();
+
+        // Une journee anterieure a la fenetre de retention n'est plus
+        // recalculable : son agregat conserve fait foi (ADR-024).
+        if ($dayStart->lessThan($this->retentionCutoff())) {
+            return 0;
+        }
+
         [$start, $end] = $this->bounds($day);
 
         // Les compteurs sont calculés en base : aucun événement de la journée
@@ -205,5 +214,18 @@ final class DailyStatsAggregator
     private function timezone(): string
     {
         return (string) config('analytics.timezone', 'Africa/Porto-Novo');
+    }
+
+    private function retentionCutoff(): CarbonImmutable
+    {
+        return CarbonImmutable::now($this->timezone())
+            ->subDays($this->retentionDays())
+            ->startOfDay()
+            ->utc();
+    }
+
+    private function retentionDays(): int
+    {
+        return max(1, (int) config('analytics.retention_days', 90));
     }
 }
