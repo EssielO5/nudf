@@ -16,4 +16,17 @@ return [
 
     'timezone' => env('ANALYTICS_TIMEZONE', 'Africa/Porto-Novo'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Rétention des événements bruts
+    |--------------------------------------------------------------------------
+    |
+    | La purge supprime les événements dont `occurred_at` est antérieur à ce
+    | nombre de jours. Les agrégats `restaurant_daily_stats` sont conservés.
+    | Décision propriétaire 2026-11-22 (ticket #48).
+    |
+    */
+
+    'retention_days' => env('ANALYTICS_RETENTION_DAYS', 90),
+
 ];
