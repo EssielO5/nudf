@@ -3,67 +3,102 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use Database\Seeders\Concerns\RefusesProduction;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class InteractionSeeder extends Seeder
 {
+    use RefusesProduction;
+
     public function run(): void
     {
-        $clients = User::where('role', 'client')->get();
-        $restaurants = DB::table('restaurants')->get();
+        $this->refuseProduction();
+
+        $clients = User::query()
+            ->where('role', 'client')
+            ->where('email', 'like', '%@demo.nudutin.test')
+            ->orderBy('id')
+            ->limit(10)
+            ->get();
+
+        $restaurants = DB::table('restaurants')
+            ->where('is_demo', true)
+            ->orderBy('id')
+            ->get();
 
         if ($clients->isEmpty() || $restaurants->isEmpty()) {
             return;
         }
 
-        foreach ($clients->random(10) as $client) {
-            $favRestaurants = $restaurants->random(rand(1, 3));
-            foreach ($favRestaurants as $fav) {
-                DB::table('favorites')->insert([
-                    'client_id' => $client->id,
-                    'restaurant_id' => $fav->id,
-                    'created_at' => now(),
-                ]);
+        $now = now();
+        $restaurantCount = $restaurants->count();
+
+        // Favoris déterministes : deux restaurants par client, sans doublon.
+        foreach ($clients->values() as $clientIndex => $client) {
+            for ($favoriteIndex = 0; $favoriteIndex < 2; $favoriteIndex++) {
+                $restaurant = $restaurants[($clientIndex * 3 + $favoriteIndex) % $restaurantCount];
+
+                DB::table('favorites')->updateOrInsert(
+                    [
+                        'client_id' => $client->id,
+                        'restaurant_id' => $restaurant->id,
+                    ],
+                    ['created_at' => $now],
+                );
             }
         }
 
-        foreach ($clients->random(5) as $client) {
-            $res = $restaurants->random();
-            $owner = User::where('id', $res->owner_id)->first();
+        // Conversations de démonstration : cinq fils, deux messages chacun.
+        foreach ($clients->take(5)->values() as $clientIndex => $client) {
+            $restaurant = $restaurants[($clientIndex * 7 + 3) % $restaurantCount];
 
-            if (! $owner) {
-                continue;
-            }
-
-            $convId = DB::table('conversations')->insertGetId([
-                'client_id' => $client->id,
-                'restaurant_id' => $res->id,
-                'last_message_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            DB::table('messages')->insert([
+            DB::table('conversations')->updateOrInsert(
                 [
-                    'conversation_id' => $convId,
-                    'sender_id' => $client->id,
-                    'sender_type' => 'client',
-                    'content' => 'Bonjour, est-ce que vous livrez à Cotonou ?',
-                    'is_read' => true,
-                    'read_at' => now(),
-                    'created_at' => now(),
+                    'client_id' => $client->id,
+                    'restaurant_id' => $restaurant->id,
                 ],
                 [
-                    'conversation_id' => $convId,
-                    'sender_id' => $owner->id,
+                    'last_message_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+            );
+
+            $conversationId = (int) DB::table('conversations')
+                ->where('client_id', $client->id)
+                ->where('restaurant_id', $restaurant->id)
+                ->value('id');
+
+            $clientMessage = 'Bonjour, est-ce que vous livrez à Cotonou ?';
+            DB::table('messages')->updateOrInsert(
+                [
+                    'conversation_id' => $conversationId,
+                    'sender_id' => $client->id,
+                    'content' => $clientMessage,
+                ],
+                [
+                    'sender_type' => 'client',
+                    'is_read' => true,
+                    'read_at' => $now,
+                    'created_at' => $now,
+                ],
+            );
+
+            $restaurantMessage = 'Oui, nous livrons partout en ville !';
+            DB::table('messages')->updateOrInsert(
+                [
+                    'conversation_id' => $conversationId,
+                    'sender_id' => $restaurant->owner_id,
+                    'content' => $restaurantMessage,
+                ],
+                [
                     'sender_type' => 'restaurant',
-                    'content' => 'Oui, nous livrons partout en ville !',
                     'is_read' => false,
                     'read_at' => null,
-                    'created_at' => now()->addMinutes(5),
+                    'created_at' => $now->copy()->addMinutes(5),
                 ],
-            ]);
+            );
         }
     }
 }

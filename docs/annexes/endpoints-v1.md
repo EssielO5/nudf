@@ -48,6 +48,11 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | GET | `/api/v1/restaurants/{slug}/menu` | 🔓 | - | `{ categories: [ {category, dishes} ] }` ; menu complet structuré ; plats triés par `name` croissant au sein de chaque catégorie |
 | POST | `/api/v1/restaurants/{slug}/click` | 🔓 | `{ target: phone\|address }` | `{ ok: true }` ; +1 `clicks_count` (ADR-013, fire-and-forget) |
 
+L'objet `restaurant` expose `is_demo` (booléen, ticket #49) : `true` pour les
+fiches du jeu de démonstration. Les notes de ces fiches sont fictives ; elles
+ne doivent jamais alimenter un `aggregateRating` JSON-LD. Le champ est additif
+et ne change aucun filtre public.
+
 Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
 `/restaurants/nearby` est **fusionnée** dans `/restaurants` (geo optionnelle) ; le
 menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits en

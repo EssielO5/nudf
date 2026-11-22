@@ -73,6 +73,30 @@ pnpm --filter web dev    # Web : http://localhost:3000
 
 Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
 
+## Jeu de démonstration
+
+`php artisan db:seed` produit un catalogue crédible pour tester pagination,
+filtres, performances et parcours de commande :
+
+- **50 restaurants actifs**, marqués `is_demo = true` dans l'API et signalés
+  « Démo » dans la liste et sur la fiche.
+- **850 plats** (17 par restaurant : 4 entrées, 8 plats, 3 desserts,
+  2 boissons), prix en centimes XOF, ingrédients et allergènes renseignés.
+- **9 cuisines** et **4 villes** (Cotonou, Abomey-Calavi, Ouidah,
+  Porto-Novo), plusieurs gammes de prix et des horaires variés.
+- Contacts et emails de démonstration uniquement : emails en `.test`
+  (domaine réservé), téléphones en `+22900` (préfixe national non attribué),
+  clés FedaPay sandbox `demo_*`.
+- Les notes sont fictives : elles restent visibles côté API pour la démo,
+  mais ne produisent **aucun `aggregateRating`** dans le JSON-LD.
+- Les seeders sont **déterministes et idempotents** et refusent de tourner
+  quand `APP_ENV=production`. Deux exécutions ne doublent aucune ligne.
+- Les 12 photos existantes sont réutilisées par cuisine, sans nouvelle
+  licence (voir `apps/web/public/images/CREDITS.md`).
+
+Pour repartir d'un catalogue vierge : `docker compose down -v` puis
+`docker compose up -d`, `php artisan migrate` et `php artisan db:seed`.
+
 Hygiène : `node scripts/setup-git-hooks.mjs` active `.githooks/` (tirets et
 scan de secrets sur `pre-commit`). Scan global : `pnpm check:dashes`.
 Gate local : `pnpm check:ci` (lint, types, tests, garde-fous, sécurité), puis

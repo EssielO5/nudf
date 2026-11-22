@@ -7,7 +7,7 @@ use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Lot 0-C (plan_test.md §0.7), MAJ lot 1-API (12 restos seedés, 10 en zone).
+ * Lot 0-C (plan_test.md §0.7), MAJ #49 (50 restos seedés, 10 dans un rayon de 5 km).
  *
  * Prérequis : base de test dédiée `nudutin_test` (cf. phpunit.xml), créée une fois via :
  *     docker compose exec postgres psql -U nudutin -d postgres -c "CREATE DATABASE nudutin_test;"
@@ -53,7 +53,7 @@ class PostgisProximityTest extends TestCase
             [self::COTONOU, self::COTONOU]
         );
 
-        // 10 seedés dans un rayon de 5 km (2 hors zone) ; le 1er au point exact.
+        // 10 seedés dans un rayon de 5 km (40 hors zone) ; le 1er au point exact.
         $this->assertCount(10, $rows);
         $this->assertSame('le-palais-beninois', $rows[0]->slug);
         $this->assertEqualsWithDelta(0.0, (float) $rows[0]->m, 0.1);

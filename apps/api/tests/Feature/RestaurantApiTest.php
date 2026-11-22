@@ -27,9 +27,25 @@ class RestaurantApiTest extends TestCase
 
         $response->assertOk()
             ->assertJsonStructure(['data', 'meta' => ['current_page', 'total', 'per_page', 'last_page', 'prev', 'next']])
-            ->assertJsonPath('meta.total', 12)
-            ->assertJsonPath('meta.last_page', 1)
-            ->assertJsonCount(12, 'data');
+            ->assertJsonPath('meta.total', 50)
+            ->assertJsonPath('meta.per_page', 15)
+            ->assertJsonPath('meta.last_page', 4)
+            ->assertJsonCount(15, 'data');
+    }
+
+    /**
+     * Jeu de démonstration (#49) : chaque restaurant exposé porte le marqueur
+     * `is_demo`, pour que l'interface puisse signaler les fausses notes.
+     */
+    public function test_list_marks_demo_restaurants(): void
+    {
+        $response = $this->getJson('/api/v1/restaurants?per_page=100')->assertOk();
+
+        $this->assertCount(50, $response->json('data'));
+
+        foreach ($response->json('data') as $restaurant) {
+            $this->assertTrue($restaurant['is_demo']);
+        }
     }
 
     /**
@@ -51,59 +67,124 @@ class RestaurantApiTest extends TestCase
         $this->assertStringContainsString('page=1', (string) $middle->json('meta.prev'));
         $this->assertStringContainsString('page=3', (string) $middle->json('meta.next'));
 
-        $last = $this->getJson('/api/v1/restaurants?per_page=5&page=3')->assertOk();
-        $this->assertStringContainsString('page=2', (string) $last->json('meta.prev'));
+        $last = $this->getJson('/api/v1/restaurants?per_page=5&page=10')->assertOk();
+        $this->assertStringContainsString('page=9', (string) $last->json('meta.prev'));
         $last->assertJsonPath('meta.next', null);
     }
 
     /**
-     * Tri stable : à notes égales, le nom puis l'id tranchent, et deux requêtes
-     * identiques rendent exactement le même ordre (exigence SEO #46).
+     * Tri stable : les notes décroissent, deux requêtes identiques rendent le
+     * même ordre, et à note égale le nom reste dans le même ordre (exigence
+     * SEO #46). Le départage final par id est verrouillé dans
+     * RestaurantPaginationRequestTest.
      */
     public function test_list_default_sort_is_stable_on_ties(): void
     {
-        $first = $this->getJson('/api/v1/restaurants?per_page=24')->assertOk()->json('data');
-        $second = $this->getJson('/api/v1/restaurants?per_page=24')->assertOk()->json('data');
+        $first = $this->getJson('/api/v1/restaurants?per_page=100')->assertOk()->json('data');
+        $second = $this->getJson('/api/v1/restaurants?per_page=100')->assertOk()->json('data');
 
-        $slugs = array_column($first, 'slug');
+        $this->assertSame(
+            array_column($first, 'slug'),
+            array_column($second, 'slug'),
+            'Deux requêtes identiques doivent rendre le même ordre.'
+        );
 
-        $this->assertSame($slugs, array_column($second, 'slug'));
+        $previous = null;
+        foreach ($first as $restaurant) {
+            if ($previous !== null) {
+                $this->assertGreaterThanOrEqual(
+                    $restaurant['rating_average'],
+                    $previous['rating_average'],
+                    'Le tri par défaut doit décroître par note.'
+                );
+            }
 
-        // 4.5 ex aequo : Chez Maman Bénin avant Pasta Paradise.
-        $this->assertSame('chez-maman-benin', $slugs[2]);
-        $this->assertSame('pasta-paradise', $slugs[3]);
+            $previous = $restaurant;
+        }
 
-        // 4.0 ex aequo : Le Petit Baobab avant Saveurs d'Asie.
-        $this->assertSame('le-petit-baobab', $slugs[8]);
-        $this->assertSame('saveurs-dasie', $slugs[9]);
+        // Le seed contient des notes ex aequo : à note égale, le nom puis
+        // l'id départagent, exactement comme la requête SQL de référence.
+        $byRating = [];
+        foreach ($first as $restaurant) {
+            $byRating[(string) $restaurant['rating_average']][] = $restaurant['slug'];
+        }
+
+        $ties = array_filter($byRating, static fn (array $slugs): bool => count($slugs) > 1);
+        $this->assertNotEmpty($ties, 'Le jeu de démonstration doit contenir des notes ex aequo.');
+
+        // Groupe 4.5 connu du seed : le nom tranche, pas l'ordre d'insertion.
+        $this->assertSame([
+            'chez-maman-benin',
+            'dragon-dor',
+            'la-villa-dadjahon',
+            'pasta-paradise',
+            'pizza-sprint',
+            'sushi-porto',
+        ], $byRating['4.5'] ?? []);
+
+        foreach ($ties as $rating => $apiSlugs) {
+            $expected = Restaurant::query()
+                ->where('is_active', true)
+                ->where('rating_average', (float) $rating)
+                ->orderBy('name')
+                ->orderBy('id')
+                ->pluck('slug')
+                ->all();
+
+            $this->assertSame($expected, $apiSlugs, "Départage instable pour la note {$rating}.");
+        }
     }
 
     public function test_list_paginates(): void
     {
         $this->getJson('/api/v1/restaurants?per_page=5')
             ->assertOk()
-            ->assertJsonPath('meta.total', 12)
-            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('meta.total', 50)
+            ->assertJsonPath('meta.last_page', 10)
             ->assertJsonCount(5, 'data');
 
         $this->getJson('/api/v1/restaurants?per_page=5&page=3')
             ->assertOk()
             ->assertJsonPath('meta.current_page', 3)
-            ->assertJsonCount(2, 'data');
+            ->assertJsonCount(5, 'data');
+    }
+
+    /**
+     * Volume complet (#49) : la concaténation des pages rend les 50 slugs,
+     * sans doublon ni oubli.
+     */
+    public function test_list_pagination_covers_the_whole_demo_dataset(): void
+    {
+        $first = $this->getJson('/api/v1/restaurants?per_page=7')->assertOk();
+        $lastPage = (int) $first->json('meta.last_page');
+        $slugs = array_column($first->json('data'), 'slug');
+
+        for ($page = 2; $page <= $lastPage; $page++) {
+            $pageData = $this->getJson("/api/v1/restaurants?per_page=7&page={$page}")
+                ->assertOk()
+                ->json('data');
+
+            $slugs = array_merge($slugs, array_column($pageData, 'slug'));
+        }
+
+        $this->assertCount(50, $slugs);
+        $this->assertCount(50, array_unique($slugs));
     }
 
     public function test_list_filters_by_cuisine_and_price(): void
     {
-        $this->getJson('/api/v1/restaurants?cuisine_type=Béninoise')
+        // Valeurs figées du jeu #49 : toute dérive du seed doit faire échouer
+        // le filtre public, pas seulement une comparaison avec la base.
+        $this->getJson('/api/v1/restaurants?cuisine_type=Béninoise&per_page=100')
             ->assertOk()
-            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.total', 9)
             ->assertJsonFragment(['slug' => 'le-palais-beninois'])
             ->assertJsonFragment(['slug' => 'le-petit-baobab'])
             ->assertJsonFragment(['slug' => 'chez-maman-benin']);
 
-        $this->getJson('/api/v1/restaurants?price_range=1')
+        $this->getJson('/api/v1/restaurants?price_range=1&per_page=100')
             ->assertOk()
-            ->assertJsonCount(3, 'data');
+            ->assertJsonPath('meta.total', 9);
     }
 
     /**
@@ -115,42 +196,42 @@ class RestaurantApiTest extends TestCase
     {
         $this->get('/api/v1/restaurants?cuisine_type=Béninoise', ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('meta.total', 3);
+            ->assertJsonPath('meta.total', 9);
 
         $this->get('/api/v1/restaurants?price_range=1', ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('meta.total', 3);
+            ->assertJsonPath('meta.total', 9);
     }
 
     public function test_list_filters_by_city(): void
     {
-        $this->getJson('/api/v1/restaurants?city=Cotonou')
+        $this->getJson('/api/v1/restaurants?city=Cotonou&per_page=100')
             ->assertOk()
-            ->assertJsonPath('meta.total', 10);
+            ->assertJsonPath('meta.total', 30);
 
-        $this->getJson('/api/v1/restaurants?city=Ouidah')
+        $this->getJson('/api/v1/restaurants?city=Ouidah&per_page=100')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 7)
             ->assertJsonFragment(['slug' => 'chez-maman-benin']);
     }
 
     public function test_list_filters_by_verified(): void
     {
-        $this->getJson('/api/v1/restaurants?is_verified=0')
+        $this->getJson('/api/v1/restaurants?is_verified=0&per_page=100')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 4)
             ->assertJsonFragment(['slug' => 'tacos-loco']);
 
-        $this->getJson('/api/v1/restaurants?is_verified=1')
+        $this->getJson('/api/v1/restaurants?is_verified=1&per_page=100')
             ->assertOk()
-            ->assertJsonPath('meta.total', 11);
+            ->assertJsonPath('meta.total', 46);
     }
 
     public function test_list_sorts_by_name(): void
     {
         $this->getJson('/api/v1/restaurants?sort=name&per_page=1')
             ->assertOk()
-            ->assertJsonPath('data.0.name', 'Chez Maman Bénin');
+            ->assertJsonPath('data.0.name', 'Attiéké Palace');
     }
 
     public function test_list_geo_returns_distances_in_meters_sorted(): void
@@ -235,16 +316,23 @@ class RestaurantApiTest extends TestCase
         $response->assertOk()->assertJsonStructure(['categories']);
 
         $categories = $response->json('categories');
-        $this->assertCount(3, $categories);
+        $this->assertCount(4, $categories);
         $this->assertSame('Entrées', $categories[0]['category']['name']);
-        $this->assertCount(2, $categories[0]['dishes']);
-        $this->assertCount(4, $categories[1]['dishes']);
+        $this->assertCount(4, $categories[0]['dishes']);
+        $this->assertCount(8, $categories[1]['dishes']);
+        $this->assertSame('Boissons', $categories[3]['category']['name']);
 
-        $response->assertJsonFragment(['name' => 'Pâte + sauce arachide', 'price' => 200000]);
+        $response->assertJsonFragment(['name' => 'Pâte + sauce arachide']);
 
         $prices = array_column(array_merge(...array_column($categories, 'dishes')), 'price');
         $this->assertContainsOnly('int', $prices);
-        $this->assertGreaterThanOrEqual(0, min($prices));
+        $this->assertGreaterThanOrEqual(50000, min($prices));
+        $this->assertLessThanOrEqual(1000000, max($prices));
+        $this->assertSame(
+            0,
+            count(array_filter($prices, static fn (int $price): bool => $price % 100 !== 0)),
+            'Les prix du menu doivent rester des centimes XOF entiers.'
+        );
     }
 
     public function test_menu_never_exposes_restaurateur_action_urls(): void

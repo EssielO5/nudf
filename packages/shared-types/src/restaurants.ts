@@ -35,6 +35,8 @@ export const RestaurantSchema = z.object({
   clicks_count: z.number(),
   is_verified: z.boolean(),
   is_active: z.boolean(),
+  /** Fiche du jeu de démonstration : notes et contacts fictifs (#49). */
+  is_demo: z.boolean(),
   menu_updated_at: z.string().nullable(),
   freshness_days: z.number().nullable(),
   distance_m: z.number().optional(),

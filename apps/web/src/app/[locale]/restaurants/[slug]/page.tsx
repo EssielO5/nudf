@@ -113,6 +113,7 @@ export default async function RestaurantPage({
         <RestaurantVisual
           slug={restaurant.slug}
           name={restaurant.name}
+          cuisine={restaurant.cuisine_type}
           size="xl"
           priority
           sizes="100vw"
@@ -134,6 +135,14 @@ export default async function RestaurantPage({
               <span className="inline-flex items-center gap-1 border border-primary-foreground/40 bg-primary-foreground/10 px-2 py-1 text-xs font-semibold">
                 <BadgeCheck size={14} aria-hidden="true" />
                 {t("verified")}
+              </span>
+            ) : null}
+            {restaurant.is_demo ? (
+              <span
+                className="inline-flex items-center gap-1 border border-dashed border-primary-foreground/40 px-2 py-1 text-xs font-semibold"
+                title={t("demo_hint")}
+              >
+                {t("demo_notice")}
               </span>
             ) : null}
           </div>

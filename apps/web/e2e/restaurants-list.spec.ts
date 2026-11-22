@@ -6,7 +6,7 @@ import { API_URL } from "./config";
 
 /**
  * Lot réparations MVP (T2) : les 5 scénarios de la liste #7.
- * Seam le plus haut : navigateur réel + API réelle (seed 12 restaurants).
+ * Seam le plus haut : navigateur réel + API réelle (seed 50 restaurants).
  * Prérequis : API sur :8000 et `next start` sur :3000.
  */
 
@@ -58,12 +58,12 @@ function namePattern(name: string): RegExp {
   return new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 }
 
-test("liste : filtre cuisine Béninoise (3 résultats)", async ({ page }) => {
+test("liste : filtre cuisine Béninoise (9 résultats)", async ({ page }) => {
   await page.goto(
     `/fr/restaurants?cuisine_type=${encodeURIComponent("Béninoise")}`,
   );
 
-  await expect(page.getByRole("status")).toHaveText("3 restaurants trouvés");
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(9));
   await expect(page.getByRole("link", { name: /Le Palais Béninois/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Le Petit Baobab/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Chez Maman Bénin/ })).toBeVisible();
@@ -72,7 +72,7 @@ test("liste : filtre cuisine Béninoise (3 résultats)", async ({ page }) => {
 test("liste : filtre prix 1 puis état vide", async ({ page }) => {
   await page.goto("/fr/restaurants?price_range=1");
 
-  await expect(page.getByRole("status")).toHaveText("3 restaurants trouvés");
+  await expect(page.getByRole("status")).toHaveText(resultsLabel(9));
   await expect(page.getByRole("link", { name: /Le Burger Cotonou/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Le Maquis des Copains/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Le Petit Baobab/ })).toBeVisible();
@@ -92,9 +92,9 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
   request,
 }) => {
   // Totaux et noms lus depuis l'API : indépendant de l'âge du seed.
-  const fresh = await apiList(request, "fresh=1&per_page=24");
+  const fresh = await apiList(request, "fresh=1&per_page=100");
   const freshTotal = fresh.meta.total;
-  const all = await apiList(request, "per_page=24");
+  const all = await apiList(request, "per_page=100");
   const stale = all.data.find(
     (restaurant) =>
       restaurant.freshness_days === null || restaurant.freshness_days > 7,
@@ -102,7 +102,7 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
   expect(stale).toBeDefined();
 
   // 1) Filtre : page entière (24) pour prouver l'absence de tout non frais.
-  await page.goto("/fr/restaurants?per_page=24");
+  await page.goto("/fr/restaurants?per_page=100");
   await page.getByRole("checkbox", { name: "Menus à jour" }).check();
   await page.getByRole("button", { name: "Filtrer" }).click();
 
@@ -144,10 +144,10 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
   await expect(page.getByRole("link", { name: "Précédent" })).toBeVisible();
 });
 
-test("liste : tri par nom (Chez Maman Bénin en premier)", async ({ page }) => {
+test("liste : tri par nom (Attiéké Palace en premier)", async ({ page }) => {
   await page.goto("/fr/restaurants?sort=name");
 
-  await expect(cards(page).first()).toContainText("Chez Maman Bénin");
+  await expect(cards(page).first()).toContainText("Attiéké Palace");
 });
 
 test("liste : pagination per_page=5 page=2", async ({ page, request }) => {

@@ -188,7 +188,7 @@ test("liste : canonical, Open Graph et rel=prev/next par page", async ({
 test("liste hors bornes : aucune page vide indexée", async ({ page }) => {
   await page.goto("/fr/restaurants?per_page=5&page=999");
 
-  // La page est vide (0 carte) même si le total global reste 12.
+  // La page est vide (0 carte) même si le total global reste 50.
   await expect(page.locator('main a[href*="/restaurants/"]')).toHaveCount(0);
   await expect(page.getByText("Aucun restaurant trouvé")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(

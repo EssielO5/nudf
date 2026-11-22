@@ -20,6 +20,7 @@ export function FeaturedRestaurantCard({
   locale,
 }: FeaturedRestaurantCardProps): React.JSX.Element {
   const t = useTranslations("Home");
+  const restaurantT = useTranslations("Restaurants");
   const { restaurant, dishes } = featured;
   const verifiedDays = restaurant.freshness_days;
 
@@ -34,6 +35,7 @@ export function FeaturedRestaurantCard({
           <RestaurantVisual
             slug={restaurant.slug}
             name={restaurant.name}
+            cuisine={restaurant.cuisine_type}
             className="aspect-[16/10]"
             sizes="(max-width: 768px) 100vw, 384px"
           />
@@ -73,6 +75,14 @@ export function FeaturedRestaurantCard({
                   <span className="inline-flex items-center gap-1">
                     <MapPin size={12} aria-hidden="true" />
                     {restaurant.city}
+                  </span>
+                ) : null}
+                {restaurant.is_demo ? (
+                  <span
+                    className="border border-dashed border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                    title={restaurantT("demo_hint")}
+                  >
+                    {restaurantT("demo_badge")}
                   </span>
                 ) : null}
               </p>

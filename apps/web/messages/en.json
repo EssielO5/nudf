@@ -58,7 +58,7 @@
   "Restaurants": {
     "title": "Restaurants",
     "list_heading": "Neighborhood tables",
-    "list_subtitle": "12 spots in Cotonou, 4 menus verified this week.",
+    "list_subtitle": "50 demo spots, 4 cities and menus tracked every week.",
     "results": "{count, plural, one {# restaurant found} other {# restaurants found}}",
     "filter_cuisine": "Cuisine",
     "filter_cuisine_all": "All",
@@ -77,6 +77,9 @@
     "next": "Next",
     "page_of": "Page {page} of {pages}",
     "verified": "Verified establishment",
+    "demo_badge": "Demo",
+    "demo_notice": "Demo data",
+    "demo_hint": "Demo listing: ratings, reviews and contacts are fictional.",
     "freshness": "{count, plural, =0 {Verified today} one {Verified # day ago} other {Verified # days ago}}",
     "freshness_none": "Unverified menu",
     "menu_title": "Menu",

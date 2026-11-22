@@ -45,7 +45,7 @@ class RestaurantPaginationRequestTest extends TestCase
         $this->getJson('/api/v1/restaurants?page=10000')
             ->assertOk()
             ->assertJsonPath('meta.current_page', 10000)
-            ->assertJsonPath('meta.last_page', 1)
+            ->assertJsonPath('meta.last_page', 4)
             ->assertJsonCount(0, 'data');
 
         foreach (['10001', '1000000000', '9223372036854775807', '999999999999999999999', '0', '-1', 'abc'] as $invalid) {

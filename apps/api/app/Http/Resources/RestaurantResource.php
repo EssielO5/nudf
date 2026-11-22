@@ -33,6 +33,7 @@ class RestaurantResource extends JsonResource
             'clicks_count' => (int) $this->clicks_count,
             'is_verified' => (bool) $this->is_verified,
             'is_active' => (bool) $this->is_active,
+            'is_demo' => (bool) $this->is_demo,
             'menu_updated_at' => $this->menu_updated_at?->toISOString(),
             'freshness_days' => $this->menu_updated_at !== null
                 ? (int) abs(now()->startOfDay()->diffInDays((clone $this->menu_updated_at)->startOfDay()))

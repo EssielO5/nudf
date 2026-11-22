@@ -31,6 +31,7 @@ class Restaurant extends Model
         'opening_hours',
         'is_verified',
         'is_active',
+        'is_demo',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class Restaurant extends Model
             'opening_hours' => 'array',
             'is_verified' => 'boolean',
             'is_active' => 'boolean',
+            'is_demo' => 'boolean',
             'rating_average' => 'float',
             'rating_count' => 'integer',
             'menu_updated_at' => 'datetime',

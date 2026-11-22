@@ -48,6 +48,7 @@ function restaurant(
     clicks_count: 0,
     is_verified: true,
     is_active: true,
+    is_demo: true,
     menu_updated_at: null,
     freshness_days: 1,
     ...overrides,

@@ -45,6 +45,7 @@ export function RestaurantCard({
       <RestaurantVisual
         slug={restaurant.slug}
         name={restaurant.name}
+        cuisine={restaurant.cuisine_type}
         className="aspect-[4/3]"
         priority={priority}
       />
@@ -72,6 +73,14 @@ export function RestaurantCard({
             <span className="inline-flex items-center gap-1">
               <MapPin size={12} aria-hidden="true" />
               {restaurant.city}
+            </span>
+          ) : null}
+          {restaurant.is_demo ? (
+            <span
+              className="border border-dashed border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+              title={t("demo_hint")}
+            >
+              {t("demo_badge")}
             </span>
           ) : null}
           {Number.isFinite(level) && level >= 1 && level <= 4 ? (

@@ -2,8 +2,10 @@ import type { MenuResponse, Restaurant } from "@nudf/shared-types";
 import { restaurantDetailUrl, siteUrlFromEnv } from "@/lib/seo";
 
 /**
- * JSON-LD public d'une fiche (#46) : restaurant et menu réels, sans note ni
- * nombre d'avis inventés. Aucun champ du lien magique n'entre ici.
+ * JSON-LD public d'une fiche (#46) : restaurant et menu publiés, sans note ni
+ * nombre d'avis. Les notes de démonstration (#49) restent fictives et ne
+ * doivent jamais produire d'`aggregateRating`. Aucun champ du lien magique
+ * n'entre ici.
  */
 
 export interface RestaurantJsonLdOptions {

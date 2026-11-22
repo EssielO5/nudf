@@ -23,3 +23,9 @@ photos réelles des restaurateurs** avant mise en production.
 
 > Les URL `unsplash.com/photos/<id>` sont indicatives ; les fichiers ont été
 > récupérés via `images.unsplash.com/<id>?w=1200&q=80&auto=format&fit=crop`.
+
+Le lot #49 ajoute 38 fiches de démonstration **sans nouveau fichier** : le
+front réutilise les 12 photos ci-dessus par cuisine (cf.
+`apps/web/src/lib/restaurant-images.ts`). Aucune nouvelle licence n'est
+nécessaire. À remplacer par les photos réelles des restaurateurs avant toute
+mise en production.

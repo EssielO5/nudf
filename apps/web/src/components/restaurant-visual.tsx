@@ -5,6 +5,8 @@ import { restaurantImage } from "@/lib/restaurant-images";
 interface RestaurantVisualProps {
   slug: string;
   name: string;
+  /** Cuisine utilisée pour réutiliser une photo de démonstration (#49). */
+  cuisine?: string | null;
   size?: "md" | "lg" | "xl";
   className?: string;
   priority?: boolean;
@@ -19,6 +21,7 @@ interface RestaurantVisualProps {
 export function RestaurantVisual({
   slug,
   name,
+  cuisine = null,
   size = "md",
   className,
   priority = false,
@@ -38,7 +41,7 @@ export function RestaurantVisual({
       )}
     >
       <Image
-        src={restaurantImage(slug)}
+        src={restaurantImage(slug, cuisine)}
         alt={size === "xl" ? `Photo de ${name}` : ""}
         aria-hidden={size === "xl" ? undefined : true}
         fill

@@ -15,6 +15,52 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Données de démonstration 50 restaurants (#49)
+
+### Ajouté
+- Jeu de démonstration : 50 restaurants actifs, 850 plats (17 par
+  restaurant), 9 cuisines et 4 villes (Cotonou, Abomey-Calavi, Ouidah,
+  Porto-Novo), horaires, descriptions, ingrédients et allergènes cohérents.
+- Colonne additive `restaurants.is_demo` et champ `is_demo` dans l'API
+  publique ; badge « Démo » dans la liste et sur la fiche.
+- Tests du volume, de l'idempotence, de l'unicité des slugs, de la
+  complétude des menus, de la diversité, des prix en centimes, des contacts
+  fictifs, des clés sandbox et du refus du seed en production.
+- Test de pagination sur les 50 fiches, page par page.
+- Photos de démonstration réutilisées par cuisine, sans nouveau fichier ni
+  nouvelle licence (`public/images/CREDITS.md` mis à jour).
+
+### Modifié
+- `UserSeeder` : 50 restaurateurs et 20 clients, emails `.test`, téléphones
+  fictifs, upsert idempotent.
+- `RestaurantSeeder`, `MenuSeeder`, `PaymentSeeder` et `InteractionSeeder` :
+  upsert déterministe, aucune donnée aléatoire, aucun doublon au rejeu.
+- Tous les seeders de démonstration refusent `APP_ENV=production`, y compris
+  un appel direct `--class=...` (garde-fou partagé).
+- `README.md` documente le volume, les contacts fictifs et la remise à zéro.
+
+### Sécurité
+- Aucun email réel : domaine réservé `.test`. Téléphones fictifs `+22900`
+  (préfixe national non attribué, non appelable). Clés FedaPay sandbox
+  déterministes `demo_pk_*` / `demo_sk_*`, jamais un secret réel.
+- Reprise d'une base existante : les anciens emails `ownerN@restaurant.bj`,
+  `clientN@gmail.com` et `admin@nudf.bj` sont renommés vers `.test`, sans
+  perdre les favoris, conversations et messages liés.
+- Les notes de démonstration ne produisent aucun `aggregateRating` JSON-LD
+  (test existant étendu à `is_demo`).
+- Seed de démonstration interdit en production, verrouillé par un test.
+
+### Vérifié
+- PHPUnit : 91 tests verts sur les suites restaurants, démonstration,
+  pagination, fraîcheur, requêtes, liens magiques et PostGIS
+  (21 + 60 + 10 tests, 1 251 assertions).
+- Vitest 86/86 ; typecheck web et ESLint verts.
+- `pnpm check:ci` vert (lint, types, tests, garde-fous, tirets, sécurité).
+- Seed sur base existante : passage de 12 à 50 restaurants sans doublon,
+  850 plats et 200 catégories ; base de démonstration à 21 Mo.
+- Durée du seed : environ 14 s au premier passage (hachage argon2id des
+  71 comptes en dev), environ 2 s au rejeu idempotent.
+
 ## [Non publié] : Base de données et budget de requêtes (#47)
 
 ### Ajouté

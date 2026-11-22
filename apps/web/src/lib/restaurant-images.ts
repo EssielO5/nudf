@@ -2,6 +2,9 @@
  * Photos de démonstration (Unsplash, licence Unsplash) en attendant les
  * vraies photos des restaurateurs. Provenance : `public/images/CREDITS.md`.
  * Le mapping est volontairement local au front : aucun changement d'API.
+ *
+ * Les 38 fiches ajoutées au lot #49 réutilisent ces mêmes fichiers par
+ * cuisine. Aucune nouvelle photo ni nouvelle licence.
  */
 const RESTAURANT_IMAGES: Record<string, string> = {
   "le-palais-beninois": "/images/restaurants/le-palais-beninois.jpg",
@@ -18,10 +21,29 @@ const RESTAURANT_IMAGES: Record<string, string> = {
   "chez-maman-benin": "/images/restaurants/chez-maman-benin.jpg",
 };
 
+const CUISINE_IMAGES: Record<string, string> = {
+  Béninoise: "/images/restaurants/le-palais-beninois.jpg",
+  Italienne: "/images/restaurants/pasta-paradise.jpg",
+  Japonaise: "/images/restaurants/sushis-zen.jpg",
+  "Fast-food": "/images/restaurants/le-burger-cotonou.jpg",
+  Française: "/images/restaurants/lart-culinaire.jpg",
+  Sénégalaise: "/images/restaurants/le-teranga.jpg",
+  Chinoise: "/images/restaurants/saveurs-dasie.jpg",
+  Ivoirienne: "/images/restaurants/le-maquis-des-copains.jpg",
+  Mexicaine: "/images/restaurants/tacos-loco.jpg",
+};
+
 const FALLBACK_IMAGE = "/images/maquis-hero.jpg";
 
-export function restaurantImage(slug: string): string {
-  return RESTAURANT_IMAGES[slug] ?? FALLBACK_IMAGE;
+export function restaurantImage(
+  slug: string,
+  cuisine: string | null = null,
+): string {
+  return (
+    RESTAURANT_IMAGES[slug] ??
+    (cuisine !== null ? CUISINE_IMAGES[cuisine] : undefined) ??
+    FALLBACK_IMAGE
+  );
 }
 
 export const RESTAURANT_IMAGE_CREDITS = [

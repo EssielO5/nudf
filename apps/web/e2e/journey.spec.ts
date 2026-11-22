@@ -76,7 +76,7 @@ test("direction Maquis : hero, carte vedette, photos", async ({ page }) => {
 
 /**
  * Parcours visiteur Phase 1 : accueil → géoloc → liste triée → fiche → menu.
- * Prérequis : API (seed 12 restos) + `next start` sur :3000.
+ * Prérequis : API (seed 50 restos) + `next start` sur :3000.
  */
 test("parcours complet : accueil → géoloc → liste → fiche → menu", async ({
   page,
@@ -98,7 +98,7 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   await expect(page.getByText("Pâte + sauce arachide")).toBeVisible();
   await expect(page.getByText(/FCFA/).first()).toBeVisible();
   await expect(page.getByText(/Vérifié il y a \d+ jour/)).toBeVisible();
-  await expect(page.getByText("+22921300000")).toBeVisible();
+  await expect(page.getByText("+2290000000001")).toBeVisible();
 
   // Le lien existe dans le HTML avant que React ait hydraté la page : un
   // clic trop tôt ne déclenche pas le tracking (constaté en local lent,
@@ -110,7 +110,7 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
       (request) =>
         request.url().includes("/click") && request.method() === "POST",
     ),
-    page.getByRole("link", { name: "+22921300000" }).click(),
+    page.getByRole("link", { name: "+2290000000001" }).click(),
   ]);
   expect(clickRequest.postDataJSON()).toEqual({ target: "phone" });
   const clickResponse = await clickRequest.response();

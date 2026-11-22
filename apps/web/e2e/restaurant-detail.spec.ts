@@ -7,7 +7,7 @@ import { API_URL } from "./config";
 /**
  * Lot réparations MVP (T3) : la fiche propage le 404 de l'API et une visite
  * n'incrémente `views_count` qu'une fois.
- * Seam le plus haut : navigateur réel + API réelle (seed 12 restaurants).
+ * Seam le plus haut : navigateur réel + API réelle (seed 50 restaurants).
  * Prérequis : API sur :8000 et `next start` sur :3000.
  */
 
@@ -38,7 +38,7 @@ async function viewsCount(
   slug: string,
 ): Promise<number> {
   const response = await request.get(
-    `${API_URL}/api/v1/restaurants?per_page=24`,
+    `${API_URL}/api/v1/restaurants?per_page=100`,
   );
   expect(response.ok()).toBeTruthy();
   const body = (await response.json()) as ApiListResponse;
@@ -116,7 +116,7 @@ test("visite de fiche : une seule vue comptée", async ({
 test("liste vers fiche : une seule vue comptée", async ({ page, request }) => {
   const before = await viewsCount(request, VIEW_SLUG);
 
-  await page.goto("/fr/restaurants?per_page=24");
+  await page.goto("/fr/restaurants?per_page=100");
   await page.locator(`main a[href$="/restaurants/${VIEW_SLUG}"]`).click();
 
   await expect(page).toHaveURL(new RegExp(`/fr/restaurants/${VIEW_SLUG}$`));

@@ -58,7 +58,7 @@
   "Restaurants": {
     "title": "Restaurants",
     "list_heading": "Les tables du quartier",
-    "list_subtitle": "12 adresses à Cotonou, 4 menus vérifiés cette semaine.",
+    "list_subtitle": "50 adresses de démonstration, 4 villes et des menus suivis chaque semaine.",
     "results": "{count, plural, one {# restaurant trouvé} other {# restaurants trouvés}}",
     "filter_cuisine": "Cuisine",
     "filter_cuisine_all": "Toutes",
@@ -77,6 +77,9 @@
     "next": "Suivant",
     "page_of": "Page {page} sur {pages}",
     "verified": "Établissement vérifié",
+    "demo_badge": "Démo",
+    "demo_notice": "Données de démonstration",
+    "demo_hint": "Fiche de démonstration : les notes, avis et contacts sont fictifs.",
     "freshness": "{count, plural, =0 {Vérifié aujourd'hui} one {Vérifié il y a # jour} other {Vérifié il y a # jours}}",
     "freshness_none": "Menu non vérifié",
     "menu_title": "Menu",
