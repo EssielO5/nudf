@@ -3,6 +3,11 @@
 > Source : ADR-009. Ce fichier remplace `CONTRIBUTING.md`, `.ai/AGENT_RULES.md`
 > et `docs/standards/software-engineering-principles.md` (fusionnés ici le 2026-09-30, lot 0-A).
 > En cas de conflit avec un ADR Accepté, **l'ADR prime**.
+>
+> **État au 2026-11-22** : MVP local tagué `v0.4.0-mvp-local` (découverte,
+> fraîcheur, écran restaurateur). Chantier **MVP transactionnel** ouvert
+> (ADR-017 à ADR-022) : comptes, back-office, panier, commande, paiement,
+> abonnement et observabilité. **Aucun déploiement engagé.**
 
 ## 1. Carte du repo
 
@@ -12,6 +17,8 @@ nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 ├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) - ADR-003
 ├── packages/shared-types/     Types TS partagés (générés depuis l'API, cf. plan Phase 1)
 ├── docs/annexes/              Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1
+├── docs/security-checklist.md Checklist sécurité opposable (ADR-022)
+├── docs/research/             Recherches sourcées (paiements, hébergement, monitoring)
 ├── DECISIONS/                 ADR immuables (ne jamais éditer ; nouvel ADR en cas de revirement)
 ├── docker-compose.yml         Postgres 16 + PostGIS, Redis 7, mailhog (dev local)
 ├── plan_test.md               Plan d'exécution par lots (0-Z → 0-A → … → 2)
@@ -55,8 +62,18 @@ pnpm --filter web build
 
 ```powershell
 pnpm check:guardrails                # e2e : helper unique, URL API centralisée (audit manuel)
-pnpm test:hooks                      # tests des scripts de garde (dont seuils et e2e)
+pnpm test:hooks                      # tests des scripts de garde (dont seuils, e2e et secrets)
+pnpm check:secrets                   # scan des .env, clés et tokens commités
+pnpm check:security                  # audits dépendances + scan de secrets
+pnpm check:ci                        # gate local : lint, types, tests, garde-fous, sécurité
+pnpm check:ci:full                   # gate complet, API incluse (Docker requis)
 ```
+
+La CI GitHub est **manuelle** depuis le 2026-11-22 (`workflow_dispatch`
+uniquement). Aucun déclenchement automatique, pour ne pas notifier le
+propriétaire du dépôt. Le gate obligatoire est local : `pnpm check:ci` pour
+le quotidien, `pnpm check:ci:full` avant de fusionner un lot quand Docker et
+les serveurs sont disponibles.
 
 E2E Playwright (`@playwright/test` 1.63.0 en devDependency) : API + web
 allumés, puis depuis `apps/web` (navigateur = Edge installé via
@@ -80,9 +97,16 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
   Commits : `<type>(<scope>): <sujet>` + body si besoin.
 - **`main` intouchable** (décision propriétaire 2026-10-01, absolue, tout le plan) :
   tout le travail se fait sur `russ_playground` ; ni push, ni PR, ni merge vers `main`.
-  La CI est **rangée** depuis le 2026-10-02 (`workflow_dispatch` commenté dans
-  `ci.yml` après 3 runs verts - les pushs ne déclenchent rien ; réactiver en
-  décommentant).
+  La CI GitHub est **manuelle** depuis le 2026-11-22 (`workflow_dispatch`
+  uniquement, aucun déclenchement automatique). Le gate est local
+  (`pnpm check:ci`), pour ne pas notifier le propriétaire du dépôt.
+- **Sécurité obligatoire** (ADR-022, décision propriétaire 2026-11-22) :
+  chaque spec et chaque ticket contient une section sécurité, lit
+  `docs/security-checklist.md`, prévoit ses tests négatifs et passe une revue
+  sécurité dédiée avant fusion. Un endpoint sans Policy, un webhook sans
+  signature, un upload sans contrôle, un secret dans le code ou un test
+  négatif manquant bloque. `pnpm check:security` et `pnpm check:ci` sont des
+  gates, pas des options.
 - **Commits séparés par lot** : chaque ticket peut commiter son périmètre
   dès qu'il est vert et cohérent ; la finition du lot a son propre commit.
   Les commits restent atomiques et organisés, sans regrouper des travaux
@@ -124,6 +148,11 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 - **Données** : montants en centimes · `timestamps` + soft delete partout · index sur chaque FK ·
   migrations **additives uniquement** (jamais modifier une migration appliquée) ·
   géoloc utilisateur **jamais persistée** (ADR-002) · PostGIS : `ST_DWithin` + GiST + `geography`, tri KNN `<->`.
+- **Commandes et paiements** (ADR-017, ADR-019) : un panier = un restaurant ·
+  prix et total recalculés côté serveur · instantané du nom et du prix dans
+  `order_items` · référence marchande unique · webhooks signés, idempotents et
+  dédupliqués · aucune donnée carte stockée · tout paiement, remboursement et
+  changement de statut journalisé dans `audit_events`.
 - **Tirets interdits** : jamais de tiret cadratin ni demi-cadratin dans les
   fichiers produits (points de code U+2014 et U+2013). Garde-fou :
   `node scripts/setup-git-hooks.mjs` active `.githooks/` (pre-commit,
@@ -138,6 +167,8 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 |---|---|---|
 | Décisions d'architecture | `DECISIONS/ADR-*.md` | Immuables ; revirement = nouvel ADR (`*-supersede-*`) ; ≤ 3 pages (ADR-000c) |
 | Contrat API / sécu | `docs/annexes/` (endpoints, error-codes, owasp) | Toute déviation du code appelle un ADR |
+| Checklist sécurité | `docs/security-checklist.md` | Obligatoire par ticket (ADR-022) |
+| Revue sécurité | `.opencode/skills/security-review/SKILL.md` | Bloquante avant fusion (ADR-022) |
 | Revue de code | `CODING_STANDARDS.md` | Lue en revue, pas en implémentation ; règles bloquantes et jugements |
 | Tâches | GitHub Issues/Projects (labels `P0..P3` + zone, milestones `P0..P2`) | Source unique depuis le lot 0-E (`TASKS.md` supprimé) |
 | Historique des changements | `CHANGELOG.md` | Chaque lot y ajoute une entrée |
@@ -147,12 +178,14 @@ Issues GitHub : `gh issue …` (labels `P0..P3`, `api|web|infra|docs|data` ; mil
 
 1. Tests **écrits avant le code** (TDD, toujours : rouge → vert → refactor), verts
    en local (`vendor/bin/phpunit`, `pnpm --filter web …`) ; critères de test dans chaque spec/issue.
-2. CI verte sur le périmètre du lot (déclencheurs resserrés au lot 0-B ; `workflow_dispatch`
-   désactivé le 2026-10-02 - CI relancée manuellement sur demande).
-3. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
-4. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
-5. Commits séparés et atomiques par ticket, plus un commit de finition, et rapport **fait / bloqué / reste**.
-6. Lot propre : arbre de travail vide et branche poussée
+2. Gate local vert sur le périmètre du lot : `pnpm check:ci`, puis
+   `pnpm check:ci:full` quand Docker et les serveurs sont disponibles.
+3. Section sécurité remplie, `docs/security-checklist.md` respectée, tests
+   négatifs verts, revue sécurité dédiée faite (ADR-022).
+4. Doc mise à jour si besoin (`README.md` / `ARCHITECTURE.md` / annexes) + entrée CHANGELOG.
+5. Nouvel ADR si changement structurel (données, API, sécu, gouvernance).
+6. Commits séparés et atomiques par ticket, plus un commit de finition, et rapport **fait / bloqué / reste**.
+7. Lot propre : arbre de travail vide et branche poussée
    (`node scripts/check-lot-clean.mjs`).
 
 ## 6. Pièges connus
@@ -167,6 +200,13 @@ Détail : `analyse_russ_v1.md` §1. Les plus coûteux :
   depuis #41/#43 : `pnpm audit --prod --audit-level=high` sans high/critical
   (Next 15.5.29, `serialize-javascript` 7 par override), `composer audit` sans
   avis depuis le patch Symfony du lot #43.
+- Paiements : FedaPay live exige le KYC (RCCM/IFU). Le sandbox ne prouve pas
+  le live. Webhooks : signature, idempotence, rejeu, montant serveur. FedaPay
+  ne rembourse automatiquement que MTN.
+- Seeds de démo : `db:seed` crée `admin@nudf.bj` avec le mot de passe
+  `password` et des emails fictifs. Ne jamais lancer tel quel en production.
+- Throttle API : 60 req/min par IP, et le SSR Next passe par un petit nombre
+  d'IP. À ajuster et à protéger par une clé de service avant la charge réelle.
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
   (accents corrompus - incident lot 0-E). Textes accentués vers `gh` : uniquement
   via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.

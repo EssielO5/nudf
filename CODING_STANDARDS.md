@@ -64,6 +64,32 @@ avant/après quand le parcours est mesurable. La revue bloque si :
   ajoutée sans justification ;
 - un budget existant est dégradé sans ticket et sans mesure.
 
+### 7. Sécurité obligatoire (ADR-022)
+
+Chaque ticket contient une section sécurité et respecte
+`docs/security-checklist.md`. La revue sécurité est distincte et bloquante.
+Sont bloquants :
+
+- un endpoint ou une action sans Policy, sans contrôle de rôle ou sans
+  isolation entre restaurants ;
+- un test négatif manquant sur 401, 403, 404, 422, 429, isolation, webhook,
+  upload ou XSS quand le cas s'applique ;
+- un secret, un token, un mot de passe ou une donnée carte dans le code, les
+  logs, les messages d'erreur ou un fixture ;
+- un webhook sans vérification de signature, sans idempotence, sans contrôle
+  de rejeu ou sans montant recalculé côté serveur ;
+- une entrée non validée, un mass assignment non maîtrisé, une sortie non
+  échappée ou un `dangerouslySetInnerHTML` non justifié ;
+- une route sensible sans rate limit ;
+- une action admin ou un paiement sans journal d'audit ;
+- un upload sans contrôle MIME, taille, stockage et nom de fichier ;
+- `pnpm check:security` ou `pnpm check:ci` en échec.
+
+La preuve attendue est dans le ticket : checklist remplie, tests négatifs
+verts, commandes exécutées et revue sécurité faite. Un ticket qui touche à
+l'authentification, aux paiements, aux uploads, aux données personnelles ou
+au back-office sans ces preuves est refusé.
+
 ## Jugements (à signaler, pas bloquants)
 
 - Le seuil est-il justifié par la spec, et non par le run qui vient d'échouer ?
@@ -85,14 +111,17 @@ avant/après quand le parcours est mesurable. La revue bloque si :
 | Types | `pnpm --filter web typecheck` | `src` + `e2e` |
 | Garde-fous e2e | `pnpm check:guardrails` | helper unique, URL API |
 | Seuils au commit | hook `commit-msg` | `Owner-decision` si seuil ou timeout modifié |
-| Tests des hooks | `pnpm test:hooks` | scripts de garde |
+| Tests des hooks | `pnpm test:hooks` | scripts de garde, dont le scan de secrets |
+| Secrets | `pnpm check:secrets` | fichiers `.env`, clés et tokens |
+| Dépendances | `pnpm check:security` | `composer audit`, `pnpm audit`, secrets |
+| Gate local | `pnpm check:ci` | lint, types, tests, garde-fous, sécurité |
 
 `pnpm check:guardrails` est vert depuis `217f1a2` : les six specs e2e sont
-migrées vers `api-bootstrap.ts` et `config.ts`. Le check figure dans
-`.github/workflows/ci.yml`, mais la CI est rangée depuis le 2026-10-02 et ne
-tourne pas sur `russ_playground` ; il ne s'exécute donc qu'en local et au
-pre-commit, sur les fichiers e2e modifiés. À rebrancher à la réactivation de la
-CI (décommenter `workflow_dispatch`, puis relancer le workflow).
+migrées vers `api-bootstrap.ts` et `config.ts`. La CI GitHub est volontairement
+manuelle depuis le 2026-11-22 (ADR-022, décision propriétaire) : aucun
+déclenchement automatique, pour ne pas notifier le propriétaire du dépôt. Le
+gate obligatoire est local, avec `pnpm check:ci` et `pnpm check:ci:full` quand
+Docker et les serveurs sont disponibles.
 
 ## Ce qui reste du jugement
 
