@@ -15,6 +15,44 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : SEO et pagination publics (#46)
+
+### Ajouté
+- `/sitemap.xml` : accueil, liste non filtrée et toutes les fiches actives,
+  sans lien magique `/r/`, route admin, API ni `?fresh=1`.
+- `/robots.txt` : public autorisé ; `/r/`, `/*/r/`, `/admin`, `/*/admin` et
+  `/api` interdits ; sitemap déclaré.
+- Canonical absolu, description et Open Graph sur l'accueil, la liste et la
+  fiche ; `NEXT_PUBLIC_SITE_URL` fixe l'origine publique.
+- JSON-LD restaurant et menu, sans `aggregateRating` ni nombre d'avis inventé.
+- Pagination API enrichie de `meta.prev` et `meta.next` (URL absolues ou
+  `null` aux bornes), contrat `@nudf/shared-types` aligné.
+- Tests Vitest (URL, canonical, sitemap, JSON-LD, état de liste), Feature
+  (métadonnées de pagination, tri stable) et Playwright (robots, sitemap,
+  canonical, Open Graph, `rel=prev`/`next`, clavier, `noindex`).
+
+### Modifié
+- Tri de la liste stable : note, nom puis id en départage ; l'ordre ne change
+  plus entre deux requêtes identiques.
+- Les pages `?fresh=1` restent accessibles mais passent en `noindex`.
+- Les liens de pagination portent `rel=prev`/`rel=next` en plus des liens
+  d'en-tête générés par les métadonnées.
+- Métadonnées rendues dans `<head>` pour tous les clients
+  (`htmlLimitedBots`) : sans cela, Next 15.5 les streame en fin de `<body>` et
+  Lighthouse ne lit ni description ni canonical.
+- `ARCHITECTURE.md` §6.5 et `docs/annexes/endpoints-v1.md` décrivent la
+  stratégie d'indexation et le nouveau contrat de pagination.
+
+### Vérifié
+- Vitest 71/71, PHPUnit 66/66, Playwright 51/51 (API et web réels).
+- `pnpm check:ci` et `pnpm check:ci:full` verts.
+- Lighthouse mobile : liste SEO 100, performance 94, accessibilité 96,
+  bonnes pratiques 100 ; fiche SEO 100, performance 96, accessibilité 100,
+  bonnes pratiques 100. Le seul écart d'accessibilité de la liste est le
+  contraste d'une pastille de carte, antérieur à ce ticket.
+
+---
+
 ## [Non publié] : Hygiène du dépôt (#51)
 
 ### Supprimé

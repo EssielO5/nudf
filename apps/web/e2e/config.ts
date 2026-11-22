@@ -7,3 +7,7 @@
  */
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/** URL publique du site, même repli que `NEXT_PUBLIC_SITE_URL` côté Next. */
+export const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";

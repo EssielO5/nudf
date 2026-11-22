@@ -5,6 +5,11 @@ import { BadgeCheck, Star } from "lucide-react";
 import { ApiClientError } from "@/lib/api-client";
 import { formatDistance, formatPriceFcfa, priceRangeLabel } from "@/lib/format";
 import {
+  buildRestaurantJsonLd,
+  restaurantDetailUrl,
+  serializeJsonLd,
+} from "@/lib/seo";
+import {
   getRestaurantDetail,
   getRestaurantMenu,
 } from "@/lib/restaurants";
@@ -33,27 +38,44 @@ const WEEK_DAYS = [
 export async function generateMetadata({
   params,
 }: RestaurantPageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { locale, slug } = await params;
+  const t = await getTranslations({ locale, namespace: "Restaurants" });
   let name = "Nùdutin";
   let description = "";
+  let canonical: string | null = null;
   try {
     const detail = await getRestaurantDetail(slug);
     name = detail.restaurant.name;
-    description =
-      detail.restaurant.description ??
-      `${detail.restaurant.cuisine_type ?? ""} à ${detail.restaurant.city ?? ""}`.trim();
+    const location = [
+      detail.restaurant.cuisine_type,
+      detail.restaurant.city,
+    ]
+      .filter(
+        (part): part is string =>
+          part !== null && part.trim() !== "",
+      )
+      .join(" à ");
+    description = detail.restaurant.description?.trim() || location;
+    canonical = restaurantDetailUrl(locale, detail.restaurant.slug);
   } catch {
-    // La page affichera le 404 ; métadonnées de repli.
+    // La page affichera le 404 ; métadonnées de repli, sans canonical.
   }
 
+  const title = `${name} - Nùdutin`;
+  const shareDescription =
+    description === "" ? t("list_subtitle") : description;
+
   return {
-    title: `${name} - Nùdutin`,
-    description,
+    title,
+    description: shareDescription,
+    ...(canonical !== null ? { alternates: { canonical } } : {}),
     openGraph: {
-      title: `${name} - Nùdutin`,
-      description,
+      title,
+      description: shareDescription,
       type: "website",
       locale: "fr_FR",
+      siteName: "Nùdutin",
+      ...(canonical !== null ? { url: canonical } : {}),
     },
   };
 }
@@ -61,7 +83,7 @@ export async function generateMetadata({
 export default async function RestaurantPage({
   params,
 }: RestaurantPageProps): Promise<React.JSX.Element> {
-  const { slug } = await params;
+  const { locale, slug } = await params;
   const t = await getTranslations("Restaurants");
 
   const [detail, menu] = await Promise.all([
@@ -75,28 +97,11 @@ export default async function RestaurantPage({
   });
 
   const restaurant = detail.restaurant;
-  const jsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "Restaurant",
-    name: restaurant.name,
-    ...(restaurant.cuisine_type !== null
-      ? { servesCuisine: restaurant.cuisine_type }
-      : {}),
-    ...(restaurant.city !== null
-      ? {
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: restaurant.city,
-            addressCountry: restaurant.country,
-          },
-        }
-      : {}),
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: restaurant.rating_average,
-      reviewCount: restaurant.rating_count,
-    },
-  };
+  const jsonLd = buildRestaurantJsonLd({
+    restaurant,
+    menu,
+    locale: locale,
+  });
   const level =
     restaurant.price_range === null
       ? 0
@@ -106,7 +111,7 @@ export default async function RestaurantPage({
     <main className="flex flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <header className="relative overflow-hidden bg-primary text-primary-foreground">

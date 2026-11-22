@@ -250,7 +250,14 @@ describe("getHomeSpotlight", () => {
   it("garde freshMenuCount = meta.total et applique la règle de saut", async () => {
     mocks.apiGet.mockResolvedValue({
       data: [restaurant(1), restaurant(2)],
-      meta: { current_page: 1, total: 4, per_page: 100, last_page: 1 },
+      meta: {
+        current_page: 1,
+        total: 4,
+        per_page: 100,
+        last_page: 1,
+        prev: null,
+        next: null,
+      },
     });
     mocks.getRestaurantMenu
       .mockResolvedValueOnce(menuWith([]))
@@ -272,7 +279,14 @@ describe("getHomeSpotlight", () => {
   it("liste fraîche vide : compteur zéro et aucune carte, sans appel de menu", async () => {
     mocks.apiGet.mockResolvedValue({
       data: [],
-      meta: { current_page: 1, total: 0, per_page: 100, last_page: 1 },
+      meta: {
+        current_page: 1,
+        total: 0,
+        per_page: 100,
+        last_page: 1,
+        prev: null,
+        next: null,
+      },
     });
 
     const spotlight = await getHomeSpotlight();

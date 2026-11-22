@@ -8,6 +8,7 @@ import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { locales, type Locale } from "@/i18n/request";
+import { siteUrlFromEnv } from "@/lib/seo";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -42,6 +43,7 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Home" });
   return {
+    metadataBase: new URL(siteUrlFromEnv()),
     title: t("title"),
     description: t("subtitle"),
   };

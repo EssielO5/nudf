@@ -175,6 +175,28 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
   1500 ms, API p95 sous 300 ms sur 20 appels.
 - La revue bloque si la checklist n'est pas respectée ou si la mesure manque.
 
+### 6.5 Indexation et métadonnées
+
+- `NEXT_PUBLIC_SITE_URL` fixe l'origine publique des canonical, Open Graph,
+  sitemap et robots. Repli local : `http://localhost:3000`.
+- `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
+  Les pages `?fresh=1`, les liens magiques `/r/` et l'admin n'y entrent jamais.
+- `/robots.txt` autorise le public et interdit `/r/`, `/*/r/`, `/admin`,
+  `/*/admin` et `/api`. La page du lien magique reste aussi `noindex` et
+  `no-referrer` par en-tête et métadonnée.
+- Chaque page publique porte un canonical absolu, une description et un
+  `og:url` absolu. La liste expose `rel=prev`/`rel=next` et un canonical de
+  page stable (paramètres triés, page 1 sans `page=`).
+- Les métadonnées sont rendues dans `<head>` pour tous les clients
+  (`htmlLimitedBots`) : par défaut, Next 15.5 streame celles des pages
+  dynamiques en fin de `<body>`, où Lighthouse et plusieurs crawlers ne
+  lisent ni description ni canonical. Le coût est borné par le cache API
+  partagé entre `generateMetadata` et la page.
+- Le JSON-LD décrit le restaurant et son menu. Aucun `aggregateRating` n'est
+  publié tant que les avis ne sont pas réels.
+- Le tri de la liste est stable (note, nom puis id) : deux requêtes identiques
+  rendent le même ordre, condition d'une pagination indexable.
+
 ---
 
 ## 7. Sécurité

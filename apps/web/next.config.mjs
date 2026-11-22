@@ -29,6 +29,14 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  /**
+   * Métadonnées SEO dans <head> pour tous les clients (#46). Next 15.5 streame
+   * les métadonnées des pages dynamiques en fin de <body> hors UA de bots
+   * connus ; Lighthouse 13 (UA HeadlessChrome) et plusieurs crawlers ne lisent
+   * alors ni description ni canonical. Le coût reste borné : generateMetadata
+   * et la page partagent le même cache API (liste et fiche).
+   */
+  htmlLimitedBots: /.*/,
   images: {
     // Évite les candidats 3840px inutiles (et le 400 du service worker) :
     // les photos sources font 1200-1800 px de large.

@@ -79,6 +79,24 @@ Gate local : `pnpm check:ci` (lint, types, tests, garde-fous, sécurité), puis
 `pnpm check:ci:full` avec Docker pour l'API. Fin de lot : `pnpm check:lot`.
 La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique.
 
+## SEO et indexation
+
+- `NEXT_PUBLIC_SITE_URL` (repli `http://localhost:3000`) fixe l'origine des
+  canonical, Open Graph, `sitemap.xml` et `robots.txt`. À définir avant toute
+  ouverture publique.
+- `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
+  Aucun lien magique `/r/`, aucune route admin, aucune page `?fresh=1`.
+- `/robots.txt` autorise le public et interdit `/r/`, `/*/r/`, `/admin`,
+  `/*/admin` et `/api`.
+- Accueil, liste et fiche portent un canonical absolu et un Open Graph. La
+  pagination expose `rel=prev`/`rel=next` ; les filtres `?fresh=1` passent en
+  `noindex`.
+- Le JSON-LD décrit le restaurant et son menu, sans note ni avis inventés.
+
+Vérification locale (API et web démarrés) :
+`pnpm --filter web test`, `pnpm exec playwright test e2e/seo.spec.ts` depuis
+`apps/web`, puis Lighthouse sur `/fr/restaurants` et une fiche.
+
 ## Documentation
 
 | Document | Rôle |

@@ -46,6 +46,10 @@ export const PaginationMetaSchema = z.object({
   total: z.number(),
   per_page: z.number(),
   last_page: z.number(),
+  /** URL API de la page précédente, `null` en première page (#46). */
+  prev: z.string().nullable(),
+  /** URL API de la page suivante, `null` en dernière page (#46). */
+  next: z.string().nullable(),
 });
 export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
 

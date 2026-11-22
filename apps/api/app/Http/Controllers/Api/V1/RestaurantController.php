@@ -53,13 +53,13 @@ class RestaurantController extends Controller
 
         // Tri par défaut (Spatie ne résout defaultSort() que vers des
         // colonnes - les tris customs exigent un tri explicite) : distance
-        // si geo, note moyenne sinon. Appliqué seulement sans ?sort= .
+        // si geo, note moyenne puis nom sinon. Appliqué seulement sans ?sort= .
         if ($request->input('sort') === null) {
             if ($geo) {
                 $point = sprintf('POINT(%F %F)', (float) $request->input('lng'), (float) $request->input('lat'));
                 $base->orderByRaw('ST_Distance(location, ST_GeogFromText(?)) ASC', [$point]);
             } else {
-                $base->orderByDesc('rating_average');
+                $base->orderByDesc('rating_average')->orderBy('name');
             }
         }
 
@@ -67,14 +67,21 @@ class RestaurantController extends Controller
         // `filter[]`), pas la requête globale : un GET sans Content-Type JSON
         // ne partage pas ses bags avec la requête du noyau (régression
         // 2026-10-31, filtrée seulement pour les requêtes JSON avant).
-        $restaurants = QueryBuilder::for($base, $request)
+        $query = QueryBuilder::for($base, $request)
             ->allowedFilters(
                 AllowedFilter::exact('cuisine_type'),
                 AllowedFilter::exact('price_range'),
                 AllowedFilter::exact('city'),
                 AllowedFilter::callback('is_verified', fn ($query, $value) => $query->where('is_verified', filter_var($value, FILTER_VALIDATE_BOOLEAN))),
             )
-            ->allowedSorts(...$sorts)
+            ->allowedSorts(...$sorts);
+
+        // Départage déterministe (#46) : à valeurs égales, l'id tranche
+        // toujours. Sans lui, PostgreSQL peut changer l'ordre entre deux
+        // requêtes identiques, ce qui casse pagination et indexation.
+        $query->orderBy('restaurants.id');
+
+        $restaurants = $query
             ->paginate((int) $request->input('per_page', 15))
             ->appends($request->query());
 
@@ -85,6 +92,8 @@ class RestaurantController extends Controller
                 'total' => $restaurants->total(),
                 'per_page' => $restaurants->perPage(),
                 'last_page' => $restaurants->lastPage(),
+                'prev' => $restaurants->previousPageUrl(),
+                'next' => $restaurants->nextPageUrl(),
             ],
         ]);
     }

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import {
   getHomeSpotlight,
@@ -11,10 +12,37 @@ import {
 } from "@/components/featured-restaurant-card";
 import { GeoSearch } from "@/components/geo-search";
 import { buildProofData } from "@/lib/proof";
+import { absoluteUrl } from "@/lib/seo";
 
 // L'accueil reflète la fraîcheur au moment de la visite et n'appelle jamais
 // l'API pendant `next build` (CI sans API). Il reste rendu côté serveur (SEO).
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Home" });
+  const title = t("title");
+  const description = t("subtitle");
+  const canonical = absoluteUrl(`/${locale}`);
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "Nùdutin",
+      type: "website",
+      locale: "fr_FR",
+    },
+  };
+}
 
 export default async function HomePage({
   params,

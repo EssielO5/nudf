@@ -49,6 +49,7 @@ export function Pagination({
       {meta.current_page > 1 ? (
         <a
           href={href(basePath, params, meta.current_page - 1)}
+          rel="prev"
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {prevLabel}
@@ -60,6 +61,7 @@ export function Pagination({
       {meta.current_page < meta.last_page ? (
         <a
           href={href(basePath, params, meta.current_page + 1)}
+          rel="next"
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {nextLabel}

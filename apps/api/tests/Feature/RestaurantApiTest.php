@@ -26,10 +26,56 @@ class RestaurantApiTest extends TestCase
         $response = $this->getJson('/api/v1/restaurants');
 
         $response->assertOk()
-            ->assertJsonStructure(['data', 'meta' => ['current_page', 'total', 'per_page', 'last_page']])
+            ->assertJsonStructure(['data', 'meta' => ['current_page', 'total', 'per_page', 'last_page', 'prev', 'next']])
             ->assertJsonPath('meta.total', 12)
             ->assertJsonPath('meta.last_page', 1)
             ->assertJsonCount(12, 'data');
+    }
+
+    /**
+     * Socle SEO (#46) : le contrat de pagination expose des liens prev/next
+     * exploitables, nuls aux bornes.
+     */
+    public function test_list_pagination_meta_exposes_prev_and_next(): void
+    {
+        $first = $this->getJson('/api/v1/restaurants?per_page=5')->assertOk();
+        $first->assertJsonPath('meta.current_page', 1);
+        $first->assertJsonPath('meta.prev', null);
+
+        $next = $first->json('meta.next');
+        $this->assertIsString($next);
+        $this->assertStringContainsString('page=2', $next);
+        $this->assertStringContainsString('per_page=5', $next);
+
+        $middle = $this->getJson('/api/v1/restaurants?per_page=5&page=2')->assertOk();
+        $this->assertStringContainsString('page=1', (string) $middle->json('meta.prev'));
+        $this->assertStringContainsString('page=3', (string) $middle->json('meta.next'));
+
+        $last = $this->getJson('/api/v1/restaurants?per_page=5&page=3')->assertOk();
+        $this->assertStringContainsString('page=2', (string) $last->json('meta.prev'));
+        $last->assertJsonPath('meta.next', null);
+    }
+
+    /**
+     * Tri stable : à notes égales, le nom puis l'id tranchent, et deux requêtes
+     * identiques rendent exactement le même ordre (exigence SEO #46).
+     */
+    public function test_list_default_sort_is_stable_on_ties(): void
+    {
+        $first = $this->getJson('/api/v1/restaurants?per_page=24')->assertOk()->json('data');
+        $second = $this->getJson('/api/v1/restaurants?per_page=24')->assertOk()->json('data');
+
+        $slugs = array_column($first, 'slug');
+
+        $this->assertSame($slugs, array_column($second, 'slug'));
+
+        // 4.5 ex aequo : Chez Maman Bénin avant Pasta Paradise.
+        $this->assertSame('chez-maman-benin', $slugs[2]);
+        $this->assertSame('pasta-paradise', $slugs[3]);
+
+        // 4.0 ex aequo : Le Petit Baobab avant Saveurs d'Asie.
+        $this->assertSame('le-petit-baobab', $slugs[8]);
+        $this->assertSame('saveurs-dasie', $slugs[9]);
     }
 
     public function test_list_paginates(): void

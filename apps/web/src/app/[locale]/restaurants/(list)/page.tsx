@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { RestaurantListResponseSchema } from "@nudf/shared-types";
-import { apiGet } from "@/lib/api-client";
-import { readPerPage } from "@/lib/pagination";
-import { firstQuery } from "@/lib/search-params";
+import { readRestaurantListState } from "@/lib/list-state";
+import { getRestaurantList } from "@/lib/restaurants";
+import { paginationLinks, restaurantListUrl } from "@/lib/seo";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { RestaurantCard } from "@/components/restaurant-card";
@@ -20,17 +19,56 @@ interface RestaurantsPageProps {
 // et figerait la liste (contraire à l'objectif « fraîcheur »).
 export const dynamic = "force-dynamic";
 
+/** `?fresh=1` est un filtre de démonstration : hors indexation (#46). */
+function isFreshOnly(params: Record<string, string>): boolean {
+  return params.fresh === "1" || params.fresh === "true";
+}
+
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { locale } = await params;
-  const t = await getTranslations({
+  searchParams,
+}: RestaurantsPageProps): Promise<Metadata> {
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const { locale } = resolvedParams;
+  const t = await getTranslations({ locale, namespace: "Restaurants" });
+  const state = readRestaurantListState(resolvedSearchParams);
+
+  // Même clé de cache que la page : un seul appel API par requête.
+  const data = await getRestaurantList(state.apiQuery);
+  const canonical = restaurantListUrl({
     locale,
-    namespace: "Restaurants",
+    params: state.params,
+    page: data.meta.current_page,
   });
-  return { title: t("title") };
+  const links = paginationLinks({
+    locale,
+    params: state.params,
+    currentPage: data.meta.current_page,
+    lastPage: data.meta.last_page,
+  });
+  const title = t("title");
+  const description = t("list_subtitle");
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "Nùdutin",
+      type: "website",
+      locale: "fr_FR",
+    },
+    pagination: { previous: links.previous, next: links.next },
+    ...(isFreshOnly(state.params)
+      ? { robots: { index: false, follow: true } }
+      : {}),
+  };
 }
 
 export default async function RestaurantsPage({
@@ -42,45 +80,9 @@ export default async function RestaurantsPage({
     searchParams,
   ]);
   const t = await getTranslations("Restaurants");
-  const perPage = readPerPage(firstQuery(resolvedSearchParams.per_page));
+  const state = readRestaurantListState(resolvedSearchParams);
 
-  const data = RestaurantListResponseSchema.parse(
-    await apiGet("/restaurants", {
-      lat: firstQuery(resolvedSearchParams.lat),
-      lng: firstQuery(resolvedSearchParams.lng),
-      radius: firstQuery(resolvedSearchParams.radius),
-      cuisine_type: firstQuery(resolvedSearchParams.cuisine_type),
-      price_range: firstQuery(resolvedSearchParams.price_range),
-      city: firstQuery(resolvedSearchParams.city),
-      fresh: firstQuery(resolvedSearchParams.fresh),
-      sort: firstQuery(resolvedSearchParams.sort),
-      page: firstQuery(resolvedSearchParams.page),
-      per_page: perPage,
-    }),
-  );
-
-  // Seuls les params réellement présents sont rejoués dans les liens ; la
-  // taille de page est celle effectivement appliquée (bornée).
-  const preserved: Record<string, string> = {};
-  if (firstQuery(resolvedSearchParams.per_page) !== undefined) {
-    preserved.per_page = String(perPage);
-  }
-  for (const key of [
-    "lat",
-    "lng",
-    "radius",
-    "cuisine_type",
-    "price_range",
-    "city",
-    "fresh",
-    "sort",
-  ] as const) {
-    const value = firstQuery(resolvedSearchParams[key]);
-    if (value !== undefined && value !== "") {
-      preserved[key] = value;
-    }
-  }
-
+  const data = await getRestaurantList(state.apiQuery);
   const basePath = `/${resolvedParams.locale}/restaurants`;
 
   return (
@@ -118,7 +120,7 @@ export default async function RestaurantsPage({
       <Pagination
         meta={data.meta}
         basePath={basePath}
-        params={preserved}
+        params={state.params}
         prevLabel={t("prev")}
         nextLabel={t("next")}
         pageLabel={(page, pages) => t("page_of", { page, pages })}
