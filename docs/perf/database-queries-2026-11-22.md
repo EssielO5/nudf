@@ -69,10 +69,11 @@ permissions sont exclues.
 - Les index sont créés en `CONCURRENTLY`, hors transaction
   (`$withinTransaction = false`), et le nom est nettoyé avant chaque création :
   un build interrompu ne bloque pas le rejeu.
-- Suivi hors #47 : `page` n'est pas borné (comportement pré-existant). Une page
-  gigantesque garde une réponse 200 vide ; l'OFFSET peut coûter cher quand le
-  catalogue grandira. Le throttle de 60 req/min limite l'abus ; un plafond de
-  page demande une décision propriétaire, car il change le contrat public.
+- `page` est borné à 10 000 (décision propriétaire du 2026-11-22, ticket
+  #47). Au-delà, l'API répond 422 `VALIDATION_FAILED` et la page web affiche
+  la page d'erreur thématique ; elle ne renvoie plus la page 1 par accident
+  d'overflow. Le test de non-régression couvre 10 000 (200, page vide),
+  10 001, `PHP_INT_MAX` et les valeurs non entières.
 - Les filtres restent sur liste blanche. `price_range`, `is_verified` et `sort`
   rejettent une charge d'injection en 422 ; un filtre texte injecté est lié et
   renvoie zéro ligne, jamais toutes les lignes.
@@ -121,9 +122,12 @@ budget. Aucun seuil n'est déplacé.
 
 ## Vérification
 
-- `vendor/bin/phpunit` : 77 tests, 536 assertions, vert.
-- `vendor/bin/pint --test` : vert.
+- `vendor/bin/phpunit` : 79 tests, 672 assertions, vert.
+- `vendor/bin/pint --test` : vert sur 99 fichiers.
 - `pnpm check:ci`, `pnpm check:ci:full` et `pnpm check:security` : verts.
 - Migration rejouée sur une base neuve : `migrate`, `migrate:rollback --step=1`,
   `migrate`, index `indisvalid = true`.
+- Page d'erreur web : `GET /fr/restaurants?page=10001` rend la page d'erreur
+  thématique (titre « Oups, cette page n'est pas à la carte. », `noindex`),
+  sans les cartes de la page 1 ; couvert par Playwright.
 - Mesures et gates consignés dans ce fichier, le ticket #47 et `CHANGELOG.md`.

@@ -27,21 +27,30 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   tables applicatives.
 - Tests de plafond `per_page`, de tri stable sur égalité de nom, de pagination
   page par page et d'injection dans les filtres, sans fuite SQL.
+- Test de throttle de la liste publique : 60 requêtes 200, puis 429
+  `RATE_LIMITED` (le seul test 429 existant couvrait les liens magiques).
+- Pages d'erreur de la liste : illustration partagée, copy food-themed,
+  trois variantes pour l'erreur de chargement, 404 thématique quand la page
+  est hors bornes, retour aux restaurants.
 - `docs/perf/database-queries-2026-11-22.md` : protocole, budget de requêtes,
   index et séries p95.
 
 ### Modifié
 - Plafond de pagination centralisé dans `ListRestaurantsRequest`
   (`DEFAULT_PER_PAGE` 15, `MAX_PER_PAGE` 100) et utilisé par le contrôleur.
-- `docs/annexes/endpoints-v1.md` documente le rejet 422 de `per_page` hors
-  plage. Le budget SQL est verrouillé par des tests de non-régression, sans
-  nouveau seuil d'acceptation, dans `docs/perf/database-queries-2026-11-22.md`.
+- `page` borné à 10 000 (décision propriétaire du 2026-11-22) : au-delà,
+  422 `VALIDATION_FAILED` au lieu d'une page vide pour les pages très grandes
+  et d'un overflow en page 1 aux valeurs extrêmes.
+- `docs/annexes/endpoints-v1.md` documente le rejet 422 de `page` et
+  `per_page` hors plage. Le budget SQL est verrouillé par des tests de
+  non-régression, sans nouveau seuil d'acceptation, dans
+  `docs/perf/database-queries-2026-11-22.md`.
 - `docs/annexes/error-codes.md` aligne `VALIDATION_FAILED` sur la réponse
   réelle (`details.<champ>`).
 
 ### Vérifié
-- PHPUnit 77/77, 536 assertions ; Pint vert ; `pnpm check:ci`,
-  `pnpm check:ci:full` et `pnpm check:security` verts.
+- PHPUnit 79/79, 672 assertions ; Pint vert sur 99 fichiers ; Vitest 83/83 ;
+  `pnpm check:ci`, `pnpm check:ci:full` et `pnpm check:security` verts.
 - Compteurs SQL avant et après identiques : liste 2, fiche 3, menu 3.
 - p95 applicatif sur disque conteneur : liste 30,3 à 31,6 ms sur trois séries
   de 20 appels, fiche 32,3 ms, menu 33,6 ms, contrôle `/up` 8,7 ms. Budget de
@@ -52,7 +61,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Mesures complètes : `docs/perf/database-queries-2026-11-22.md`.
 
 ### Sécurité
-- `per_page` hors 1..100 : 422 `VALIDATION_FAILED`, jamais une page énorme.
+- `per_page` hors 1..100 et `page` hors 1..10000 : 422
+  `VALIDATION_FAILED`, jamais une page énorme ni un overflow vers la page 1.
+- Route publique de lecture : throttle 60 req/min verrouillé par un test 429.
 - Charges d'injection dans `price_range`, `is_verified` et `sort` : 422 sans
   `SQLSTATE` ni détail PostgreSQL ; filtre texte lié, zéro ligne.
 - Index de filtre public partiel sur `deleted_at IS NULL` ; index de clés
