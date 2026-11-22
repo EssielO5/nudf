@@ -1,7 +1,7 @@
 # Analyse Nùdutin v1 - Audit Russ
 
 > Auteur : Russ (+ agent). Date : 2026-09-30.
-> Statut : archive depuis le 2026-11-22. Le §1 est soldé (corrections livrées des
+> Statut : archivé depuis le 2026-11-22. Le §1 est soldé (corrections livrées des
 > lots 0-B à 0-D, suivi désormais dans GitHub Issues) ; ce document reste une
 > pièce historique et ne décrit pas l'état courant du dépôt.
 > Portée : ce document ne DÉCRIT PAS le projet (voir `README.md`, `ARCHITECTURE.md`,

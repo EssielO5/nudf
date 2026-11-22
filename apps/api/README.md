@@ -2,7 +2,7 @@
 
 Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-**Stack :** Laravel 12 · PHP 8.4 (ADR-008) · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · FedaPay. Pusher et Cloudinary sont prévus ; Sentry n'est pas retenu au lancement (ADR-021).
+**Stack :** Laravel 12 · PHP 8.4 (ADR-008) · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · FedaPay. Pusher est configuré pour le broadcasting mais non consommé par l'interface actuelle ; Cloudinary est prévu ; Sentry n'est pas retenu au lancement (ADR-021).
 
 ## Pré-requis
 
@@ -72,7 +72,7 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 - Base de données (Postgres + PostGIS)
 - Redis
 - Mail (mailhog en local)
-- Pusher (broadcasting, prévu)
+- Pusher (broadcasting configuré, non consommé)
 - Cloudinary (stockage images, prévu)
 - Sentry (variables présentes, package non installé au lancement - ADR-021)
 - FedaPay (paiement, sandbox par défaut)

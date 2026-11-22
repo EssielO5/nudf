@@ -94,7 +94,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - ADR, migrations actives et de roadmap, preuves `docs/perf/`, recherches et
   images référencées conservés.
 - `pnpm check:ci` et `pnpm check:ci:full` verts ; PHPUnit et Pint verts ;
-  Vitest 49/49 ; garde-fous 33/33 ; `pnpm check:security` sans secret.
+  Vitest et garde-fous verts ; `pnpm check:security` sans secret.
 
 ### Sécurité
 - Aucune donnée, aucun secret et aucun journal applicatif supprimé.

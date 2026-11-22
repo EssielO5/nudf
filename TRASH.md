@@ -1,7 +1,13 @@
-# TRASH - résidus de la machine et du dépôt
+# TRASH - registre des résidus du dépôt et de la machine
 
 > Dernière mise à jour : **2026-11-22**
 > But : garder une trace des installations hors code, des fichiers générés ou laissés de côté, et des nettoyages du dépôt, avec la commande de suppression ou la justification. Cocher / supprimer la ligne quand c'est fait.
+
+## Sommaire
+
+- **Dépôt** : nettoyage #51, inventaire, caches locaux.
+- **Machine** : installations Impeccable, caches npm, fichiers temporaires, services.
+- **Décisions** : éléments non installés, photos et crédits.
 
 ## Légende
 
@@ -25,8 +31,10 @@
 
 ### Inventaire vérifié
 
-- 297 fichiers suivis après nettoyage (296 avant le `.gitkeep` de `tests/Unit`).
-- 27 ADR, 22 migrations, 10 fichiers `docs/`, 3 hooks Git.
+- 309 fichiers suivis au 2026-11-22 (297 au terme du seul nettoyage #51,
+  296 avant le `.gitkeep` de `tests/Unit`). Les lots suivants ajoutent leurs
+  propres fichiers.
+- 27 ADR, 22 migrations, 11 fichiers `docs/`, 3 hooks Git.
 - 13 photos de démonstration + `CREDITS.md`, 2 icônes PWA et `src/app/icon.svg`
   (convention Next.js) : aucune image orpheline.
 - 13 fichiers dans `scripts/` (8 outils, 4 tests, 1 lib) tous appelés par
@@ -37,11 +45,9 @@
   supprimé. Aucun consommateur actuel ; à rebrancher ou retirer par ADR lors
   du state global du back-office.
 
-Conservé après vérification : les 27 ADR, les migrations actives et de roadmap,
-les preuves `docs/perf/`, les recherches `docs/research/`, les 13 photos de
-démonstration (toutes référencées), `apps/api/public/robots.txt` (ressource
-publiquement servie) et les factories des tables dormantes (cohérence avec les
-migrations de roadmap).
+Conservé en plus : les preuves `docs/perf/`, les recherches `docs/research/`,
+`apps/api/public/robots.txt` (ressource publiquement servie) et les factories
+des tables dormantes (cohérence avec les migrations de roadmap).
 
 ## Caches locaux du dépôt (régénérés, ignorés)
 
