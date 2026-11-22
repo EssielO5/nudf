@@ -7,8 +7,11 @@ use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CleansAnalyticsFixtures;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
@@ -26,19 +29,21 @@ class AnalyticsEventsTest extends TestCase
 
     private Restaurant $restaurant;
 
+    private User $owner;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->migrateAndSeedOnce();
 
-        $owner = $this->trackAnalyticsUser(
+        $this->owner = $this->trackAnalyticsUser(
             User::factory()->create(['role' => 'restaurant']),
         );
 
         $this->restaurant = $this->trackAnalyticsRestaurant(
             Restaurant::factory()->create([
-                'owner_id' => $owner->id,
+                'owner_id' => $this->owner->id,
                 'slug' => Str::slug('analytics-'.Str::random(10)),
             ]),
         );
@@ -141,7 +146,7 @@ class AnalyticsEventsTest extends TestCase
         );
     }
 
-    public function test_analytics_events_never_store_personal_data(): void
+    public function test_analytics_events_and_stats_never_expose_personal_data(): void
     {
         Carbon::setTestNow('2026-11-20 12:00:00');
 
@@ -149,10 +154,27 @@ class AnalyticsEventsTest extends TestCase
         $this->postJson('/api/v1/restaurants/'.$this->restaurant->slug.'/click', [
             'target' => 'address',
         ])->assertOk();
+        app(AnalyticsRecorder::class)->cartItemAdded($this->restaurant, 42, 2);
 
         $order = $this->paidOrder(1800);
         $order->update(['status' => 'cancelled']);
         $order->update(['payment_status' => 'refunded']);
+
+        // Aucune colonne PII ne doit apparaitre dans le journal.
+        $this->assertEqualsCanonicalizing(
+            [
+                'id',
+                'restaurant_id',
+                'type',
+                'subject_type',
+                'subject_id',
+                'metadata',
+                'occurred_at',
+                'created_at',
+                'updated_at',
+            ],
+            Schema::getColumnListing('analytics_events'),
+        );
 
         $forbiddenKeys = [
             'name',
@@ -178,6 +200,10 @@ class AnalyticsEventsTest extends TestCase
             'quantity',
         ];
 
+        $emailPattern = '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i';
+        $ipPattern = '/\b(?:\d{1,3}\.){3}\d{1,3}\b/';
+        $phonePattern = '/\+?\d[\d\s().\-]{7,}\d/';
+
         $events = DB::table('analytics_events')
             ->where('restaurant_id', $this->restaurant->id)
             ->get();
@@ -185,6 +211,27 @@ class AnalyticsEventsTest extends TestCase
         $this->assertNotEmpty($events);
 
         foreach ($events as $event) {
+            // Toutes les colonnes sont scannees, pas seulement les cles de
+            // metadata : une future colonne ip_address serait detectee.
+            foreach ((array) $event as $column => $value) {
+                if ($value === null) {
+                    continue;
+                }
+
+                $string = (string) $value;
+
+                $this->assertDoesNotMatchRegularExpression(
+                    $emailPattern,
+                    $string,
+                    'Email detecte dans '.$column,
+                );
+                $this->assertDoesNotMatchRegularExpression(
+                    $ipPattern,
+                    $string,
+                    'Adresse IP detectee dans '.$column,
+                );
+            }
+
             $metadata = json_decode((string) ($event->metadata ?? 'null'), true);
 
             if ($metadata === null) {
@@ -197,12 +244,86 @@ class AnalyticsEventsTest extends TestCase
                 $this->assertNotContains($key, $forbiddenKeys);
                 $this->assertContains($key, $allowedMetadataKeys);
             }
+
+            array_walk_recursive($metadata, function ($value) use ($phonePattern): void {
+                if (is_scalar($value)) {
+                    $this->assertDoesNotMatchRegularExpression(
+                        $phonePattern,
+                        (string) $value,
+                        'Telephone detecte dans metadata',
+                    );
+                }
+            });
         }
 
-        $this->assertStringNotContainsString('@', (string) DB::table('analytics_events')
-            ->where('restaurant_id', $this->restaurant->id)
-            ->pluck('metadata')
-            ->implode(' '));
+        Artisan::call('analytics:aggregate');
+
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/restaurant/dashboard/stats');
+        $response->assertOk();
+
+        $payload = $response->json();
+
+        // Le contrat exact ne laisse aucune place a un champ PII additionnel.
+        $this->assertSame(
+            ['restaurant', 'period', 'from', 'to', 'currency', 'totals', 'daily'],
+            array_keys($payload),
+        );
+        $this->assertSame(['id', 'name', 'slug'], array_keys($payload['restaurant']));
+        $this->assertSame(['views', 'clicks', 'orders', 'revenue'], array_keys($payload['totals']));
+        $this->assertSame(
+            ['date', 'views', 'clicks', 'orders', 'revenue'],
+            array_keys($payload['daily'][0]),
+        );
+
+        $this->assertNoForbiddenKeys($payload, [
+            'email',
+            'phone',
+            'address',
+            'ip',
+            'ip_address',
+            'token',
+            'user_agent',
+            'delivery_address',
+            'delivery_phone',
+            'client_id',
+            'user_id',
+            'customer_id',
+        ]);
+
+        $this->assertDoesNotMatchRegularExpression(
+            $emailPattern,
+            (string) $response->getContent(),
+            'Email detecte dans la reponse de statistiques',
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            $ipPattern,
+            (string) $response->getContent(),
+            'Adresse IP detectee dans la reponse de statistiques',
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $forbidden
+     */
+    private function assertNoForbiddenKeys(array $payload, array $forbidden, string $path = ''): void
+    {
+        foreach ($payload as $key => $value) {
+            if (is_string($key)) {
+                $current = $path === '' ? $key : $path.'.'.$key;
+                $this->assertNotContains($key, $forbidden, 'Cle PII exposee: '.$current);
+            }
+
+            if (is_array($value)) {
+                $this->assertNoForbiddenKeys(
+                    $value,
+                    $forbidden,
+                    $path === '' ? (string) $key : $path.'.'.$key,
+                );
+            }
+        }
     }
 
     private function eventOfType(string $type): ?object
