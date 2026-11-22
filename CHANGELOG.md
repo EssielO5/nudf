@@ -33,7 +33,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Modifié
 - Plafond de pagination centralisé dans `ListRestaurantsRequest`
   (`DEFAULT_PER_PAGE` 15, `MAX_PER_PAGE` 100) et utilisé par le contrôleur.
-
 - `docs/annexes/endpoints-v1.md` documente le rejet 422 de `per_page` hors
   plage. Le budget SQL est verrouillé par des tests de non-régression, sans
   nouveau seuil d'acceptation, dans `docs/perf/database-queries-2026-11-22.md`.
