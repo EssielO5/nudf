@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { findSecrets, isForbiddenEnvFile } from "./check-secrets.mjs";
+
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+
+function isIgnoredByGit(file) {
+  try {
+    execFileSync("git", ["check-ignore", "--no-index", "--quiet", file], {
+      cwd: repoRoot,
+      stdio: "ignore",
+    });
+
+    return true;
+  } catch (error) {
+    if (error.status === 1) {
+      return false;
+    }
+
+    throw error;
+  }
+}
 
 test("refuse un fichier .env versionne", () => {
   assert.equal(isForbiddenEnvFile(".env"), true);
@@ -8,6 +29,37 @@ test("refuse un fichier .env versionne", () => {
   assert.equal(isForbiddenEnvFile(".env.local"), true);
   assert.equal(isForbiddenEnvFile(".env.example"), false);
   assert.equal(isForbiddenEnvFile("apps/api/.env.example"), false);
+});
+
+test("git ignore les fichiers .env et leurs variantes imbriquees", () => {
+  const files = [
+    ".env",
+    "apps/api/.env",
+    "apps/web/.env.local",
+    "apps/web/.env.production",
+    "docs/.env.testing",
+    "packages/shared-types/.env",
+  ];
+
+  for (const file of files) {
+    assert.equal(
+      isIgnoredByGit(file),
+      true,
+      `${file} doit rester ignore par git`,
+    );
+  }
+});
+
+test("git laisse les .env.example suivis a tous les niveaux", () => {
+  const files = [
+    ".env.example",
+    "apps/api/.env.example",
+    "apps/web/.env.example",
+  ];
+
+  for (const file of files) {
+    assert.equal(isIgnoredByGit(file), false, `${file} doit rester suivi`);
+  }
 });
 
 test("detecte une cle AWS", () => {

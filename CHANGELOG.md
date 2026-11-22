@@ -80,6 +80,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Test de la sonde `/` renommé `RootEndpointTest` ; suite `Unit` conservée
   avec `tests/Unit/.gitkeep` pour qu'un futur test soit bien exécuté.
 - `.gitignore` dédoublonné, y compris le bloc environnements.
+- `scripts/check-secrets.test.mjs` : garde de non-régression `git check-ignore`
+  sur les `.env` imbriqués et les `.env.example`.
 - `apps/api/.gitattributes` : références `export-ignore` mortes retirées.
 - `.github/workflows/ci.yml` : commentaire aligné sur le déclenchement manuel
   et référence à la Charte remplacée par `AGENTS.md`.
