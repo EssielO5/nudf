@@ -119,13 +119,16 @@
     "retry": "Réessayer"
   },
   "Error": {
-    "title": "Quelque chose s'est mal passé",
-    "message": "La page n'a pas pu se charger. Vérifiez que l'API est démarrée puis réessayez.",
-    "retry": "Réessayer"
+    "title": "Oups, cette page n'est pas à la carte.",
+    "message_sauce": "On a renversé la sauce en chemin. Revenez au menu : les bonnes tables sont toujours là.",
+    "message_feu": "Elle a filé en cuisine et n'est pas revenue. Le service continue par ici.",
+    "message_couverts": "On a mélangé les couverts. Reprenez la carte : on vous garde une place.",
+    "retry": "Réessayer",
+    "back": "Retour aux restaurants"
   },
   "NotFound": {
-    "title": "Page introuvable",
-    "message": "Ce restaurant n'existe pas ou plus.",
-    "home": "Retour à l'accueil"
+    "title": "Oups, cette page n'est pas à la carte.",
+    "message": "Le restaurant ou la page demandée n'existe pas ou plus. Le reste du menu est toujours là.",
+    "home": "Retour aux restaurants"
   }
 }

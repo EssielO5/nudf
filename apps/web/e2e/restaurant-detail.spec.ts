@@ -59,7 +59,7 @@ const VALID_SLUG = "le-palais-beninois";
  */
 const VIEW_SLUG = "sushis-zen";
 
-test("fiche inexistante : HTTP 404 et page introuvable", async ({ page }) => {
+test("fiche inexistante : HTTP 404 et page d'erreur", async ({ page }) => {
   const response = await page.goto(
     "/fr/restaurants/ce-restaurant-nexiste-pas",
   );
@@ -67,16 +67,18 @@ test("fiche inexistante : HTTP 404 et page introuvable", async ({ page }) => {
   expect(response?.status()).toBe(404);
 
   await expect(
-    page.getByRole("heading", { name: "Page introuvable" }),
+    page.getByRole("heading", {
+      name: "Oups, cette page n'est pas à la carte.",
+    }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Retour à l'accueil" }),
+    page.getByRole("link", { name: "Retour aux restaurants" }),
   ).toBeVisible();
 
   // Une page introuvable, pas une fiche vide.
   await expect(page.getByRole("heading", { name: "Menu" })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Page introuvable",
+    "Oups, cette page n'est pas à la carte.",
   );
 });
 

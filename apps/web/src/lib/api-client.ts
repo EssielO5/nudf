@@ -18,6 +18,25 @@ export class ApiClientError extends Error {
 export type QueryParams = Record<string, string | number | undefined>;
 
 /**
+ * Vrai quand l'API a refusé un champ précis (422 `VALIDATION_FAILED`).
+ * Sert à traduire une page hors bornes en 404 côté web, sans masquer les
+ * autres erreurs de validation derrière la mauvaise page.
+ */
+export function isValidationErrorFor(
+  error: unknown,
+  field: string,
+): boolean {
+  return (
+    error instanceof ApiClientError &&
+    error.status === 422 &&
+    error.code === "VALIDATION_FAILED" &&
+    typeof error.details === "object" &&
+    error.details !== null &&
+    field in error.details
+  );
+}
+
+/**
  * Transforme une réponse d'erreur API en `ApiClientError`, avec le format
  * uniforme de `docs/annexes/error-codes.md`. Partagé par les lectures et les
  * écritures du lien magique.

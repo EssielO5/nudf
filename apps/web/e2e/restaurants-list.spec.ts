@@ -213,3 +213,27 @@ test("liste : réponse non stockable (HTML et RSC)", async ({ request }) => {
     "/fr/restaurants?sort=name&per_page=5&page=2",
   );
 });
+
+/**
+ * Une page hors de la borne API (#47) doit afficher la page d'erreur, jamais
+ * la page 1 sous une URL géante.
+ */
+test("liste : page hors bornes affiche la page d'erreur", async ({ page }) => {
+  // Next streame la coquille de la liste avant de résoudre le 404 : le statut
+  // observé peut rester 200, mais le noindex et la page d'erreur font foi.
+  await page.goto("/fr/restaurants?page=10001");
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Oups, cette page n'est pas à la carte.",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Retour aux restaurants" }),
+  ).toBeVisible();
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
+  await expect(cards(page)).toHaveCount(0);
+});

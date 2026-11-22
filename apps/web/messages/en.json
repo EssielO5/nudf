@@ -119,13 +119,16 @@
     "retry": "Try again"
   },
   "Error": {
-    "title": "Something went wrong",
-    "message": "The page could not load. Check that the API is running, then try again.",
-    "retry": "Try again"
+    "title": "Oops, this page is not on the menu.",
+    "message_sauce": "We spilled the sauce on the way. Head back to the menu: the good tables are still there.",
+    "message_feu": "It slipped into the kitchen and never came back. Service continues this way.",
+    "message_couverts": "We mixed up the cutlery. Take another look at the menu: we saved you a seat.",
+    "retry": "Try again",
+    "back": "Back to restaurants"
   },
   "NotFound": {
-    "title": "Page not found",
-    "message": "This restaurant does not exist anymore.",
-    "home": "Back home"
+    "title": "Oops, this page is not on the menu.",
+    "message": "The restaurant or page you asked for no longer exists. The rest of the menu is still here.",
+    "home": "Back to restaurants"
   }
 }

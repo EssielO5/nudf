@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { isValidationErrorFor } from "@/lib/api-client";
 import {
   isFreshFilter,
   readRestaurantListState,
@@ -39,7 +41,20 @@ export async function generateMetadata({
   const state = readRestaurantListState(resolvedSearchParams);
 
   // Même clé de cache que la page : un seul appel API par requête.
-  const data = await getRestaurantList(state.apiQuery);
+  // Une page au-delà de la borne API est un 404 web, pas un écran 500.
+  const data = await getRestaurantList(state.apiQuery).catch(
+    (error: unknown) => {
+      if (isValidationErrorFor(error, "page")) {
+        return null;
+      }
+      throw error;
+    },
+  );
+
+  if (data === null) {
+    notFound();
+  }
+
   const canonical = restaurantListUrl({
     locale,
     params: state.params,
@@ -75,7 +90,19 @@ export default async function RestaurantsPage({
   const t = await getTranslations("Restaurants");
   const state = readRestaurantListState(resolvedSearchParams);
 
-  const data = await getRestaurantList(state.apiQuery);
+  const data = await getRestaurantList(state.apiQuery).catch(
+    (error: unknown) => {
+      if (isValidationErrorFor(error, "page")) {
+        return null;
+      }
+      throw error;
+    },
+  );
+
+  if (data === null) {
+    notFound();
+  }
+
   const basePath = `/${resolvedParams.locale}/restaurants`;
 
   return (
