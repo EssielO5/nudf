@@ -40,6 +40,22 @@ class RestaurantPaginationRequestTest extends TestCase
         }
     }
 
+    public function test_page_out_of_range_is_rejected(): void
+    {
+        $this->getJson('/api/v1/restaurants?page=10000')
+            ->assertOk()
+            ->assertJsonPath('meta.current_page', 10000)
+            ->assertJsonPath('meta.last_page', 1)
+            ->assertJsonCount(0, 'data');
+
+        foreach (['10001', '1000000000', '9223372036854775807', '999999999999999999999', '0', '-1', 'abc'] as $invalid) {
+            $this->assertValidationFailureWithoutSqlLeak(
+                $this->getJson('/api/v1/restaurants?page='.urlencode($invalid)),
+                'page',
+            );
+        }
+    }
+
     public function test_explicit_sort_is_stable_on_name_ties(): void
     {
         $created = $this->createTiedRestaurants();

@@ -12,6 +12,13 @@ class ListRestaurantsRequest extends FormRequest
 
     public const MAX_PER_PAGE = 100;
 
+    /**
+     * Borne métier et de défense en profondeur (#47) : au-delà, l'OFFSET
+     * devient inutilement coûteux et, aux valeurs extrêmes, il déborde en
+     * page 1. 10 000 pages de 100 lignes dépassent tout catalogue local.
+     */
+    public const MAX_PAGE = 10_000;
+
     public function authorize(): bool
     {
         return true;
@@ -71,7 +78,7 @@ class ListRestaurantsRequest extends FormRequest
                     }
                 },
             ],
-            'page' => ['nullable', 'integer', 'min:1'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PAGE],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
         ];
     }
