@@ -92,7 +92,8 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
   request,
 }) => {
   // Totaux et noms lus depuis l'API : indépendant de l'âge du seed.
-  const fresh = await apiList(request, "fresh=1&per_page=100");
+  // Le web borne `per_page` à 24 (pagination.ts) ; l'API, elle, peut dépasser.
+  const fresh = await apiList(request, "fresh=1&per_page=24");
   const freshTotal = fresh.meta.total;
   const all = await apiList(request, "per_page=100");
   const stale = all.data.find(
@@ -102,7 +103,7 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
   expect(stale).toBeDefined();
 
   // 1) Filtre : page entière (24) pour prouver l'absence de tout non frais.
-  await page.goto("/fr/restaurants?per_page=100");
+  await page.goto("/fr/restaurants?per_page=24");
   await page.getByRole("checkbox", { name: "Menus à jour" }).check();
   await page.getByRole("button", { name: "Filtrer" }).click();
 
@@ -111,7 +112,7 @@ test("liste : filtre fraîcheur, total API et survie au changement de page", asy
     page.getByRole("checkbox", { name: "Menus à jour" }),
   ).toBeChecked();
   await expect(page.getByRole("status")).toHaveText(resultsLabel(freshTotal));
-  await expect(cards(page)).toHaveCount(freshTotal);
+  await expect(cards(page)).toHaveCount(fresh.data.length);
 
   for (const restaurant of fresh.data) {
     await expect(

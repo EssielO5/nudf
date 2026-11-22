@@ -175,7 +175,7 @@ test("liste : canonical, Open Graph et rel=prev/next par page", async ({
   const prevLink = page.getByRole("link", { name: "Précédent" });
   const nextLink = page.getByRole("link", { name: "Suivant" });
   await expect(page.locator('[aria-current="page"]')).toHaveText(
-    "Page 2 sur 3",
+    `Page 2 sur ${list.meta.last_page}`,
   );
   await prevLink.focus();
   await expect(prevLink).toBeFocused();

@@ -35,7 +35,11 @@ test("le CSS est chargé (pas de HTML nu)", async ({ page }) => {
 test("structure visuelle : header, footer, visuels, notes", async ({
   page,
 }) => {
-  await page.goto("/fr/restaurants?per_page=12");
+  // Le seed de 50 fiches (#49) sort Le Palais Béninois du top 12 par note :
+  // le filtre cuisine garde la fiche historique visible sans dépendre du rang.
+  await page.goto(
+    `/fr/restaurants?cuisine_type=${encodeURIComponent("Béninoise")}`,
+  );
 
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(
@@ -69,7 +73,9 @@ test("direction Maquis : hero, carte vedette, photos", async ({ page }) => {
     page.getByRole("button", { name: "Autour de moi" }),
   ).toBeVisible();
 
-  await page.goto("/fr/restaurants?per_page=12");
+  await page.goto(
+    `/fr/restaurants?cuisine_type=${encodeURIComponent("Béninoise")}`,
+  );
   const card = page.getByRole("link", { name: /Le Palais Béninois/ });
   await expect(card.getByTestId("restaurant-visual").locator("img")).toBeVisible();
 });
