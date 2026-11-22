@@ -4,14 +4,14 @@ namespace Database\Seeders;
 
 use App\Models\Restaurant;
 use App\Models\User;
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class RestaurantSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     /** Nombre de fiches du jeu de démonstration (#49). */
     public const DEMO_RESTAURANT_COUNT = 50;
@@ -53,7 +53,7 @@ class RestaurantSeeder extends Seeder
 
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
 
         /** @var list<array{name: string, slug: string, cuisine: string, price: string, point: string, city: string, verified: bool, address: string, stale_days: int|null, rating: float, rating_count: int, description: string, hours: string}> $restaurants */
         $restaurants = require __DIR__.'/data/demo_restaurants.php';

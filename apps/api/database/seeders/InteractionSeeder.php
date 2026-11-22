@@ -3,17 +3,17 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class InteractionSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
 
         $clients = User::query()
             ->where('role', 'client')

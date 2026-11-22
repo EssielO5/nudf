@@ -90,7 +90,8 @@ filtres, performances et parcours de commande :
 - Les notes sont fictives : elles restent visibles côté API pour la démo,
   mais ne produisent **aucun `aggregateRating`** dans le JSON-LD.
 - Les seeders sont **déterministes et idempotents** et refusent de tourner
-  quand `APP_ENV=production`. Deux exécutions ne doublent aucune ligne.
+  hors des environnements `local` et `testing` (`APP_ENV=staging` et
+  production compris). Deux exécutions ne doublent aucune ligne.
 - Les 12 photos existantes sont réutilisées par cuisine, sans nouvelle
   licence (voir `apps/web/public/images/CREDITS.md`).
 

@@ -227,6 +227,32 @@ class DemoDatasetTest extends TestCase
         ]);
     }
 
+    public function test_seed_refuses_staging_preprod_and_typo_environments(): void
+    {
+        foreach (['staging', 'preprod', 'Production'] as $environment) {
+            $this->app->detectEnvironment(static fn (): string => $environment);
+
+            try {
+                Artisan::call('db:seed', ['--force' => true]);
+                $this->fail(sprintf('Le seed doit refuser APP_ENV=%s.', $environment));
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_a_single_demo_seeder_also_refuses_staging(): void
+    {
+        $this->app->detectEnvironment(static fn (): string => 'staging');
+
+        $this->expectException(RuntimeException::class);
+
+        Artisan::call('db:seed', [
+            '--class' => UserSeeder::class,
+            '--force' => true,
+        ]);
+    }
+
     /**
      * @return array<string, int>
      */

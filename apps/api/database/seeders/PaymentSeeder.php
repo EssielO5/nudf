@@ -2,17 +2,17 @@
 
 namespace Database\Seeders;
 
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class PaymentSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
 
         $restaurants = DB::table('restaurants')->where('is_demo', true)->orderBy('id')->get();
 

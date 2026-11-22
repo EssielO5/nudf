@@ -35,8 +35,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   fictifs, upsert idempotent.
 - `RestaurantSeeder`, `MenuSeeder`, `PaymentSeeder` et `InteractionSeeder` :
   upsert déterministe, aucune donnée aléatoire, aucun doublon au rejeu.
-- Tous les seeders de démonstration refusent `APP_ENV=production`, y compris
-  un appel direct `--class=...` (garde-fou partagé).
+- Tous les seeders de démonstration refusent tout environnement hors `local`
+  et `testing`, y compris un appel direct `--class=...` (garde-fou partagé).
+  Un `APP_ENV=staging` ou une faute de frappe échoue fermé.
 - `README.md` documente le volume, les contacts fictifs et la remise à zéro.
 
 ### Sécurité

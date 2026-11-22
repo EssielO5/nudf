@@ -205,8 +205,8 @@ Détail historique : `analyse_russ_v1.md` §1 (soldé) ; pièges courants ci-des
   ne rembourse automatiquement que MTN.
 - Seeds de démo : `db:seed` crée `admin@demo.nudutin.test` avec le mot de passe
   `password`, 50 restaurants, 850 plats et des emails dans le domaine réservé
-  `.test` (téléphones fictifs `+22900`). Le seeder refuse
-  `APP_ENV=production` (ticket #49).
+  `.test` (téléphones fictifs `+22900`). Les seeders refusent tout `APP_ENV`
+  hors `local` et `testing` (staging et production compris, ticket #49).
 - Throttle API : 60 req/min par IP, et le SSR Next passe par un petit nombre
   d'IP. À ajuster et à protéger par une clé de service avant la charge réelle.
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252

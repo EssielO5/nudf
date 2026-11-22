@@ -2,23 +2,24 @@
 
 namespace Database\Seeders;
 
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     /**
      * Seed the application's database.
      *
-     * Les données de démonstration ne doivent jamais partir en production
-     * (ticket #49, section sécurité). Le garde-fou est doublé par le fait que
-     * la CI et les procédures d'exploitation ne lancent pas `db:seed` en prod.
+     * Les données de démonstration ne doivent s'exécuter que sur un poste
+     * local ou dans les tests (ticket #49, section sécurité). La liste
+     * blanche `local`/`testing` échoue fermé sur tout autre `APP_ENV`,
+     * staging et préproduction compris.
      */
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
 
         $this->call([
             UserSeeder::class,

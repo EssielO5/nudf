@@ -5,13 +5,13 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Dish;
 use App\Models\Restaurant;
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
 class MenuSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     /** 17 plats par menu (4 entrées, 8 plats, 3 desserts, 2 boissons). */
     private const DISHES_PER_MENU = 17;
@@ -21,7 +21,7 @@ class MenuSeeder extends Seeder
 
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
 
         /** @var array<string, array<string, list<array{0: string, 1: int, 2: string, 3: list<string>, 4: list<string>}>>> $menus */
         $menus = require __DIR__.'/data/demo_menus.php';

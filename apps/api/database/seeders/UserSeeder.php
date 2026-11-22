@@ -3,13 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Database\Seeders\Concerns\RefusesProduction;
+use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    use RefusesProduction;
+    use RefusesNonLocalEnvironment;
 
     /** Un propriétaire par restaurant de démonstration (#49). */
     public const OWNER_COUNT = 50;
@@ -19,7 +19,7 @@ class UserSeeder extends Seeder
 
     public function run(): void
     {
-        $this->refuseProduction();
+        $this->guardDemoSeed();
         $this->migrateLegacyAccounts();
 
         $this->upsertUser(
