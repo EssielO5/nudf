@@ -6,8 +6,11 @@ import { ApiClientError } from "@/lib/api-client";
 import { formatDistance, formatPriceFcfa, priceRangeLabel } from "@/lib/format";
 import {
   buildRestaurantJsonLd,
-  restaurantDetailUrl,
   serializeJsonLd,
+} from "@/lib/restaurant-json-ld";
+import {
+  publicPageMetadata,
+  restaurantDetailUrl,
 } from "@/lib/seo";
 import {
   getRestaurantDetail,
@@ -65,19 +68,11 @@ export async function generateMetadata({
   const shareDescription =
     description === "" ? t("list_subtitle") : description;
 
-  return {
+  return publicPageMetadata({
     title,
     description: shareDescription,
-    ...(canonical !== null ? { alternates: { canonical } } : {}),
-    openGraph: {
-      title,
-      description: shareDescription,
-      type: "website",
-      locale: "fr_FR",
-      siteName: "Nùdutin",
-      ...(canonical !== null ? { url: canonical } : {}),
-    },
-  };
+    canonical,
+  });
 }
 
 export default async function RestaurantPage({

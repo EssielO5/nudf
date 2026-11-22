@@ -12,7 +12,7 @@ import {
 } from "@/components/featured-restaurant-card";
 import { GeoSearch } from "@/components/geo-search";
 import { buildProofData } from "@/lib/proof";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, publicPageMetadata } from "@/lib/seo";
 
 // L'accueil reflète la fraîcheur au moment de la visite et n'appelle jamais
 // l'API pendant `next build` (CI sans API). Il reste rendu côté serveur (SEO).
@@ -29,19 +29,7 @@ export async function generateMetadata({
   const description = t("subtitle");
   const canonical = absoluteUrl(`/${locale}`);
 
-  return {
-    title,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      title,
-      description,
-      url: canonical,
-      siteName: "Nùdutin",
-      type: "website",
-      locale: "fr_FR",
-    },
-  };
+  return publicPageMetadata({ title, description, canonical });
 }
 
 export default async function HomePage({

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { defaultLocale } from "@/i18n/request";
 import { getSitemapRestaurants } from "@/lib/restaurants";
-import { buildSitemapEntries } from "@/lib/seo";
+import { buildSitemapEntries } from "@/lib/sitemap";
 
 /**
  * `/sitemap.xml` (#46) : accueil, liste non filtrée et fiches actives.

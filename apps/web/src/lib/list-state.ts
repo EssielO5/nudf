@@ -3,9 +3,9 @@ import { firstQuery } from "@/lib/search-params";
 import { stableQueryString } from "@/lib/seo";
 
 /**
- * État d'une page de liste : params rejoués dans les liens, taille de page
- * effective et requête API. Partagé par la page et `generateMetadata` pour
- * que le canonical, la pagination et la requête restent identiques.
+ * État d'une page de liste : params rejoués dans les liens et requête API.
+ * Partagé par la page et `generateMetadata` pour que le canonical, la
+ * pagination et la requête restent identiques.
  */
 
 export const RESTAURANT_LIST_PARAM_KEYS = [
@@ -25,11 +25,23 @@ export type SearchParams = Record<
 >;
 
 export interface RestaurantListState {
-  perPage: number;
   /** Paramètres utiles de l'URL, bornés et sans clé inconnue. */
   params: Record<string, string>;
   /** Requête API `?…` déterministe (taille de page effective incluse). */
   apiQuery: string;
+}
+
+const FRESH_TRUE = new Set(["1", "true", "on", "yes"]);
+
+/**
+ * Valeur `fresh` interprétée comme vrai par l'API (FILTER_VALIDATE_BOOLEAN).
+ * Sert à passer la page correspondante en noindex.
+ */
+export function isFreshFilter(value: string | undefined): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  return FRESH_TRUE.has(value.trim().toLowerCase());
 }
 
 export function readRestaurantListState(
@@ -59,7 +71,6 @@ export function readRestaurantListState(
   }
 
   return {
-    perPage,
     params,
     apiQuery: `?${stableQueryString(apiParams)}`,
   };

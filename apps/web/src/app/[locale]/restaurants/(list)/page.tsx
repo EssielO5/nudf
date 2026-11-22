@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { readRestaurantListState } from "@/lib/list-state";
+import {
+  isFreshFilter,
+  readRestaurantListState,
+} from "@/lib/list-state";
 import { getRestaurantList } from "@/lib/restaurants";
-import { paginationLinks, restaurantListUrl } from "@/lib/seo";
+import {
+  paginationLinks,
+  publicPageMetadata,
+  restaurantListUrl,
+} from "@/lib/seo";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { RestaurantCard } from "@/components/restaurant-card";
@@ -18,11 +25,6 @@ interface RestaurantsPageProps {
 // Sans cela, `next build` appellerait l'API au build (CI sans API = échec)
 // et figerait la liste (contraire à l'objectif « fraîcheur »).
 export const dynamic = "force-dynamic";
-
-/** `?fresh=1` est un filtre de démonstration : hors indexation (#46). */
-function isFreshOnly(params: Record<string, string>): boolean {
-  return params.fresh === "1" || params.fresh === "true";
-}
 
 export async function generateMetadata({
   params,
@@ -51,23 +53,14 @@ export async function generateMetadata({
   });
   const title = t("title");
   const description = t("list_subtitle");
+  // Une page au-delà de la dernière est vide : jamais indexable.
+  const outOfRange = data.meta.current_page > data.meta.last_page;
+  const noindex = isFreshFilter(state.params.fresh) || outOfRange;
 
   return {
-    title,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      title,
-      description,
-      url: canonical,
-      siteName: "Nùdutin",
-      type: "website",
-      locale: "fr_FR",
-    },
+    ...publicPageMetadata({ title, description, canonical }),
     pagination: { previous: links.previous, next: links.next },
-    ...(isFreshOnly(state.params)
-      ? { robots: { index: false, follow: true } }
-      : {}),
+    ...(noindex ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

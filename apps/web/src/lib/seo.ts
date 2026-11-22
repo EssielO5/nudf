@@ -1,11 +1,13 @@
-import type { MenuResponse, Restaurant } from "@nudf/shared-types";
+import type { Metadata } from "next";
 
 /**
- * Socle SEO public (#46) : URL absolues, canonical, pagination, sitemap et
- * JSON-LD. Module pur (aucune dépendance Next), vérifié par Vitest.
+ * Socle SEO public (#46) : URL absolues, canonical, pagination et
+ * métadonnées partagées. Module pur, vérifié par Vitest.
  */
 
 export const DEFAULT_SITE_URL = "http://localhost:3000";
+export const SITE_NAME = "Nùdutin";
+export const OPEN_GRAPH_LOCALE = "fr_FR";
 
 export type SiteEnv = Record<string, string | undefined>;
 
@@ -110,7 +112,12 @@ export function paginationLinks(
   return {
     previous:
       currentPage > 1
-        ? listUrl(locale, params, currentPage - 1, base)
+        ? listUrl(
+            locale,
+            params,
+            currentPage - 1 === 1 ? undefined : currentPage - 1,
+            base,
+          )
         : null,
     next:
       currentPage < lastPage
@@ -119,147 +126,36 @@ export function paginationLinks(
   };
 }
 
-export interface SitemapRestaurant {
-  slug: string;
-  menu_updated_at: string | null;
-}
-
-export interface SitemapEntry {
-  url: string;
-  lastModified?: Date;
-  changeFrequency?: "daily" | "weekly" | "monthly";
-  priority?: number;
-}
-
-const SITEMAP_SLUG = /^[A-Za-z0-9-]+$/;
-
-function lastModified(value: string | null): Date | undefined {
-  if (value === null) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
+export interface PageMetadataInput {
+  title: string;
+  description: string;
+  /** Canonical absolu ; absent sur un 404 ou une erreur de chargement. */
+  canonical?: string | null;
 }
 
 /**
- * Entrées du sitemap : accueil, liste non filtrée et fiches actives.
- * Aucun lien magique, aucune route admin, aucun `?fresh=1`.
+ * Métadonnées communes des pages publiques : title, description, canonical
+ * et Open Graph cohérents. Les pages ajoutent ensuite robots ou pagination.
  */
-export function buildSitemapEntries(
-  locale: string,
-  restaurants: readonly SitemapRestaurant[],
-  base: string = siteUrlFromEnv(),
-): SitemapEntry[] {
-  const entries: SitemapEntry[] = [
-    {
-      url: absoluteUrl(`/${locale}`, base),
-      changeFrequency: "daily",
-      priority: 1,
+export function publicPageMetadata({
+  title,
+  description,
+  canonical,
+}: PageMetadataInput): Metadata {
+  const hasCanonical =
+    canonical !== undefined && canonical !== null && canonical !== "";
+
+  return {
+    title,
+    description,
+    ...(hasCanonical ? { alternates: { canonical } } : {}),
+    openGraph: {
+      title,
+      description,
+      siteName: SITE_NAME,
+      type: "website",
+      locale: OPEN_GRAPH_LOCALE,
+      ...(hasCanonical ? { url: canonical } : {}),
     },
-    {
-      url: restaurantListUrl({ locale, params: {}, page: 1 }, base),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-  ];
-
-  const seen = new Set<string>();
-  for (const restaurant of restaurants) {
-    if (
-      !SITEMAP_SLUG.test(restaurant.slug) ||
-      seen.has(restaurant.slug)
-    ) {
-      continue;
-    }
-    seen.add(restaurant.slug);
-
-    entries.push({
-      url: restaurantDetailUrl(locale, restaurant.slug, base),
-      lastModified: lastModified(restaurant.menu_updated_at),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    });
-  }
-
-  return entries;
-}
-
-export interface RestaurantJsonLdOptions {
-  restaurant: Restaurant;
-  menu?: MenuResponse;
-  locale: string;
-}
-
-function priceOffer(price: number): Record<string, unknown> {
-  return {
-    "@type": "Offer",
-    price: (price / 100).toFixed(2),
-    priceCurrency: "XOF",
   };
-}
-
-function menuJsonLd(menu: MenuResponse): Record<string, unknown> {
-  return {
-    "@type": "Menu",
-    hasMenuSection: menu.categories.map(({ category, dishes }) => ({
-      "@type": "MenuSection",
-      name: category.name,
-      hasMenuItem: dishes.map((dish) => ({
-        "@type": "MenuItem",
-        name: dish.name,
-        ...(dish.description !== null
-          ? { description: dish.description }
-          : {}),
-        offers: priceOffer(dish.price),
-      })),
-    })),
-  };
-}
-
-/**
- * JSON-LD honnête de la fiche : restaurant public + menu, sans
- * `aggregateRating` (les notes de démonstration ne sont pas des avis réels).
- * Aucun champ du lien magique n'entre ici.
- */
-export function buildRestaurantJsonLd(
-  { restaurant, menu, locale }: RestaurantJsonLdOptions,
-  base: string = siteUrlFromEnv(),
-): Record<string, unknown> {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Restaurant",
-    name: restaurant.name,
-    url: restaurantDetailUrl(locale, restaurant.slug, base),
-    ...(restaurant.cuisine_type !== null
-      ? { servesCuisine: restaurant.cuisine_type }
-      : {}),
-    ...(restaurant.address !== null
-      ? {
-          address: {
-            "@type": "PostalAddress",
-            streetAddress: restaurant.address,
-            ...(restaurant.city !== null
-              ? { addressLocality: restaurant.city }
-              : {}),
-            addressCountry: restaurant.country,
-          },
-        }
-      : {}),
-    ...(restaurant.phone !== null
-      ? { telephone: restaurant.phone }
-      : {}),
-    ...(menu !== undefined ? { hasMenu: menuJsonLd(menu) } : {}),
-  };
-}
-
-/**
- * Sérialise un JSON-LD sans laisser `</script>` sortir de la balise
- * (XSS stocké via un nom de restaurant ou de plat).
- */
-export function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value).replace(
-    /[<>&\u2028\u2029]/g,
-    (character) =>
-      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
 }

@@ -40,16 +40,31 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Métadonnées rendues dans `<head>` pour tous les clients
   (`htmlLimitedBots`) : sans cela, Next 15.5 les streame en fin de `<body>` et
   Lighthouse ne lit ni description ni canonical.
+- Sitemap des restaurants actifs mis en cache 5 minutes
+  (`unstable_cache`) : un crawler ne peut plus consommer le throttle API à
+  chaque hit.
 - `ARCHITECTURE.md` §6.5 et `docs/annexes/endpoints-v1.md` décrivent la
   stratégie d'indexation et le nouveau contrat de pagination.
 
 ### Vérifié
-- Vitest 71/71, PHPUnit 66/66, Playwright 51/51 (API et web réels).
+- Vitest 76/76, PHPUnit 66/66, Playwright 52/52 (API et web réels).
 - `pnpm check:ci` et `pnpm check:ci:full` verts.
 - Lighthouse mobile : liste SEO 100, performance 94, accessibilité 96,
   bonnes pratiques 100 ; fiche SEO 100, performance 96, accessibilité 100,
   bonnes pratiques 100. Le seul écart d'accessibilité de la liste est le
   contraste d'une pastille de carte, antérieur à ce ticket.
+- Mesures complètes : `docs/perf/seo-pagination-2026-11-22.md` (navigation à
+  chaud, p95 API, fan-out sitemap).
+
+### Sécurité
+- `/sitemap.xml`, `/robots.txt` et le JSON-LD n'exposent ni lien magique, ni
+  route admin, ni note inventée ; slugs invalides écartés.
+- JSON-LD échappé : aucun `</script>` ne peut sortir de la balise, même via
+  un nom de restaurant ou de plat.
+- `?fresh=1`, pages hors bornes et `/r/` restent `noindex` ; `/r/` conserve
+  `no-referrer` et `no-store`.
+- Sitemap borné et caché 5 minutes : un crawler ne peut pas épuiser le
+  throttle API de 60 requêtes par minute.
 
 ---
 

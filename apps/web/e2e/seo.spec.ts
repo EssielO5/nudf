@@ -1,13 +1,17 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 import { clearApiCache } from "./api-bootstrap";
-import { API_URL, SITE_URL } from "./config";
+import { API_URL } from "./config";
+import { siteUrlFromEnv } from "../src/lib/seo";
 
 /**
  * Socle SEO public (#46) : robots, sitemap, canonical, Open Graph, JSON-LD
  * honnête et pagination. Seam le plus haut : navigateur réel + API réelle.
  * Prérequis : API sur :8000 et `next start` sur :3000.
  */
+
+/** Même origine et même normalisation que le serveur Next. */
+const SITE_URL = siteUrlFromEnv();
 
 test.beforeEach(() => {
   // Hygiène de quota : le sitemap et les pages appellent l'API depuis le
@@ -35,10 +39,10 @@ async function apiList(
   return (await response.json()) as ApiListResponse;
 }
 
-/** Vérifie une URL absolue de la liste et retourne ses paramètres. */
+/** Vérifie une URL absolue de la liste et ses paramètres. */
 function listUrl(
   href: string | null,
-  expectedPage: number,
+  expectedPage: number | null,
   expectedParams: Record<string, string>,
 ): void {
   expect(href).not.toBeNull();
@@ -46,10 +50,33 @@ function listUrl(
   const url = new URL(href ?? "");
   expect(url.origin).toBe(SITE_URL);
   expect(url.pathname).toBe("/fr/restaurants");
-  expect(url.searchParams.get("page")).toBe(String(expectedPage));
+  expect(url.searchParams.get("page")).toBe(
+    expectedPage === null ? null : String(expectedPage),
+  );
   for (const [key, value] of Object.entries(expectedParams)) {
     expect(url.searchParams.get(key)).toBe(value);
   }
+}
+
+/** Toutes les fiches actives, page par page (l'API plafonne per_page à 100). */
+async function allActiveSlugs(
+  request: APIRequestContext,
+): Promise<string[]> {
+  const slugs: string[] = [];
+
+  for (let page = 1; page <= 100; page += 1) {
+    const list = await apiList(
+      request,
+      `per_page=100&sort=name&page=${page}`,
+    );
+    slugs.push(...list.data.map((restaurant) => restaurant.slug));
+
+    if (page >= list.meta.last_page) {
+      return slugs;
+    }
+  }
+
+  throw new Error("Sitemap : plus de 100 pages d'API à vérifier.");
 }
 
 test("robots.txt ouvre le public et ferme lien magique, admin et API", async ({
@@ -85,10 +112,8 @@ test("sitemap.xml : accueil, liste et fiches actives, sans privé", async ({
   expect(xml).toContain(`<loc>${SITE_URL}/fr/restaurants</loc>`);
 
   expect(list.meta.total).toBeGreaterThan(0);
-  for (const restaurant of list.data) {
-    expect(xml).toContain(
-      `<loc>${SITE_URL}/fr/restaurants/${restaurant.slug}</loc>`,
-    );
+  for (const slug of await allActiveSlugs(request)) {
+    expect(xml).toContain(`<loc>${SITE_URL}/fr/restaurants/${slug}</loc>`);
   }
 
   // Négatif : aucun lien magique, aucune route privée, aucune page fresh.
@@ -130,7 +155,8 @@ test("liste : canonical, Open Graph et rel=prev/next par page", async ({
   const next = page.locator('link[rel="next"]');
   await expect(prev).toHaveCount(1);
   await expect(next).toHaveCount(1);
-  listUrl(await prev.getAttribute("href"), 1, {
+  // La page 1 est le canonical de la liste : pas de `page=1` dupliqué.
+  listUrl(await prev.getAttribute("href"), null, {
     per_page: "5",
     sort: "name",
   });
@@ -139,12 +165,31 @@ test("liste : canonical, Open Graph et rel=prev/next par page", async ({
     sort: "name",
   });
 
-  // Liens clavier : le suivant est atteignable et navigue réellement.
+  // Accessibilité : ordre de focus Précédent -> Suivant, page courante
+  // annoncée, navigation clavier réelle.
+  const prevLink = page.getByRole("link", { name: "Précédent" });
   const nextLink = page.getByRole("link", { name: "Suivant" });
-  await nextLink.focus();
+  await expect(page.locator('[aria-current="page"]')).toHaveText(
+    "Page 2 sur 3",
+  );
+  await prevLink.focus();
+  await expect(prevLink).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(nextLink).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/page=3/);
+});
+
+test("liste hors bornes : aucune page vide indexée", async ({ page }) => {
+  await page.goto("/fr/restaurants?per_page=5&page=999");
+
+  // La page est vide (0 carte) même si le total global reste 12.
+  await expect(page.locator('main a[href*="/restaurants/"]')).toHaveCount(0);
+  await expect(page.getByText("Aucun restaurant trouvé")).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
 });
 
 test("liste page 1 : canonical sans page et absence de rel=prev", async ({

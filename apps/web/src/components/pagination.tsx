@@ -16,8 +16,13 @@ function href(
   params: Record<string, string>,
   page: number,
 ): string {
-  const query = new URLSearchParams({ ...params, page: String(page) });
-  return `${basePath}?${query.toString()}`;
+  const query = new URLSearchParams(params);
+  // La page 1 est le canonical de la liste : pas de `page=1` dupliqué.
+  if (page > 1) {
+    query.set("page", String(page));
+  }
+  const search = query.toString();
+  return search === "" ? basePath : `${basePath}?${search}`;
 }
 
 /**
@@ -55,7 +60,10 @@ export function Pagination({
           {prevLabel}
         </a>
       ) : null}
-      <span className="text-sm text-muted-foreground">
+      <span
+        className="text-sm text-muted-foreground"
+        aria-current="page"
+      >
         {pageLabel(meta.current_page, meta.last_page)}
       </span>
       {meta.current_page < meta.last_page ? (

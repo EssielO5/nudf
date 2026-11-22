@@ -1,11 +1,12 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import {
   MenuResponseSchema,
   RestaurantDetailResponseSchema,
   RestaurantListResponseSchema,
 } from "@nudf/shared-types";
 import { apiGet } from "@/lib/api-client";
-import type { SitemapRestaurant } from "@/lib/seo";
+import type { SitemapRestaurant } from "@/lib/sitemap";
 
 /**
  * Fiche d'un restaurant, chargée au plus une fois par requête.
@@ -46,8 +47,11 @@ const SITEMAP_MAX_PAGES = 50;
  * Restaurants actifs pour le sitemap (#46). L'API ne liste que les fiches
  * actives ; on parcourt les pages dans un ordre stable, avec une borne dure
  * pour qu'une réponse aberrante ne boucle jamais.
+ *
+ * Cache de 5 minutes : un crawler ne doit pas pouvoir consommer le throttle
+ * API (60 req/min) à chaque hit de `/sitemap.xml`.
  */
-export const getSitemapRestaurants = cache(
+export const getSitemapRestaurants = unstable_cache(
   async (): Promise<SitemapRestaurant[]> => {
     const restaurants: SitemapRestaurant[] = [];
 
@@ -68,10 +72,18 @@ export const getSitemapRestaurants = cache(
       }
 
       if (data.meta.current_page >= data.meta.last_page) {
-        break;
+        return restaurants;
+      }
+
+      if (page === SITEMAP_MAX_PAGES) {
+        console.error(
+          `Sitemap : plus de ${SITEMAP_MAX_PAGES * SITEMAP_PER_PAGE} fiches, liste tronquée.`,
+        );
       }
     }
 
     return restaurants;
   },
+  ["sitemap-restaurants"],
+  { revalidate: 300, tags: ["sitemap-restaurants"] },
 );
