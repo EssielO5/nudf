@@ -105,8 +105,10 @@ remboursements et actions admin.
 Règles analyse (ticket #48) : `analytics_events` est append-only et ne contient
 aucun nom, téléphone, email, adresse IP ni token · `restaurant_daily_stats` est
 recalculable depuis le journal · la commande `analytics:aggregate` est
-idempotente et planifiée toutes les heures · le restaurateur ne lit que ses
-propres agrégats via `GET /api/v1/restaurant/dashboard/stats`.
+idempotente et planifiée toutes les heures · les événements bruts sont purgés
+après 90 jours par `analytics:prune`, les agrégats sont conservés (ADR-024) ·
+le restaurateur ne lit que ses propres agrégats via
+`GET /api/v1/restaurant/dashboard/stats`.
 
 ---
 
@@ -137,6 +139,7 @@ propres agrégats via `GET /api/v1/restaurant/dashboard/stats`.
 - [ADR-021 - Observabilité et journal d'audit](./DECISIONS/ADR-021-observabilite-audit.md) *(Accepté)*
 - [ADR-022 - Sécurité obligatoire par ticket](./DECISIONS/ADR-022-securite-obligatoire.md) *(Accepté)*
 - [ADR-023 - Événements d'analyse et agrégats quotidiens](./DECISIONS/ADR-023-analytics-evenements-agregats.md) *(Accepté)*
+- [ADR-024 - Rétention des événements d'analyse](./DECISIONS/ADR-024-retention-analytics.md) *(Accepté)*
 
 ---
 

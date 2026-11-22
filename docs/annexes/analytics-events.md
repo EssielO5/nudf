@@ -51,17 +51,30 @@ journée.
 | `views` | nombre d'événements `restaurant_viewed` du jour |
 | `clicks` | nombre d'événements `contact_clicked` du jour |
 | `orders` | commandes créées ce jour, hors commandes dans un état terminal négatif (`cancelled`, `rejected`, `refunded`) |
-| `revenue` | paiements réussis moins remboursements, attribués au jour de création de la commande, jamais négatif, en centimes XOF |
+| `revenue` | paiements réussis moins remboursements, attribués au jour de création de la commande, jamais négatif, en centimes XOF ; une annulation seule ne retire pas le revenu, seul un remboursement le fait |
 
-La commande `php artisan analytics:aggregate` recalcule toutes les journées
-présentes dans le journal. Une annulation ou un remboursement tardif corrige
-donc la journée d'origine. `--date=YYYY-MM-DD` limite le recalcul à une
+La commande `php artisan analytics:aggregate` recalcule les journées
+présentes dans le journal, dans la fenêtre de rétention. Une annulation ou un
+remboursement tardif corrige donc la journée d'origine tant que les
+événements bruts existent. `--date=YYYY-MM-DD` limite le recalcul à une
 journée. L'écriture se fait par `upsert` sur `(restaurant_id, date)` : une
 seconde exécution ne double aucun compteur.
+
+Le revenu est calculé à partir des événements de paiement, indépendamment du
+statut de la commande : une commande payée puis annulée sans remboursement
+reste dans le chiffre d'affaires ; un remboursement, même seul, le réduit à
+zéro. Les deux cas sont couverts par des tests séparés.
 
 La commande est planifiée toutes les heures (`hourlyAt(5)`,
 `withoutOverlapping`) pour garder la journée en cours juste. Elle journalise un
 résumé (`analytics.aggregate`) dans les logs applicatifs.
+
+La purge `php artisan analytics:prune` supprime les événements bruts dont
+`occurred_at` est antérieur à la rétention, 90 jours par défaut
+(`ANALYTICS_RETENTION_DAYS`). Elle est planifiée quotidiennement à 03:15,
+avec `withoutOverlapping`, et journalise `analytics.prune`. Elle ne touche
+jamais `restaurant_daily_stats` : les agrégats restent la source historique
+au-delà de la rétention (ADR-024).
 
 ## 4. Statistiques restaurateur
 
@@ -75,8 +88,17 @@ restaurant actif répond 403.
 
 ## 5. Vie privée et rétention
 
-Les événements ne contiennent aucune PII : ils peuvent être conservés sans
-purge RGPD individuelle. La durée de conservation et une éventuelle purge
-d'historique seront fixées avec le journal d'audit (ADR-021, lot 2). Toute
-évolution qui ajouterait une donnée personnelle au journal exige un nouvel ADR
-et une revue `docs/security-checklist.md`.
+Les événements ne contiennent aucune PII : ils ne nécessitent pas de purge
+RGPD individuelle. La rétention est fixée par la décision propriétaire du
+2026-11-22 (ADR-024) : les événements bruts sont purgés après 90 jours
+(`ANALYTICS_RETENTION_DAYS`), les agrégats quotidiens sont conservés sans
+purge. La purge est la seule exception documentée à l'append-only.
+
+Conséquence assumée : au-delà de 90 jours, une journée n'est plus
+recalculable depuis le journal. Une annulation ou un remboursement tardif
+n'est plus répercuté sur une journée déjà purgée ; les agrégats de cette
+journée restent la valeur de référence.
+
+Toute évolution qui ajouterait une donnée personnelle au journal, ou qui
+modifierait la durée de rétention, exige un nouvel ADR et une revue
+`docs/security-checklist.md`.
