@@ -14,9 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Statistiques privees du restaurateur (ticket #48).
+ * Statistiques privées du restaurateur (ticket #48).
  *
- * Lecture seule sur les agregats quotidiens. L'isolation est portee par la
+ * Lecture seule sur les agrégats quotidiens. L'isolation est portée par la
  * Policy `RestaurantPolicy::viewStats` : un restaurateur ne lit jamais les
  * statistiques d'un autre restaurant.
  */
@@ -96,14 +96,19 @@ class RestaurantStatsController extends Controller
         if (is_string($slug) && $slug !== '') {
             $restaurant = Restaurant::where('slug', $slug)->first();
 
-            if ($restaurant === null) {
+            // Même invariant que `ResolvesRestaurant` : une fiche désactivée
+            // n'expose rien, même à son propriétaire.
+            if ($restaurant === null || ! $restaurant->is_active) {
                 $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
             }
 
             return $restaurant;
         }
 
-        $restaurant = $user->restaurants()->orderBy('id')->first();
+        $restaurant = $user->restaurants()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first();
 
         if ($restaurant === null) {
             $this->abortWithErrorCode(

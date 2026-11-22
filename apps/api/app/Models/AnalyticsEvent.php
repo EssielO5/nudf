@@ -9,10 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Evenement d'analyse append-only (ticket #48).
+ * Événement d'analyse append-only (ticket #48).
  *
- * Aucune mise a jour ni suppression applicative : le journal est une source
- * immuable pour les agregats.
+ * Aucune mise à jour ni suppression applicative : le journal est une source
+ * immuable pour les agrégats.
  */
 class AnalyticsEvent extends Model
 {
@@ -37,11 +37,11 @@ class AnalyticsEvent extends Model
     protected static function booted(): void
     {
         static::updating(static function (): never {
-            throw new \LogicException('Les evenements d\'analyse sont append-only.');
+            throw new \LogicException('Les événements d\'analyse sont append-only.');
         });
 
         static::deleting(static function (): never {
-            throw new \LogicException('Les evenements d\'analyse sont append-only.');
+            throw new \LogicException('Les événements d\'analyse sont append-only.');
         });
     }
 

@@ -9,20 +9,21 @@ use App\Models\Restaurant;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ecriture du journal d'analyse (ticket #48).
+ * Écriture du journal d'analyse (ticket #48).
  *
- * Les vues et les clics mettent a jour le compteur denormalise du restaurant
- * et inserrent l'evenement dans la meme instruction SQL : le budget de
- * requetes de la fiche publique reste inchange (ADR-013, #47).
+ * Les vues et les clics mettent à jour le compteur dénormalisé du restaurant
+ * et insèrent l'événement dans la même instruction SQL : le budget de
+ * requêtes de la fiche publique reste inchangé (ADR-013, #47).
  *
- * Aucun appelant ne doit passer de nom, telephone, email, adresse IP ou
- * token : les metadonnees sont limitees a ce que l'agregation exploite.
+ * Aucun appelant ne doit passer de nom, téléphone, email, adresse IP ou
+ * token : les métadonnées sont limitées à ce que l'agrégation exploite.
  */
 final class AnalyticsRecorder
 {
-    public function viewed(Restaurant $restaurant): void
+    public function viewed(Restaurant $restaurant): int
     {
-        $this->recordWithCounter($restaurant, AnalyticsEventType::RestaurantViewed, 'views_count');
+        return $this->recordWithCounter($restaurant, AnalyticsEventType::RestaurantViewed, 'views_count')
+            ?? (int) $restaurant->views_count + 1;
     }
 
     public function contactClicked(Restaurant $restaurant, string $target): void
@@ -33,6 +34,27 @@ final class AnalyticsRecorder
             'clicks_count',
             ['target' => $target],
         );
+    }
+
+    /**
+     * Point d'écriture réservé au panier (lot client). Aucun endpoint ne
+     * l'appelle encore : le type et sa métadonnée restent stables.
+     */
+    public function cartItemAdded(Restaurant $restaurant, int $dishId, int $quantity = 1): void
+    {
+        DB::table('analytics_events')->insert([
+            'restaurant_id' => $restaurant->id,
+            'type' => AnalyticsEventType::CartItemAdded->value,
+            'subject_type' => null,
+            'subject_id' => null,
+            'metadata' => $this->encodeMetadata([
+                'dish_id' => $dishId,
+                'quantity' => $quantity,
+            ]),
+            'occurred_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     public function orderCreated(Order $order): void
@@ -61,14 +83,14 @@ final class AnalyticsRecorder
 
     public function orderStatusChanged(Order $order, string $from, string $to): void
     {
-        $this->record($order, AnalyticsEventType::OrderStatusChanged, [
+        $this->recordStatusChange($order, AnalyticsEventType::OrderStatusChanged, [
             'from' => $from,
             'to' => $to,
         ]);
     }
 
     /**
-     * Inserer l'evenement et incrementer le compteur en une seule requete.
+     * Insérer l'événement et incrémenter le compteur en une seule requête.
      *
      * @param  array<string, scalar>|null  $metadata
      */
@@ -77,22 +99,26 @@ final class AnalyticsRecorder
         AnalyticsEventType $type,
         string $counterColumn,
         ?array $metadata = null,
-    ): void {
-        // Colonne interne, jamais issue de la requete : la liste blanche
-        // protege contre toute future erreur d'appel.
+    ): ?int {
+        // Colonne interne, jamais issue de la requête : la liste blanche
+        // protège contre toute future erreur d'appel.
         if (! in_array($counterColumn, ['views_count', 'clicks_count'], true)) {
             throw new \InvalidArgumentException('Compteur d\'analyse inconnu.');
         }
 
         $now = now();
 
-        DB::statement(
+        $result = DB::selectOne(
             'WITH inserted AS (
                 INSERT INTO analytics_events
                     (restaurant_id, type, subject_type, subject_id, metadata, occurred_at, created_at, updated_at)
                 VALUES (?, ?, NULL, NULL, ?, ?, ?, ?)
+            ), updated AS (
+                UPDATE restaurants SET '.$counterColumn.' = '.$counterColumn.' + 1
+                WHERE id = ?
+                RETURNING '.$counterColumn.'
             )
-            UPDATE restaurants SET '.$counterColumn.' = '.$counterColumn.' + 1 WHERE id = ?',
+            SELECT '.$counterColumn.' FROM updated',
             [
                 $restaurant->id,
                 $type->value,
@@ -103,6 +129,8 @@ final class AnalyticsRecorder
                 $restaurant->id,
             ],
         );
+
+        return $result === null ? null : (int) $result->{$counterColumn};
     }
 
     /**
@@ -110,24 +138,23 @@ final class AnalyticsRecorder
      */
     private function recordOnce(Order $order, AnalyticsEventType $type, array $metadata): void
     {
-        DB::table('analytics_events')->insertOrIgnore([
-            'restaurant_id' => $order->restaurant_id,
-            'type' => $type->value,
-            'subject_type' => 'order',
-            'subject_id' => $order->id,
-            'metadata' => $this->encodeMetadata($metadata),
-            'occurred_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->insertOrderEvent($order, $type, $metadata, true);
     }
 
     /**
      * @param  array<string, scalar>  $metadata
      */
-    private function record(Order $order, AnalyticsEventType $type, array $metadata): void
+    private function recordStatusChange(Order $order, AnalyticsEventType $type, array $metadata): void
     {
-        DB::table('analytics_events')->insert([
+        $this->insertOrderEvent($order, $type, $metadata, false);
+    }
+
+    /**
+     * @param  array<string, scalar>  $metadata
+     */
+    private function insertOrderEvent(Order $order, AnalyticsEventType $type, array $metadata, bool $once): void
+    {
+        $payload = [
             'restaurant_id' => $order->restaurant_id,
             'type' => $type->value,
             'subject_type' => 'order',
@@ -136,7 +163,15 @@ final class AnalyticsRecorder
             'occurred_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+
+        if ($once) {
+            DB::table('analytics_events')->insertOrIgnore($payload);
+
+            return;
+        }
+
+        DB::table('analytics_events')->insert($payload);
     }
 
     /**

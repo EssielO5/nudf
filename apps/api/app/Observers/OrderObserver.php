@@ -8,11 +8,11 @@ use App\Analytics\AnalyticsRecorder;
 use App\Models\Order;
 
 /**
- * Traduit le cycle de vie d'une commande en evenements d'analyse (ticket #48).
+ * Traduit le cycle de vie d'une commande en événements d'analyse (ticket #48).
  *
- * Le journal est ecrit depuis le modele pour que les futurs endpoints de
- * commande et de paiement n'aient rien a dupliquer. Le contexte client
- * (nom, telephone, adresse) n'est jamais transmis au journal.
+ * Le journal est écrit depuis le modèle pour que les futurs endpoints de
+ * commande et de paiement n'aient rien à dupliquer. Le contexte client
+ * (nom, téléphone, adresse) n'est jamais transmis au journal.
  */
 final class OrderObserver
 {
@@ -39,7 +39,10 @@ final class OrderObserver
 
         $status = (string) $order->payment_status;
 
-        if (in_array($status, ['captured', 'paid'], true)) {
+        // `captured` est l'enum historique de `orders.payment_status` ;
+        // `approved` est le statut de réussite de la spec #45 et `paid` reste
+        // accepté pour les implémentations intermédiaires.
+        if (in_array($status, ['captured', 'approved', 'paid'], true)) {
             $this->analytics->paymentSucceeded($order);
         }
 

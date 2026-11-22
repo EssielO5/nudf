@@ -10,19 +10,19 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Recalcule les agregats quotidiens depuis le journal d'analyse (ticket #48).
+ * Recalcule les agrégats quotidiens depuis le journal d'analyse (ticket #48).
  *
- * Idempotent : l'agregation ecrit par `upsert` sur (restaurant, date). Une
- * seconde execution ne double aucun compteur. Par defaut, toutes les journees
- * presentes dans le journal sont recalculees pour absorber une annulation ou
+ * Idempotent : l'agrégation écrit par `upsert` sur (restaurant, date). Une
+ * seconde exécution ne double aucun compteur. Par défaut, toutes les journées
+ * présentes dans le journal sont recalculées pour absorber une annulation ou
  * un remboursement tardif.
  */
 class AggregateAnalyticsCommand extends Command
 {
     protected $signature = 'analytics:aggregate
-                            {--date= : Recalculer une seule journee (YYYY-MM-DD)}';
+                            {--date= : Recalculer une seule journée (YYYY-MM-DD)}';
 
-    protected $description = 'Recalcule les agregats quotidiens par restaurant depuis les evenements d analyse';
+    protected $description = 'Recalcule les agrégats quotidiens par restaurant depuis les événements d\'analyse';
 
     public function handle(DailyStatsAggregator $aggregator): int
     {
@@ -50,7 +50,7 @@ class AggregateAnalyticsCommand extends Command
         ]);
 
         $this->info(sprintf(
-            '%d journee(s) recalculee(s), %d ligne(s) ecrite(s).',
+            '%d journée(s) recalculée(s), %d ligne(s) écrite(s).',
             $result['days'],
             $result['rows'],
         ));

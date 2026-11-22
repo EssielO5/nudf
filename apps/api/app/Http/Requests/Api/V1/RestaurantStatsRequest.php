@@ -32,7 +32,11 @@ class RestaurantStatsRequest extends FormRequest
 
     public function period(): string
     {
-        return (string) $this->input('period', self::DEFAULT_PERIOD);
+        $period = $this->input('period');
+
+        return is_string($period) && in_array($period, self::PERIODS, true)
+            ? $period
+            : self::DEFAULT_PERIOD;
     }
 
     /**
@@ -40,7 +44,8 @@ class RestaurantStatsRequest extends FormRequest
      */
     public function range(): array
     {
-        $today = CarbonImmutable::today();
+        $timezone = (string) config('analytics.timezone', 'Africa/Porto-Novo');
+        $today = CarbonImmutable::now($timezone)->startOfDay();
 
         return match ($this->period()) {
             'today' => [$today, $today],

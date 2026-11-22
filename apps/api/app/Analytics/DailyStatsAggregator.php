@@ -9,16 +9,16 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Recalcul des agregats quotidiens par restaurant (ticket #48).
+ * Recalcul des agrégats quotidiens par restaurant (ticket #48).
  *
  * La source unique est `analytics_events`. Un recalcul complet relit toutes
- * les journees presentes dans le journal ; une annulation ou un remboursement
- * tardif corrige donc la journee d'origine. L'`upsert` sur
- * (restaurant_id, date) rend l'operation idempotente.
+ * les journées présentes dans le journal ; une annulation ou un remboursement
+ * tardif corrige donc la journée d'origine. L'`upsert` sur
+ * (restaurant_id, date) rend l'opération idempotente.
  */
 final class DailyStatsAggregator
 {
-    /** Un ordre dans ces etats n'est plus compte comme commande. */
+    /** Un ordre dans ces états n'est plus compté comme commande. */
     private const TERMINAL_ORDER_STATUSES = ['cancelled', 'rejected', 'refunded'];
 
     /**
@@ -42,7 +42,10 @@ final class DailyStatsAggregator
     private function eventDates(?CarbonImmutable $date): array
     {
         $query = DB::table('analytics_events')
-            ->selectRaw('DISTINCT DATE(occurred_at) AS day');
+            ->selectRaw(
+                "DISTINCT DATE((occurred_at AT TIME ZONE 'UTC') AT TIME ZONE ?) AS day",
+                [$this->timezone()],
+            );
 
         if ($date !== null) {
             [$start, $end] = $this->bounds($date->toDateString());
@@ -80,7 +83,7 @@ final class DailyStatsAggregator
                 ->values();
 
             $activeOrderIds = $orderIds
-                ->diff($this->terminalOrderIds($orderIds))
+                ->diff($this->terminalOrderIds($orderIds, (int) $restaurantId))
                 ->values();
 
             $rows[] = [
@@ -93,7 +96,7 @@ final class DailyStatsAggregator
                     ->where('type', AnalyticsEventType::ContactClicked->value)
                     ->count(),
                 'orders' => $activeOrderIds->count(),
-                'revenue' => $this->revenue($activeOrderIds),
+                'revenue' => $this->revenue($activeOrderIds, (int) $restaurantId),
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
@@ -109,29 +112,37 @@ final class DailyStatsAggregator
     }
 
     /**
-     * Bornes d'une journee UTC, utilisees par les index sur `occurred_at`.
+     * Bornes UTC d'une journée locale, utilisées par l'index `occurred_at`.
      *
      * @return array{0: string, 1: string}
      */
     private function bounds(string $day): array
     {
+        $start = CarbonImmutable::parse($day, $this->timezone())->startOfDay()->utc();
+
         return [
-            $day.' 00:00:00',
-            CarbonImmutable::parse($day)->addDay()->toDateString().' 00:00:00',
+            $start->toDateTimeString(),
+            $start->addDay()->toDateTimeString(),
         ];
+    }
+
+    private function timezone(): string
+    {
+        return (string) config('analytics.timezone', 'Africa/Porto-Novo');
     }
 
     /**
      * @param  Collection<int, int|string>  $orderIds
      * @return Collection<int, int|string>
      */
-    private function terminalOrderIds(Collection $orderIds): Collection
+    private function terminalOrderIds(Collection $orderIds, int $restaurantId): Collection
     {
         if ($orderIds->isEmpty()) {
             return collect();
         }
 
         return DB::table('analytics_events')
+            ->where('restaurant_id', $restaurantId)
             ->where('type', AnalyticsEventType::OrderStatusChanged->value)
             ->where('subject_type', 'order')
             ->whereIn('subject_id', $orderIds)
@@ -151,18 +162,19 @@ final class DailyStatsAggregator
     }
 
     /**
-     * Chiffre d'affaires net, attribue a la journee de creation de la
-     * commande : paiements reussis moins remboursements, jamais negatif.
+     * Chiffre d'affaires net, attribué à la journée de création de la
+     * commande : paiements réussis moins remboursements, jamais négatif.
      *
      * @param  Collection<int, int|string>  $orderIds
      */
-    private function revenue(Collection $orderIds): int
+    private function revenue(Collection $orderIds, int $restaurantId): int
     {
         if ($orderIds->isEmpty()) {
             return 0;
         }
 
         $payments = DB::table('analytics_events')
+            ->where('restaurant_id', $restaurantId)
             ->whereIn('type', [
                 AnalyticsEventType::PaymentSucceeded->value,
                 AnalyticsEventType::PaymentRefunded->value,

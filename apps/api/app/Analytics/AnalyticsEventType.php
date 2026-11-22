@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Analytics;
 
 /**
- * Catalogue des evenements d'analyse (ticket #48).
+ * Catalogue des événements d'analyse (ticket #48).
  *
- * Le journal est append-only et ne contient aucune donnee personnelle.
- * `CartItemAdded` est reserve au panier (lot client) : le type existe deja
+ * Le journal est append-only et ne contient aucune donnée personnelle.
+ * `CartItemAdded` est réservé au panier (lot client) : le type existe déjà
  * pour que le journal et la documentation restent stables.
  */
 enum AnalyticsEventType: string

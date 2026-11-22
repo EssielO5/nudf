@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Migration : agregats quotidiens par restaurant (ticket #48).
+ * Migration : agrégats quotidiens par restaurant (ticket #48).
  *
  * Recalculables depuis `analytics_events` par la commande
  * `analytics:aggregate`. Montants en centimes XOF (ADR-004). La contrainte
- * d'unicite (restaurant, date) rend l'agregation idempotente.
+ * d'unicité (restaurant, date) rend l'agrégation idempotente.
  */
 return new class extends Migration
 {

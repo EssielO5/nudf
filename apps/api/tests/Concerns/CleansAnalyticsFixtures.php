@@ -10,11 +10,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Nettoie les fixtures creees par les tests d'analyse.
+ * Nettoie les fixtures créées par les tests d'analyse.
  *
- * La suite partage une base migree et seedee une seule fois : sans ce
+ * La suite partage une base migrée et seedée une seule fois : sans ce
  * nettoyage, les restaurants de test fausseraient les comptes attendus des
- * autres tests (12 restaurants de demonstration).
+ * autres tests (12 restaurants de démonstration).
  */
 trait CleansAnalyticsFixtures
 {

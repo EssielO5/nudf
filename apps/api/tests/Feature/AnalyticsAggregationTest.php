@@ -14,10 +14,10 @@ use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Agregats quotidiens par restaurant (ticket #48, TDD : ecrits AVANT le code).
+ * Agrégats quotidiens par restaurant (ticket #48, TDD : écrits AVANT le code).
  *
- * L'agregation est idempotente et recalculable depuis les evenements : une
- * commande annulee ou remboursee corrige la journee d'origine.
+ * L'agrégation est idempotente et recalculable depuis les événements : une
+ * commande annulée ou remboursée corrige la journée d'origine.
  */
 class AnalyticsAggregationTest extends TestCase
 {
@@ -146,6 +146,20 @@ class AnalyticsAggregationTest extends TestCase
 
         $this->assertSame(1, (int) $row->orders);
         $this->assertSame(0, (int) $row->revenue);
+    }
+
+    public function test_daily_aggregation_uses_cotonou_day_boundaries(): void
+    {
+        // 23 h 30 UTC = 00 h 30 à Cotonou le lendemain.
+        Carbon::setTestNow('2026-11-18 23:30:00');
+
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+
+        Artisan::call('analytics:aggregate');
+
+        $this->assertNull($this->statsOn('2026-11-18'));
+        $this->assertNotNull($this->statsOn('2026-11-19'));
+        $this->assertSame(1, (int) $this->statsOn('2026-11-19')->views);
     }
 
     public function test_aggregate_command_rejects_an_invalid_date(): void

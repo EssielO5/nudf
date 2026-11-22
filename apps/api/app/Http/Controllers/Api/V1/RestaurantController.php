@@ -109,8 +109,7 @@ class RestaurantController extends Controller
         // dans une seule requête : le budget de requêtes de la fiche reste
         // inchangé, et `updated_at` n'est pas touché (une vue n'est pas une
         // modification).
-        $this->analytics->viewed($restaurant);
-        $restaurant->views_count = (int) $restaurant->views_count + 1;
+        $restaurant->views_count = $this->analytics->viewed($restaurant);
 
         return response()->json([
             'restaurant' => new RestaurantResource($restaurant),

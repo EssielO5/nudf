@@ -14,7 +14,7 @@ use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Statistiques restaurateur (ticket #48, TDD : ecrits AVANT le code).
+ * Statistiques restaurateur (ticket #48, TDD : écrits AVANT le code).
  *
  * Isolation stricte : un restaurateur ne lit que son restaurant, un client ou
  * un visiteur ne lit rien. Contrat : docs/annexes/endpoints-v1.md.
@@ -103,6 +103,19 @@ class RestaurantStatsEndpointTest extends TestCase
             ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
     }
 
+    public function test_restaurateur_without_restaurant_is_forbidden(): void
+    {
+        $lonely = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'restaurant']),
+        );
+
+        Sanctum::actingAs($lonely);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
     public function test_restaurateur_cannot_read_another_restaurant_stats(): void
     {
         Sanctum::actingAs($this->owner);
@@ -128,6 +141,44 @@ class RestaurantStatsEndpointTest extends TestCase
         $this->getJson('/api/v1/restaurant/dashboard/stats?period=annee')
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+    }
+
+    public function test_empty_period_falls_back_to_the_default(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?period=')
+            ->assertOk()
+            ->assertJsonPath('period', '7d')
+            ->assertJsonCount(7, 'daily');
+    }
+
+    public function test_inactive_restaurant_stats_are_not_exposed(): void
+    {
+        $this->restaurant->update(['is_active' => false]);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?restaurant='.$this->restaurant->slug)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_stats_are_rate_limited_beyond_quota(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/v1/restaurant/dashboard/stats')->assertOk();
+        }
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 
     public function test_restaurateur_sees_only_his_own_aggregates(): void

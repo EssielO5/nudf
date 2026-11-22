@@ -8,15 +8,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Migration : journal d'evenements d'analyse (ticket #48).
+ * Migration : journal d'événements d'analyse (ticket #48).
  *
- * Evenements append-only, rattaches a un restaurant. Aucune donnee
- * personnelle, adresse IP ni token : seules des metadonnees utiles a
- * l'agregation sont conservees (cible du clic, montant, statut).
+ * Événements append-only, rattachés à un restaurant. Aucune donnée
+ * personnelle, adresse IP ni token : seules des métadonnées utiles à
+ * l'agrégation sont conservées (cible du clic, montant, statut).
  *
- * L'index unique partiel rend idempotents les evenements de cycle de vie
- * (creation de commande, paiement reussi, remboursement) : un rejeu ou un
- * double webhook ne cree pas de doublon.
+ * L'index unique partiel rend idempotents les événements de cycle de vie
+ * (création de commande, paiement réussi, remboursement) : un rejeu ou un
+ * double webhook ne crée pas de doublon.
+ *
+ * Le restaurant ne peut pas être supprimé physiquement tant que son journal
+ * existe (`restrictOnDelete`) : l'append-only ne doit pas être contourné par
+ * une suppression en cascade. Le soft delete reste possible.
  */
 return new class extends Migration
 {
@@ -24,7 +28,7 @@ return new class extends Migration
     {
         Schema::create('analytics_events', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('restaurant_id')->constrained('restaurants')->cascadeOnDelete();
+            $table->foreignId('restaurant_id')->constrained('restaurants')->restrictOnDelete();
             $table->string('type', 40);
             $table->string('subject_type', 20)->nullable();
             $table->unsignedBigInteger('subject_id')->nullable();

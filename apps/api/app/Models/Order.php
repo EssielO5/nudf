@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Commande (table historique de l'ADR-004).
  *
- * Le modele expose le cycle de vie minimal dont l'analyse a besoin pour le
+ * Le modèle expose le cycle de vie minimal dont l'analyse a besoin pour le
  * moment. Les transitions, les lignes et les paiements arrivent avec les lots
  * commande et paiement.
  */

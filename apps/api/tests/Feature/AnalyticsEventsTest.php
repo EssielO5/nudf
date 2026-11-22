@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Analytics\AnalyticsRecorder;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
@@ -13,10 +14,10 @@ use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Journal d'evenements d'analyse (ticket #48, TDD : ecrits AVANT le code).
+ * Journal d'événements d'analyse (ticket #48, TDD : écrits AVANT le code).
  *
- * Chaque evenement porte le restaurant, son type, sa date et des metadonnees
- * utiles. Aucune donnee personnelle, adresse IP ou token n'est conserve.
+ * Chaque événement porte le restaurant, son type, sa date et des métadonnées
+ * utiles. Aucune donnée personnelle, adresse IP ou token n'est conservé.
  */
 class AnalyticsEventsTest extends TestCase
 {
@@ -77,6 +78,19 @@ class AnalyticsEventsTest extends TestCase
         $this->assertSame(['target' => 'phone'], json_decode((string) $event->metadata, true));
     }
 
+    public function test_cart_item_added_records_an_event_for_the_future_cart(): void
+    {
+        app(AnalyticsRecorder::class)->cartItemAdded($this->restaurant, 42, 2);
+
+        $event = $this->eventOfType('cart_item_added');
+
+        $this->assertNotNull($event);
+        $this->assertEquals(
+            ['dish_id' => 42, 'quantity' => 2],
+            json_decode((string) $event->metadata, true),
+        );
+    }
+
     public function test_order_lifecycle_records_created_paid_and_status_events(): void
     {
         $order = $this->paidOrder(2500);
@@ -97,7 +111,7 @@ class AnalyticsEventsTest extends TestCase
         $changed = $this->eventOfType('order_status_changed');
 
         $this->assertNotNull($changed);
-        // `jsonb` ne garantit pas l'ordre des cles : on compare la valeur.
+        // `jsonb` ne garantit pas l'ordre des clés : on compare la valeur.
         $this->assertEquals(
             ['from' => 'pending', 'to' => 'cancelled'],
             json_decode((string) $changed->metadata, true),
@@ -153,7 +167,16 @@ class AnalyticsEventsTest extends TestCase
             'delivery_phone',
             'client_id',
         ];
-        $allowedMetadataKeys = ['target', 'total', 'amount', 'currency', 'from', 'to'];
+        $allowedMetadataKeys = [
+            'target',
+            'total',
+            'amount',
+            'currency',
+            'from',
+            'to',
+            'dish_id',
+            'quantity',
+        ];
 
         $events = DB::table('analytics_events')
             ->where('restaurant_id', $this->restaurant->id)

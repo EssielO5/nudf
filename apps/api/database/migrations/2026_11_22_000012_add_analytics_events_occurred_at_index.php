@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Index de lecture par date du journal d'analyse (ticket #48).
  *
- * L'agregation charge les evenements d'une journee par plage d'horodatage :
- * cet index evite un scan complet quand le journal grossit. Il est additif et
+ * L'agrégation charge les événements d'une journée par plage d'horodatage :
+ * cet index évite un scan complet quand le journal grossit. Il est additif et
  * n'affecte pas les index existants par restaurant.
  */
 return new class extends Migration

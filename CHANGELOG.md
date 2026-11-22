@@ -78,7 +78,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   et de paiement alimentent le journal sans dupliquer la logique.
 - Commande `analytics:aggregate`, idempotente, avec option `--date`, et
   planification horaire `withoutOverlapping`. Une annulation ou un
-  remboursement tardif recalcule la journée d'origine.
+  remboursement tardif recalcule la journée d'origine. Les journées suivent
+  `Africa/Porto-Novo` (UTC+1, `ANALYTICS_TIMEZONE`), alors que les horodatages
+  restent stockés en UTC.
 - Endpoint `GET /api/v1/restaurant/dashboard/stats` (`period=today|7d|30d`,
   `restaurant={slug}` optionnel), réservé au restaurateur propriétaire par
   `RestaurantPolicy::viewStats`.
@@ -87,9 +89,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - `docs/annexes/analytics-events.md` : catalogue des événements, sémantique
   des agrégats, confidentialité et exploitation.
 - ADR-023 : refonte assumée d'ADR-013 pour le stockage des événements.
-- Tests Feature : événements de vue, clic, commande, paiement et statut,
-  confidentialité du payload, agrégation idempotente, annulation et
-  remboursement, endpoint 401/403/404/422 et isolation entre restaurants.
+- Tests Feature : événements de vue, clic, panier, commande, paiement et
+  statut, confidentialité du payload, agrégation idempotente, annulation et
+  remboursement, fuseau de Cotonou, endpoint 401/403/404/422/429, `period=`
+  vide, fiche désactivée et isolation entre restaurants.
 
 ### Modifié
 - `GET /api/v1/restaurants/{slug}` et `POST .../click` écrivent désormais
@@ -101,22 +104,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   documentent les nouvelles tables, les termes et le contrat de statistiques.
 
 ### Vérifié
-- PHPUnit 98/98, 786 assertions ; Pint vert sur 117 fichiers.
+- PHPUnit 104/104, 863 assertions ; Pint vert sur 118 fichiers.
 - Vitest 84/84, 13 fichiers ; `pnpm check:ci` vert (ESLint, TypeScript,
   garde-fous, tirets, sécurité).
 - PHPUnit et Pint exécutés dans un conteneur monté sur le worktree isolé
   `feat/P1-48-analytics`, avec la base de test dédiée `nudutin_test_48`.
 
 ### Sécurité
-- 401 sans session, 403 pour un client, un admin ou le restaurant d'un autre,
-  404 pour un slug inconnu, 422 pour une période invalide : couverts par des
-  tests Feature.
+- 401 sans session, 403 pour un client, un admin, un compte sans restaurant ou
+  le restaurant d'un autre, 404 pour un slug inconnu ou une fiche désactivée,
+  422 pour une période invalide, 429 au-delà du quota : couverts par des tests
+  Feature.
 - Aucun événement ne contient de nom, téléphone, email, adresse IP, user agent
   ou token ; un test scanne les clés de toutes les métadonnées.
 - Journal append-only : les écritures de cycle de vie sont idempotentes, le
-  modèle refuse toute mise à jour ou suppression applicative.
+  modèle refuse toute mise à jour ou suppression applicative et la clé
+  étrangère `restrictOnDelete` empêche une purge en cascade du journal.
 - Aucune nouvelle route publique d'écriture ; le throttle API existant reste
-  appliqué.
+  appliqué, y compris sur la route de statistiques.
+
 ## [Non publié] : Base de données et budget de requêtes (#47)
 
 ### Ajouté
