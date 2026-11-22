@@ -1,6 +1,6 @@
 # TRASH - résidus et outils installés sur la machine
 
-> Dernière mise à jour : **2026-10-31**
+> Dernière mise à jour : **2026-11-22**
 > But : garder une trace de tout ce qui a été installé ou laissé hors du code applicatif, avec la commande de suppression. Cocher / supprimer la ligne quand c'est fait.
 
 ## Légende
@@ -8,6 +8,35 @@
 - 🟢 **À garder** : utile au projet, mais à savoir où il est.
 - 🟠 **À décider** : garder pour la session en cours, supprimer ensuite.
 - 🔴 **Supprimable** : plus utilisé, peut partir sans casser le projet.
+
+## Nettoyage du dépôt (#51, 2026-11-22)
+
+| Élément | État | Justification |
+|---|---|---|
+| `apps/api/public/favicon.ico` | Supprimé | Fichier vide (0 octet) du squelette Laravel, aucune référence, API pure JSON sans HTML. |
+| `apps/api/tests/Unit/ExampleTest.php` | Supprimé | Test factice `assertTrue(true)`, sans contrat ni valeur. La suite `Unit` de `phpunit.xml` est retirée tant qu'aucun test unitaire n'existe. |
+| `apps/web/src/stores/use-ui-store.ts` | Supprimé | Store Zustand jamais importé : ni sidebar ni thème dans l'interface. La dépendance reste prévue par ADR-003. |
+| `apps/api/tests/Feature/ExampleTest.php` | Renommé | Devenu `RootEndpointTest.php` : la sonde `/` est conservée avec un nom et des assertions explicites. |
+| `apps/api/.gitattributes` | Nettoyé | Références `export-ignore` vers des fichiers absents retirées. |
+| `.gitignore` | Nettoyé | Doublons retirés ; les motifs des artefacts générés restent couverts. |
+| `.github/workflows/ci.yml` | Corrigé | Commentaire aligné sur le déclenchement manuel `workflow_dispatch`. |
+| `apps/api/README.md`, `apps/web/README.md`, `packages/README.md` | Corrigés | Affirmations obsolètes retirées (12 modèles, Policies, `schema-v1.sql`, icônes PWA manquantes, génération des types). |
+| `analyse_russ_v1.md`, `plan_test.md` | Reclassés | Statut historique explicite ; le §1 de l'audit est soldé. |
+
+Conservé après vérification : les 27 ADR, les migrations actives et de roadmap,
+les preuves `docs/perf/`, les recherches `docs/research/`, les 13 photos de
+démonstration (toutes référencées), `apps/api/public/robots.txt` (ressource
+publiquement servie) et les factories des tables dormantes (cohérence avec les
+migrations de roadmap).
+
+## Caches locaux du dépôt (régénérés, ignorés)
+
+| État | Élément | Chemin | Taille | Note |
+|---|---|---|---|---|
+| 🟢 | Cache Turbo | `.turbo/` | ~13 Mo | Régénéré par Turbo ; supprimable sans risque. |
+| 🟢 | Trace Playwright | `test-results/` | ~45 o | `.last-run.json`, régénéré à chaque run. |
+| 🟢 | Service worker PWA | `apps/web/public/sw.js`, `workbox-*.js` | ~33 Ko | Générés par le build ; ignorés par `apps/web/.gitignore`. |
+| 🟢 | Vues compilées | `apps/api/storage/framework/views/*.php` | variable | Purge : `php artisan view:clear`. |
 
 ## Politique de résidus (souhait du propriétaire, 2026-10-31)
 
@@ -39,7 +68,7 @@
 
 | État | Élément | Chemin | Taille | Note |
 |---|---|---|---|---|
-| 🟢 | Preuves Lighthouse | `C:\Users\Russell\AppData\Local\Temp\opencode\lh-maquis-home2.json`, `lh-maquis-detail3.json` | ~1,2 Mo | Preuves des scores du lot MAQUIS. Supprimables une fois scrappées pour grill-with-docs. |
+| 🔴 | Preuves Lighthouse | `C:\Users\Russell\AppData\Local\Temp\opencode\lh-maquis-home2.json`, `lh-maquis-detail3.json` | - | **Absentes le 2026-11-22** (fichiers temporaires nettoyés) ; les scores restent consignés dans le `CHANGELOG.md` et ADR-014. |
 | 🟢 | Preuves du site MAQUIS | `C:\Users\Russell\AppData\Local\Temp\opencode\maquis-shots\*.png` + script `maquis-shots.js` | ~3 Mo | Captures avant/après possibles ; le script est réutilisable pour la prochaine passe design. |
 | 🟠 | « Avant » MAQUIS | `...\opencode\nud-*.png` | ~1 Mo | État du site avant le lot MAQUIS. Utile pour la comparaison, supprimables ensuite. |
 | 🟠 | Prototypes des 3 directions | `...\opencode\design-lab\` | ~12 Mo | ZEM / FRAÎCHEUR / MAQUIS. Gardées tant que le design peut évoluer. |

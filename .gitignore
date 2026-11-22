@@ -6,7 +6,6 @@
 # ----- Node / pnpm -----
 node_modules/
 .pnpm-store/
-.pnpm-debug.log*
 dist/
 build/
 .next/
@@ -14,19 +13,24 @@ out/
 coverage/
 *.tsbuildinfo
 .turbo/
+.swc/
+.vercel
+.pnp.*
+.yarn/
+*.pid
+*.seed
+*.pid.lock
 
 # ----- PHP / Laravel / Composer -----
 /vendor/
 /apps/api/vendor/
-/apps/api/.phpunit.result.cache
-/apps/api/.phpunit.cache
-/.phpunit.cache
-composer.phar
-.phpunit/
+.phpunit.cache
 .phpunit.result.cache
+.phpunit/
 .phpunit-watcher.yml
+composer.phar
 
-# ----- Logs ----
+# ----- Logs -----
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -44,17 +48,16 @@ pnpm-debug.log*
 !/apps/api/storage/framework/views/.gitkeep
 
 # ----- Environnements (SECURITE - ADR-007b §3) -----
+# Aucun secret en clair, aucun fichier .env commité.
 .env
 .env.*
-!.env.example
 .env.local
 .env.*.local
 *.env
-!.env.example
-# Explicitement interdits: aucun secret en clair, aucun fichier .env commité
 **/.env
 **/.env.local
 **/.env.*.local
+!.env.example
 
 # ----- IDE / OS -----
 .idea/
@@ -63,6 +66,9 @@ pnpm-debug.log*
 *.swo
 .DS_Store
 Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
 *.iml
 *.project
 *.settings/
@@ -70,16 +76,9 @@ nbproject/
 nb-configuration.xml
 
 # ----- Tests / Coverage -----
-coverage/
 junit.xml
 report.xml
 *.lcov
-
-# ----- PWA / Next.js caches -----
-.next/
-.swc/
-.turbo/
-.vercel
 
 # ----- Docker -----
 docker-compose.override.yml
@@ -97,16 +96,9 @@ docker-compose.local.yml
 /public/storage/*
 !/public/storage/.gitkeep
 
-# ----- Dépendances système (rare) -----
-.DS_Store
-ehthumbs.db
-[Dd]esktop.ini
-$RECYCLE.BIN/
-
 # ----- Outillage local (notes Joker, outils dev) -----
 .claude/
 .ai/
-# Dossiers d'outillage tiers non versionnés
 .claude-code/
 .cursor/
 .copilot/
@@ -119,14 +111,6 @@ $RECYCLE.BIN/
 # chacun avec son .git imbriqué - sans cet ignore, git les traiterait
 # comme des sous-modules. Source : plan_test.md §0.2.
 examples/
-
-
-# ----- Divers -----
-*.pid
-*.seed
-*.pid.lock
-.pnp.*
-.yarn/
 
 # ----- Playwright (lots 1-Tests+) : rapports locaux, jamais commités -----
 # (doublonne apps/web/.gitignore : couvre aussi les lancements depuis la racine)

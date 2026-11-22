@@ -87,14 +87,14 @@ apps/web/
 │   ├── lib/
 │   │   ├── utils.ts            # cn() - clsx + tailwind-merge
 │   │   └── query-client.ts     # instance TanStack Query partagée
-│   ├── stores/
-│   │   └── use-ui-store.ts     # store Zustand minimal (sidebar, theme)
 │   └── middleware.ts           # middleware next-intl (détection locale)
 ├── messages/
 │   ├── fr.json                 # traductions françaises
 │   └── en.json                 # traductions anglaises
 ├── public/
-│   └── (icônes PWA à fournir : icon-192.png, icon-512.png)
+│   ├── icon-192.png            # icône PWA
+│   ├── icon-512.png            # icône PWA
+│   └── images/                 # photos de démonstration + crédits
 ├── components.json             # config shadcn/ui CLI
 ├── next.config.mjs             # PWA + i18n wiring
 ├── tailwind.config.ts          # palette shadcn/ui (CSS vars HSL)
@@ -110,7 +110,7 @@ apps/web/
 La PWA est gérée par `@ducanh2912/next-pwa` (wrapper App Router du projet original). En build de production :
 - `public/sw.js` est généré automatiquement (ignoré par `.gitignore`)
 - `manifest.webmanifest` est servi depuis `src/app/manifest.ts`
-- **Icônes manquantes :** `icon-192.png` et `icon-512.png` ne sont pas encore fournis (design en cours). Le manifest les référence ; l'install PWA échouera tant qu'ils ne sont pas ajoutés dans `public/`.
+- **Icônes fournies :** `icon-192.png` et `icon-512.png` sont présentes dans `public/` et référencées par le manifest.
 
 ---
 

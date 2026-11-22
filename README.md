@@ -8,7 +8,7 @@ Marché pilote : Cotonou.
 > géolocalisé, liste filtrable (cuisine, prix, **menus à jour**, tri,
 > pagination), fiche + menu, vrai 404, direction visuelle **MAQUIS**, PWA, lien
 > magique restaurateur, vérification du menu, disponibilité des plats, relances
-> et mini-stats. Dernier état vert : PHPUnit 65/65, E2E 42/42 (1 ignoré),
+> et mini-stats. État vert du tag : PHPUnit 65/65, E2E 42/42 (1 ignoré),
 > Vitest 49/49, Lighthouse mobile ≥ 90.
 >
 > **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
@@ -92,7 +92,7 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
 | `docs/research/` | Recherches sourcées : paiements, hébergement, monitoring |
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
 | `plan_test.md` | Plan d'exécution par lots |
-| `analyse_russ_v1.md` | Audit + pièges (à archiver une fois soldé) |
+| `analyse_russ_v1.md` | Audit historique (§1 soldé), recherches et directives |
 | [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) - importées de `TASKS.md` au lot 0-E |
 
 Suivi des tâches : GitHub Issues (labels `P0..P3` + zones, milestones). Le board

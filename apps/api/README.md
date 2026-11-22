@@ -2,7 +2,7 @@
 
 Backend Laravel 12 de la plateforme Nùdutin (découverte géolocalisée de restaurants, consultation de menus, commande en ligne, vitrine restaurateur, analytics).
 
-**Stack :** Laravel 12 · PHP 8.4 (ADR-008) · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · Pusher Channels · Cloudinary · FedaPay · Sentry.
+**Stack :** Laravel 12 · PHP 8.4 (ADR-008) · PostgreSQL 16 + PostGIS · Redis 7 · Sanctum · Spatie (Permission, MediaLibrary, QueryBuilder, ActivityLog) · FedaPay. Pusher et Cloudinary sont prévus ; Sentry n'est pas retenu au lancement (ADR-021).
 
 ## Pré-requis
 
@@ -48,22 +48,22 @@ L'API est alors servie sur `http://localhost:8000`.
 | `app/Http/Controllers/Api/V1/` | Endpoints REST versionnés | ADR-005 §3, `docs/annexes/endpoints-v1.md` |
 | `app/Http/Requests/` | Validation Form Request (entrée) | - |
 | `app/Http/Resources/` | Sérialisation JSON (sortie) | - |
-| `app/Models/` | 12 modèles Eloquent | ADR-004, `docs/annexes/schema-v1.sql` |
-| `app/Policies/` | Autorisation par ressource | ADR-007a §3 |
-| `app/Events/` + `app/Listeners/` | Broadcast Pusher | ADR-005 §6 |
+| `app/Models/` | 4 modèles actifs : `User`, `Restaurant`, `Category`, `Dish` | ADR-004 |
+| `app/MagicLink/` + `app/Mail/` | Lien magique restaurateur et relances | ADR-010 |
 | `routes/api.php` | Routes `/api/v1/*` | ADR-005 §3 |
-| `database/migrations/` | Schéma DB (réplique exacte de `docs/annexes/schema-v1.sql`) | ADR-004 |
+| `database/migrations/` | Tables actives et tables de roadmap (source unique) | ADR-004 |
+| `database/seeders/` | Données de démonstration Cotonou | `plan_test.md` |
 | `config/` | Configuration par environnement | - |
-| `tests/Feature/` + `tests/Unit/` | Tests PHPUnit (≥ 80 % couverture cible) | ADR-007 §2 |
+| `tests/Feature/` | Tests PHPUnit des endpoints et parcours (≥ 80 % visés) | ADR-007 §2 |
 
 ## Conventions
 
 - **Code style :** `vendor/bin/pint` (PSR-12).
-- **Tests :** `php artisan test` (PHPUnit 11, base `nudutin_test` - à créer une fois, cf. `AGENTS.md`).
+- **Tests :** `vendor/bin/phpunit` (PHPUnit 11, base `nudutin_test` - à créer une fois, cf. `AGENTS.md`).
 - **Pas de Blade, pas de Livewire** : API pure retournant du JSON (ADR-003).
 - **Pas de table de tracking géoloc** : `?lat=&lng=` uniquement (ADR-002, privacy by design).
-- **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*`, masquage PII Sentry (ADR-007, ADR-007a, ADR-007b).
-- **RGPD :** mécanisme d'anonymisation via `php artisan db:seed --class=AnonymizeCommand` (cf. ADR-002 §3, ADR-004 §5).
+- **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*` (ADR-007, ADR-007a).
+- **RGPD :** aucune coordonnée utilisateur persistée, aucune PII dans les logs. L'anonymisation et la purge seront livrées avec l'observabilité (ADR-021).
 
 ## Variables d'environnement
 
@@ -72,16 +72,16 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 - Base de données (Postgres + PostGIS)
 - Redis
 - Mail (mailhog en local)
-- Pusher (broadcasting temps réel)
-- Cloudinary (stockage images)
-- Sentry (PII masquée)
+- Pusher (broadcasting, prévu)
+- Cloudinary (stockage images, prévu)
+- Sentry (variables présentes, package non installé au lancement - ADR-021)
 - FedaPay (paiement, sandbox par défaut)
 
 ## Liens projet
 
 - Vision produit : [`README.md`](../../README.md) + [`ADR-001`](../../DECISIONS/ADR-001-nudf-cadrage.md)
 - Suivi : GitHub Issues/Projects (source unique depuis le lot 0-E)
-- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) - ADR-003 à ADR-009
+- Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) - ADR-003 à ADR-022
 - Annexes techniques : [`docs/annexes/`](../../docs/annexes/) - endpoints, codes d'erreur, mitigations OWASP
 - Conventions agents : [`AGENTS.md`](../../AGENTS.md) (remplace `CONTRIBUTING.md` et la charte, cf. ADR-009)
 - Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte - © 2026 Nùdutin)

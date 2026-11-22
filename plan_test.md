@@ -1,6 +1,8 @@
 # Plan d'exécution Nùdutin - P0 → P1 → P2
 
-> **Statut : PLAN - en attente du top du propriétaire. Rien n'est exécuté.**
+> **Statut : plan historique. Les phases 0 à 2 sont livrées (MVP local
+> `v0.4.0-mvp-local`) ; la suite vit dans GitHub Issues (#45 et suivantes).
+> Les étapes ci-dessous restent un journal d'exécution, pas l'état courant.**
 > Créé : 2026-09-30. Propriétaire : Russ.
 > Document de référence : `analyse_russ_v1.md` (audit + recherches + directives).
 >

@@ -22,7 +22,7 @@ nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 ├── DECISIONS/                 ADR immuables (ne jamais éditer ; nouvel ADR en cas de revirement)
 ├── docker-compose.yml         Postgres 16 + PostGIS, Redis 7, mailhog (dev local)
 ├── plan_test.md               Plan d'exécution par lots (0-Z → 0-A → … → 2)
-└── analyse_russ_v1.md         Audit + pièges connus (§1) - à archiver une fois soldé
+└── analyse_russ_v1.md         Audit historique (§1 soldé) - ne décrit pas l'état courant
 ```
 
 `examples/` (clones d'étude : CoopCycle, OpenOrder, restaurants, TastyIgniter) est

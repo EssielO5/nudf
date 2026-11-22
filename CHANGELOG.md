@@ -15,6 +15,48 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Hygiène du dépôt (#51)
+
+### Supprimé
+- `apps/api/public/favicon.ico` : fichier vide du squelette Laravel, sans
+  référence (API pure JSON, aucune vue Blade).
+- `apps/api/tests/Unit/ExampleTest.php` : test factice `assertTrue(true)`,
+  sans contrat ni valeur. La suite `Unit` de `phpunit.xml` est retirée tant
+  qu'aucun test unitaire n'existe.
+- `apps/web/src/stores/use-ui-store.ts` : store Zustand jamais importé
+  (aucune sidebar ni thème dans l'interface). La dépendance reste prévue par
+  ADR-003.
+
+### Modifié
+- `apps/api/tests/Feature/ExampleTest.php` renommé
+  `RootEndpointTest.php` : la sonde `/` est conservée avec un nom explicite et
+  des assertions sur le JSON renvoyé.
+- `.gitignore` : doublons retirés (Node, `coverage`, `.next`, `.turbo`, logs,
+  environnements) sans retirer la couverture des artefacts générés.
+- `apps/api/.gitattributes` : références `export-ignore` mortes retirées.
+- `apps/api/README.md`, `apps/web/README.md`, `packages/README.md` :
+  affirmations obsolètes corrigées (nombre de modèles, dossiers Policies et
+  Events absents, `schema-v1.sql` supprimé, icônes PWA présentes, types
+  partagés manuels).
+- `analyse_russ_v1.md` et `plan_test.md` : statut historique explicite, §1 de
+  l'audit soldé.
+- `AGENTS.md`, `README.md` : libellés de l'audit alignés sur son statut.
+- `.github/workflows/ci.yml` : commentaire aligné sur le déclenchement manuel.
+- `TRASH.md` : état réel au 2026-11-22, journal du nettoyage et caches locaux.
+
+### Vérifié
+- Aucune référence active aux fichiers supprimés (code, docs, tests).
+- ADR, migrations actives et de roadmap, preuves `docs/perf/`, recherches et
+  images référencées conservés.
+- `pnpm check:ci` et `pnpm check:ci:full` verts ; PHPUnit et Pint verts ;
+  Vitest 49/49 ; garde-fous 33/33 ; `pnpm check:security` sans secret.
+
+### Sécurité
+- Aucune donnée, aucun secret et aucun journal applicatif supprimé.
+- Le scan de secrets et les audits de dépendances restent verts.
+
+---
+
 ## [Non publié] : Chantier MVP transactionnel, décisions et sécurité obligatoire
 
 ### Contexte

@@ -1,9 +1,8 @@
 # =============================================================================
 # CI - Nùdutin
 # Source : ADR-006 §6 (CI/CD) · ADR-007b (rotation secrets, audit) · Charte §5
-# Trigger : pull_request + workflow_dispatch uniquement
-# (push sur main/develop retiré au lot 0-B - économie de minutes Actions ;
-# la branche principale reçoit via PR, cf. plan_test.md §0.6).
+# Trigger : workflow_dispatch uniquement (décision propriétaire 2026-11-22).
+# Aucun déclenchement automatique : le gate obligatoire est local.
 # =============================================================================
 
 name: ci
@@ -15,7 +14,7 @@ name: ci
 on:
   workflow_dispatch:
 
-# Annulation auto des exécutions antérieures sur la même PR
+# Annulation auto des exécutions antérieures sur la même référence
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
