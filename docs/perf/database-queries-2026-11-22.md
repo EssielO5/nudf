@@ -7,16 +7,19 @@ commandes et les paiements. Aucun budget existant n'est déplacé : API p95 sous
 ## Protocole
 
 - Windows, Docker Desktop, conteneurs `nudf-api`, `nudf-postgres`, `nudf-redis`.
-- API : `php artisan serve` (4 workers, OPcache, `--no-reload`), redémarrage
-  du conteneur avant mesure pour recharger le bytecode.
 - Comptage SQL : tests Feature avec `DB::listen`, base `nudutin_test` et seeds
   de démonstration (12 restaurants).
-- p95 : 5 à 30 appels de préchauffage puis 20 appels mesurés séquentiels sur
-  `GET /api/v1/restaurants?per_page=12&sort=name`, cache Redis vidé avant
-  chaque série pour éviter le throttle de 60 req/min.
-- Le montage Windows du dépôt est lent et variable : les séries p95 de cette
-  page doivent se lire avec la mesure de contrôle `GET /up` (même framework,
-  aucune requête SQL).
+- p95 applicatif : conteneur one-off construit sur l'image `nudf-api` (même
+  code copié depuis le dépôt, même Postgres et Redis), disque conteneur, donc
+  sans le montage Windows. 20 appels de préchauffage puis 20 appels mesurés
+  séquentiels.
+- p95 sur le montage de développement : même image avec le volume Windows,
+  même protocole, pour mesurer l'écart d'infrastructure.
+- Cache Redis vidé avant chaque série pour éviter le throttle de 60 req/min.
+- URL mesurées : `GET /api/v1/restaurants?per_page=12&sort=name`,
+  `GET /api/v1/restaurants/le-palais-beninois`,
+  `GET /api/v1/restaurants/le-palais-beninois/menu` et le contrôle `GET /up`
+  (même framework, aucune requête SQL).
 
 ## Budget de requêtes SQL
 
@@ -26,7 +29,7 @@ commandes et les paiements. Aucun budget existant n'est déplacé : API p95 sous
 | `GET /api/v1/restaurants?per_page=12` | 2 | idem, indépendant de la taille de page |
 | `GET /api/v1/restaurants/{slug}` | 3 | find par slug + incrément `views_count` + refresh |
 | `GET /api/v1/restaurants/{slug}/menu` | 3 | find par slug + catégories + plats |
-| Menu avec 10 plats supplémentaires | 3 | aucun N+1 |
+| Menu avec 10 plats et 2 catégories de plus | 3 | aucun N+1 |
 
 Avant ce ticket, les compteurs étaient déjà à 2, 3 et 3 : l'audit n'a trouvé
 aucun N+1, le ticket verrouille le budget par des tests
@@ -52,14 +55,21 @@ Audités et déjà couverts : `restaurants.city`, `restaurants.cuisine_type`,
 
 `is_verified` n'a pas d'index seul : le filtre public s'exécute toujours avec
 `is_active = true` et reste couvert par l'index composite. Les clés étrangères
-sont contrôlées génériquement par `RestaurantDatabaseIndexTest`, table par
-table, côté PostgreSQL (`pg_constraint` et `pg_index`).
+sont contrôlées génériquement par `ApplicationDatabaseIndexTest`, table par
+table, côté PostgreSQL (`pg_constraint`, `pg_index` et `pg_am`). Toute nouvelle
+table applicative est contrôlée d'office ; seules les tables vendor de
+permissions sont exclues.
 
 ## Pagination et injection
 
 - `per_page` est validé dans `ListRestaurantsRequest` : entier de 1 à 100,
   défaut 15. Une valeur hors plage (101, 0, -1, texte, nombre hors bornes)
   répond 422 `VALIDATION_FAILED`, sans erreur SQL.
+- `page` est borné à 10 000 : un OFFSET géant (page 1 000 000 000 ou
+  `PHP_INT_MAX`, qui débordait et renvoyait la première page) répond 422.
+- Les index sont créés en `CONCURRENTLY`, hors transaction
+  (`$withinTransaction = false`), pour ne pas bloquer les écritures de la
+  table lors d'un futur déploiement.
 - Les filtres restent sur liste blanche. `price_range`, `is_verified` et `sort`
   rejettent une charge d'injection en 422 ; un filtre texte injecté est lié et
   renvoie zéro ligne, jamais toutes les lignes.
@@ -67,9 +77,26 @@ table, côté PostgreSQL (`pg_constraint` et `pg_index`).
   `whereRaw` utilisent des bindings `?`, et le point PostGIS est construit à
   partir de `(float)` avant d'être passé en binding.
 
-## p95
+## p95 applicatif (référence)
 
-Séries de 20 appels, hôte Windows sous charge variable (2026-11-22) :
+Séries de 20 appels sur disque conteneur, sans montage Windows :
+
+| Endpoint | Série | min | p50 | p95 | max | > 300 ms |
+|---|---|---|---|---|---|---|
+| Liste | 1 | 26,7 | 29,0 | 31,6 | 33,5 | 0/20 |
+| Liste | 2 | 26,5 | 27,6 | 30,3 | 31,6 | 0/20 |
+| Liste | 3 | 26,4 | 28,1 | 31,4 | 34,5 | 0/20 |
+| Fiche | 1 | 28,4 | 29,5 | 32,3 | 32,7 | 0/20 |
+| Menu | 1 | 28,0 | 29,8 | 33,6 | 33,7 | 0/20 |
+| Contrôle `/up` | 1 | 7,0 | 7,5 | 8,7 | 9,7 | 0/20 |
+
+Le budget de 300 ms est tenu avec une marge d'un ordre de grandeur. La fiche et
+le menu restent dans la même enveloppe que la liste.
+
+## p95 sur le montage de développement
+
+Le volume Windows ralentit fortement l'accès aux fichiers. Même code, même
+base, même protocole, avec le montage :
 
 | Série | min | p50 | p95 | max | > 300 ms |
 |---|---|---|---|---|---|
@@ -78,15 +105,20 @@ Séries de 20 appels, hôte Windows sous charge variable (2026-11-22) :
 | Liste, run 3 | 161,5 | 224,9 | 338,4 | 382,5 | 3/20 |
 | Contrôle `/up` | 164,1 | 207,1 | 276,7 | 351,1 | 1/20 |
 
-Lecture : la première série tient le budget, les suivantes dépassent
-marginalement, et `/up` approche lui aussi la limite. Le plancher est donc
-l'hôte (montage Windows, bruit Docker), pas la requête : la liste ne fait que
-deux requêtes, inchangées depuis le ticket #46 (p95 260,9 ms au même
-protocole). Les index ajoutés ne dégradent rien et évitent un parcours complet
-sur `price_range` quand le catalogue grandira. Aucun seuil n'est déplacé.
+Autres séries relevées le même jour : liste p95 346,1 ms et `/up` 316,5 ms
+après redémarrage ; 401,5 ms et 422,1 ms avant redémarrage. La dispersion
+confirme le bruit de l'hôte.
+
+Lecture : une série tient le budget, deux dépassent, et `/up`
+approche lui aussi la limite alors qu'il ne touche pas la base. Le plancher est
+donc le montage Windows et le bruit Docker, pas la requête : la liste fait deux
+requêtes, inchangées depuis le ticket #46 (p95 260,9 ms au même protocole
+monté). La mesure sur disque conteneur isole l'application et confirme le
+budget. Aucun seuil n'est déplacé.
 
 ## Vérification
 
-- `vendor/bin/phpunit` : 76 tests, 507 assertions, vert.
+- `vendor/bin/phpunit` : 78 tests, 599 assertions, vert.
 - `vendor/bin/pint --test` : vert.
-- Mesures complètes consignées dans ce fichier et dans `CHANGELOG.md`.
+- `pnpm check:ci`, `pnpm check:ci:full` et `pnpm check:security` : verts.
+- Mesures et gates consignés dans ce fichier, le ticket #47 et `CHANGELOG.md`.

@@ -10,26 +10,19 @@ use Tests\TestCase;
  * Index attendus du socle public (#47).
  *
  * Les colonnes de filtre de la liste et les clés étrangères des tables
- * applicatives doivent avoir un index utilisable. Les tables vendor
- * (permissions, activité, médias) sont hors périmètre.
+ * applicatives doivent avoir un index btree utilisable. Seules les tables
+ * vendor de permissions sont exclues : toute nouvelle table applicative est
+ * contrôlée automatiquement.
  */
-class RestaurantDatabaseIndexTest extends TestCase
+class ApplicationDatabaseIndexTest extends TestCase
 {
     use SeedsTestDatabase;
 
     /** @var list<string> */
-    private const APPLICATION_TABLES = [
-        'restaurants',
-        'categories',
-        'dishes',
-        'orders',
-        'order_items',
-        'reviews',
-        'favorites',
-        'conversations',
-        'messages',
-        'subscriptions',
-        'payment_gateways',
+    private const NON_APPLICATION_TABLES = [
+        'model_has_permissions',
+        'model_has_roles',
+        'role_has_permissions',
     ];
 
     protected function setUp(): void
@@ -58,7 +51,18 @@ class RestaurantDatabaseIndexTest extends TestCase
         $this->assertStringContainsString('is_active, is_verified', $indexes['idx_restaurants_active']);
     }
 
-    public function test_every_application_foreign_key_has_a_leading_index(): void
+    public function test_added_foreign_key_indexes_are_full_btree(): void
+    {
+        $indexes = $this->indexDefinitions();
+
+        foreach (['idx_favorites_restaurant', 'idx_messages_sender'] as $index) {
+            $this->assertArrayHasKey($index, $indexes, "Index de clé étrangère manquant : {$index}.");
+            $this->assertStringContainsString('USING btree', $indexes[$index]);
+            $this->assertStringNotContainsString(' WHERE ', $indexes[$index]);
+        }
+    }
+
+    public function test_every_application_foreign_key_has_a_leading_btree_index(): void
     {
         $foreignKeys = DB::select(<<<'SQL'
             SELECT c.conrelid::regclass::text AS table_name, a.attname AS column_name
@@ -69,13 +73,26 @@ class RestaurantDatabaseIndexTest extends TestCase
             ORDER BY 1, 2
         SQL);
 
+        $foreignKeyKeys = array_map(
+            static fn (object $row): string => $row->table_name.'.'.$row->column_name,
+            $foreignKeys,
+        );
+
+        // Garde-fou de la garde : une requête qui ne rendrait aucune ligne ne
+        // doit pas faire passer le test à vide.
+        $this->assertContains('restaurants.owner_id', $foreignKeyKeys);
+        $this->assertContains('favorites.restaurant_id', $foreignKeyKeys);
+        $this->assertContains('messages.sender_id', $foreignKeyKeys);
+
         $indexed = DB::select(<<<'SQL'
             SELECT i.indrelid::regclass::text AS table_name, a.attname AS column_name
             FROM pg_index i
             JOIN pg_class t ON t.oid = i.indrelid
+            JOIN pg_class idx ON idx.oid = i.indexrelid
+            JOIN pg_am am ON am.oid = idx.relam
             JOIN pg_namespace n ON n.oid = t.relnamespace
             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = (i.indkey::smallint[])[0]
-            WHERE i.indisvalid AND n.nspname = 'public'
+            WHERE i.indisvalid AND n.nspname = 'public' AND am.amname = 'btree'
         SQL);
 
         $covered = [];
@@ -85,7 +102,7 @@ class RestaurantDatabaseIndexTest extends TestCase
 
         $missing = [];
         foreach ($foreignKeys as $row) {
-            if (! in_array($row->table_name, self::APPLICATION_TABLES, true)) {
+            if (in_array($row->table_name, self::NON_APPLICATION_TABLES, true)) {
                 continue;
             }
 
@@ -95,7 +112,7 @@ class RestaurantDatabaseIndexTest extends TestCase
             }
         }
 
-        $this->assertSame([], $missing, 'Clés étrangères sans index : '.implode(', ', $missing));
+        $this->assertSame([], $missing, 'Clés étrangères sans index btree : '.implode(', ', $missing));
     }
 
     /**

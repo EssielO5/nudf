@@ -22,7 +22,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `favorites.restaurant_id` et `messages.sender_id` (clés étrangères sans
   index côté référençant sous PostgreSQL).
 - Tests du budget SQL : liste à deux tailles de page, fiche, menu avec plats
-  supplémentaires (aucun N+1).
+  et catégories supplémentaires (aucun N+1).
 - Test de schéma des index de filtre et de toutes les clés étrangères des
   tables applicatives.
 - Tests de plafond `per_page`, de tri stable sur égalité de nom, de pagination
@@ -33,22 +33,32 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Modifié
 - Plafond de pagination centralisé dans `ListRestaurantsRequest`
   (`DEFAULT_PER_PAGE` 15, `MAX_PER_PAGE` 100) et utilisé par le contrôleur.
-- `ARCHITECTURE.md` §6.4 et `docs/annexes/endpoints-v1.md` documentent le
-  budget SQL et le rejet 422 de `per_page` hors plage.
+- `page` borné à 10 000 : une page énorme ou un OFFSET en débordement répond
+  422 au lieu de renvoyer la première page avec des métadonnées incohérentes.
+- `docs/annexes/endpoints-v1.md` documente le rejet 422 de `per_page` hors
+  plage ; le budget SQL reste documenté hors seuils opposables, dans
+  `docs/perf/database-queries-2026-11-22.md`.
 
 ### Vérifié
-- PHPUnit 76/76, 507 assertions ; Pint vert.
+- PHPUnit 78/78, 599 assertions ; Pint vert ; `pnpm check:ci`,
+  `pnpm check:ci:full` et `pnpm check:security` verts.
 - Compteurs SQL avant et après identiques : liste 2, fiche 3, menu 3.
-- p95 liste 295,6 ms sur une série de 20 appels ; deux séries voisines à
-  303,1 et 338,4 ms, contrôle `/up` à 276,7 ms : l'écart vient de l'hôte
-  Windows, pas d'une requête ajoutée. Aucun budget déplacé.
+- p95 applicatif sur disque conteneur : liste 30,3 à 31,6 ms sur trois séries
+  de 20 appels, fiche 32,3 ms, menu 33,6 ms, contrôle `/up` 8,7 ms. Budget de
+  300 ms tenu.
+- p95 sur le montage Windows : 295,6 à 338,4 ms, contrôle `/up` à 276,7 ms.
+  L'écart vient du montage hôte, pas d'une requête ajoutée. Aucun budget
+  déplacé.
 - Mesures complètes : `docs/perf/database-queries-2026-11-22.md`.
 
 ### Sécurité
 - `per_page` hors 1..100 : 422 `VALIDATION_FAILED`, jamais une page énorme.
 - Charges d'injection dans `price_range`, `is_verified` et `sort` : 422 sans
   `SQLSTATE` ni détail PostgreSQL ; filtre texte lié, zéro ligne.
-- Index partiels alignés sur `deleted_at IS NULL` ; aucune donnée exposée.
+- Index de filtre public partiel sur `deleted_at IS NULL` ; index de clés
+  étrangères complets, aucune donnée exposée.
+- Index créés en `CONCURRENTLY`, hors transaction, pour ne pas bloquer les
+  écritures lors d'un futur déploiement.
 
 ## [Non publié] : SEO et pagination publics (#46)
 

@@ -19,11 +19,16 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Migration
 {
+    /**
+     * CREATE INDEX CONCURRENTLY ne peut pas s'exécuter dans une transaction.
+     */
+    public $withinTransaction = false;
+
     public function up(): void
     {
-        DB::statement('CREATE INDEX idx_restaurants_price_range ON restaurants(price_range) WHERE deleted_at IS NULL');
-        DB::statement('CREATE INDEX idx_favorites_restaurant    ON favorites(restaurant_id)');
-        DB::statement('CREATE INDEX idx_messages_sender         ON messages(sender_id)');
+        DB::statement('CREATE INDEX CONCURRENTLY idx_restaurants_price_range ON restaurants(price_range) WHERE deleted_at IS NULL');
+        DB::statement('CREATE INDEX CONCURRENTLY idx_favorites_restaurant    ON favorites(restaurant_id)');
+        DB::statement('CREATE INDEX CONCURRENTLY idx_messages_sender         ON messages(sender_id)');
     }
 
     public function down(): void

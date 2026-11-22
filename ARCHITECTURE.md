@@ -174,9 +174,6 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
   fournit une mesure avant/après et une entrée `CHANGELOG.md`.
 - Les budgets existants restent la référence : navigation à chaud sous
   1500 ms, API p95 sous 300 ms sur 20 appels.
-- Budget de requêtes SQL des endpoints publics : liste 2, fiche 3, menu 3,
-  indépendamment de la taille de page et du menu
-  (`docs/perf/database-queries-2026-11-22.md`).
 - La revue bloque si la checklist n'est pas respectée ou si la mesure manque.
 
 ### 6.5 Indexation et métadonnées
