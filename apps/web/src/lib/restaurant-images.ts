@@ -39,11 +39,16 @@ export function restaurantImage(
   slug: string,
   cuisine: string | null = null,
 ): string {
-  return (
-    RESTAURANT_IMAGES[slug] ??
-    (cuisine !== null ? CUISINE_IMAGES[cuisine] : undefined) ??
-    FALLBACK_IMAGE
-  );
+  // `Object.hasOwn` évite les clés héritées du prototype (`constructor`,
+  // `__proto__`) qu'un slug public pourrait atteindre.
+  if (Object.hasOwn(RESTAURANT_IMAGES, slug)) {
+    return RESTAURANT_IMAGES[slug] ?? FALLBACK_IMAGE;
+  }
+  if (cuisine !== null && Object.hasOwn(CUISINE_IMAGES, cuisine)) {
+    return CUISINE_IMAGES[cuisine] ?? FALLBACK_IMAGE;
+  }
+
+  return FALLBACK_IMAGE;
 }
 
 export const RESTAURANT_IMAGE_CREDITS = [

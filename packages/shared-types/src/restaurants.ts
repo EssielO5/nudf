@@ -14,6 +14,26 @@ export const OpeningHoursSchema = z.record(
 );
 export type OpeningHours = z.infer<typeof OpeningHoursSchema>;
 
+/** Variante de fiche de la liste publique (#50). Liste fermée côté API. */
+export const RestaurantCardVariantSchema = z.enum([
+  "standard",
+  "featured",
+  "compact",
+]);
+export type RestaurantCardVariant = z.infer<
+  typeof RestaurantCardVariantSchema
+>;
+
+/** Variante de menu de la fiche publique (#50). Liste fermée côté API. */
+export const RestaurantMenuVariantSchema = z.enum([
+  "sections",
+  "columns",
+  "accordion",
+]);
+export type RestaurantMenuVariant = z.infer<
+  typeof RestaurantMenuVariantSchema
+>;
+
 export const RestaurantSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -37,6 +57,9 @@ export const RestaurantSchema = z.object({
   is_active: z.boolean(),
   /** Fiche du jeu de démonstration : notes et contacts fictifs (#49). */
   is_demo: z.boolean(),
+  /** Défauts sûrs : une API antérieure à #50 reste lisible par le web. */
+  card_variant: RestaurantCardVariantSchema.default("standard"),
+  menu_variant: RestaurantMenuVariantSchema.default("sections"),
   menu_updated_at: z.string().nullable(),
   freshness_days: z.number().nullable(),
   distance_m: z.number().optional(),

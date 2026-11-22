@@ -30,7 +30,7 @@ The product is not "another restaurant directory". Its mechanism is **freshness 
 
 ## Capabilities and Constraints
 
-**Available in v1:** geolocated restaurant list with distance, cuisine and price filters, sort, pagination; restaurant detail with hours, contact links, menu by category; public freshness badge and "menus à jour" filter; click tracking; restaurateur magic link to verify a menu and toggle dish availability; scheduled reminders.
+**Available in v1:** geolocated restaurant list with distance, cuisine and price filters, sort, pagination; three card layouts (standard, featured, compact) assigned deterministically to demo restaurants; restaurant detail with hours, contact links, and a menu in three layouts (sections, two columns, accordion); public freshness badge and "menus à jour" filter; click tracking; restaurateur magic link to verify a menu and toggle dish availability; scheduled reminders. Variants are editorial demo assignments, not a restaurateur setting.
 
 **Not in v1:** client accounts, cart, ordering, payment, reviews, favourites, real-time messaging, delivery, admin back-office, English UI, native apps (ADR-012). Do not design screens that imply these exist.
 
@@ -44,7 +44,7 @@ The product is not "another restaurant directory". Its mechanism is **freshness 
 
 ## Evidence on Hand
 
-- 12 seeded Cotonou restaurants with credible names, cuisines, prices, hours, menus and short descriptions in FCFA.
+- 50 seeded demo restaurants across Cotonou, Abomey-Calavi, Ouidah and Porto-Novo, with credible names, cuisines, prices, hours, menus and short descriptions in FCFA.
 - Ratings are seeded demo data, not real reviews. Do not present them as verified testimonials.
 - **No real photographs.** The current UI uses 12 Unsplash demo photos, credited in `public/images/CREDITS.md`; they must be replaced by real restaurant photos. Never use Deliveroo/Uber Eats assets.
 - No real restaurateur testimonials, press or case studies. Do not invent them.

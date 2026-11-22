@@ -24,7 +24,7 @@ export function FreshnessBadge({
         "inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs font-bold",
         days <= 7
           ? "bg-primary text-primary-foreground"
-          : "border border-secondary/40 bg-secondary/10 text-secondary",
+          : "border border-secondary/40 bg-secondary/5 text-secondary",
       )}
     >
       <span
@@ -52,14 +52,18 @@ export function FreshnessMeter({
   days,
   label,
 }: FreshnessMeterProps): React.JSX.Element {
+  const t = useTranslations("Restaurants");
   const level =
     days === null ? 0 : days <= 7 ? 3 : days <= 30 ? 2 : 1;
+  const resolvedLabel =
+    label ??
+    (days === null ? t("freshness_none") : t("freshness", { count: days }));
 
   return (
     <div
       data-testid="freshness-meter"
       role="img"
-      aria-label={label ?? "Fraîcheur du menu"}
+      aria-label={resolvedLabel}
       className="grid grid-cols-3 gap-1"
     >
       {[0, 1, 2].map((index) => {

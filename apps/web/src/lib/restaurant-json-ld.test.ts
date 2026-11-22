@@ -35,6 +35,8 @@ function restaurant(overrides: Partial<Restaurant> = {}): Restaurant {
     is_verified: true,
     is_active: true,
     is_demo: true,
+    card_variant: "standard",
+    menu_variant: "sections",
     menu_updated_at: "2026-11-20T10:00:00.000000Z",
     freshness_days: 2,
     ...overrides,

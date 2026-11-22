@@ -167,6 +167,10 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
 - Pas de nouvelle dépendance client lourde sans mesure du bundle et
   justification en revue.
 - Pas d'import de code serveur dans un composant client.
+- Les variantes de fiche et de menu (#50) sont des composants serveur : aucun
+  JavaScript client, aucune image ni requête supplémentaires. `priority` reste
+  limité aux trois premières cartes, même quand la carte mise en avant occupe
+  deux colonnes.
 
 ### 6.4 Preuve
 

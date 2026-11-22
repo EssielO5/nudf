@@ -53,6 +53,12 @@ fiches du jeu de démonstration. Les notes de ces fiches sont fictives ; elles
 ne doivent jamais alimenter un `aggregateRating` JSON-LD. Le champ est additif
 et ne change aucun filtre public.
 
+L'objet `restaurant` expose aussi, depuis #50, `card_variant`
+(`standard|featured|compact`) et `menu_variant` (`sections|columns|accordion`).
+Ces valeurs sont contrôlées par une liste fermée en base. Elles choisissent une
+mise en page côté web et ne changent ni le tri, ni les filtres, ni le contenu
+du menu public.
+
 Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
 `/restaurants/nearby` est **fusionnée** dans `/restaurants` (geo optionnelle) ; le
 menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits en

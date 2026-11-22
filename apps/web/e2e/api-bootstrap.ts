@@ -23,6 +23,74 @@ export function repoRoot(): string {
   }
 }
 
+/** Attente synchrone bornée : le helper reste utilisable en `beforeEach`. */
+function sleepSync(milliseconds: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+/**
+ * Commande Docker répétée tant que le conteneur API n'est pas prêt. Un scénario
+ * e2e simule une panne réseau en arrêtant l'API (`restaurateur.spec.ts`) :
+ * les tests voisins doivent attendre son redémarrage, pas échouer sans rapport.
+ */
+function apiContainerIsRunning(): boolean {
+  try {
+    const output = execFileSync(
+      "docker",
+      ["compose", "ps", "--format", "json", "api"],
+      { cwd: repoRoot(), encoding: "utf8" },
+    ).trim();
+
+    if (output === "") {
+      return false;
+    }
+
+    const parsed = JSON.parse(output) as
+      | { State?: string }
+      | Array<{ State?: string }>;
+    const services = Array.isArray(parsed) ? parsed : [parsed];
+
+    return services.some((service) => service.State === "running");
+  } catch {
+    return false;
+  }
+}
+
+function execDockerWithRetry(args: string[]): string {
+  let lastError: unknown = null;
+  let failuresWhileRunning = 0;
+
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (!apiContainerIsRunning()) {
+      sleepSync(500);
+      continue;
+    }
+
+    try {
+      return execFileSync("docker", args, {
+        cwd: repoRoot(),
+        encoding: "utf8",
+      });
+    } catch (error: unknown) {
+      // Un conteneur peut être "running" quelques dixièmes de seconde avant
+      // d'accepter `exec` au redémarrage. On laisse passer cette fenêtre,
+      // puis on rend l'erreur réelle : un défaut de commande ne doit pas être
+      // masqué par une attente sans fin.
+      lastError = error;
+      failuresWhileRunning += 1;
+      if (failuresWhileRunning > 5) {
+        throw error;
+      }
+      sleepSync(500);
+    }
+  }
+
+  throw (
+    lastError ??
+    new Error("Conteneur API indisponible pour une commande Docker e2e.")
+  );
+}
+
 /**
  * Purge le cache applicatif Laravel et, avec lui, le quota du throttle API
  * partagé par tous les fetches SSR du serveur Next (60 req/min par IP).
@@ -30,12 +98,32 @@ export function repoRoot(): string {
  * l assertion suivante.
  */
 export function clearApiCache(): void {
-  execFileSync(
-    "docker",
-    ["compose", "exec", "-T", "api", "php", "artisan", "cache:clear"],
-    {
-      cwd: repoRoot(),
-      encoding: "utf8",
-    },
-  );
+  execDockerWithRetry([
+    "compose",
+    "exec",
+    "-T",
+    "api",
+    "php",
+    "artisan",
+    "cache:clear",
+  ]);
+}
+
+/**
+ * Exécute une expression PHP dans l'API locale, sans prompt. Réservé aux
+ * scénarios e2e qui doivent prouver un cas limite (XSS, contenu trop long) :
+ * la spec restaure toujours la donnée initiale dans un `finally`.
+ */
+export function runApiTinker(expression: string): string {
+  return execDockerWithRetry([
+    "compose",
+    "exec",
+    "-T",
+    "api",
+    "php",
+    "artisan",
+    "tinker",
+    "--execute",
+    expression,
+  ]).trim();
 }

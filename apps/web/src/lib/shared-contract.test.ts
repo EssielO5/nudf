@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   OpeningHoursSchema,
   RestaurantListResponseSchema,
+  RestaurantSchema,
 } from "@nudf/shared-types";
 
 /**
@@ -21,5 +22,14 @@ describe("contrat partagé zod 4", () => {
 
   it("refuse une réponse de liste sans méta de pagination", () => {
     expect(() => RestaurantListResponseSchema.parse({ data: [] })).toThrow();
+  });
+
+  it("applique les variantes sûres quand une ancienne API les omet", () => {
+    expect(RestaurantSchema.shape.card_variant.parse(undefined)).toBe(
+      "standard",
+    );
+    expect(RestaurantSchema.shape.menu_variant.parse(undefined)).toBe(
+      "sections",
+    );
   });
 });

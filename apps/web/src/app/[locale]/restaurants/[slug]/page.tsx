@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Star } from "lucide-react";
 import { ApiClientError } from "@/lib/api-client";
-import { formatDistance, formatPriceFcfa, priceRangeLabel } from "@/lib/format";
+import { formatDistance, priceRangeLabel } from "@/lib/format";
 import {
   buildRestaurantJsonLd,
   serializeJsonLd,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/restaurants";
 import { ContactLinks } from "@/components/contact-links";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { RestaurantMenu } from "@/components/menu";
 import { RestaurantVisual } from "@/components/restaurant-visual";
 
 interface RestaurantPageProps {
@@ -169,75 +170,10 @@ export default async function RestaurantPage({
 
       <div className="container grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="order-1 min-w-0 lg:order-1">
-          <nav
-            aria-label={t("menu_title")}
-            className="sticky top-16 z-10 -mx-1 mb-5 overflow-x-auto border-b border-border bg-background/95 py-2 backdrop-blur"
-          >
-            <ul className="flex gap-2">
-              {menu.categories.map(({ category }) => (
-                <li key={category.id} className="shrink-0">
-                  <a
-                    href={`#cat-${category.id}`}
-                    className="inline-block whitespace-nowrap border border-border px-3 py-1.5 text-sm font-semibold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-                  >
-                    {category.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <section aria-label={t("menu_title")}>
-            <h2 className="mb-4 font-display text-3xl font-bold">
-              {t("menu_title")}
-            </h2>
-            <div className="flex flex-col gap-7">
-              {menu.categories.map(({ category, dishes }) => (
-                <div
-                  key={category.id}
-                  id={`cat-${category.id}`}
-                  className="scroll-mt-32"
-                >
-                  <h3 className="mb-2 font-display text-xl font-bold">
-                    {category.name}
-                  </h3>
-                  <ul className="flex flex-col border-t border-border">
-                    {dishes.map((dish) => (
-                      <li
-                        key={dish.id}
-                        className={
-                          dish.is_available
-                            ? "border-b border-border py-4"
-                            : "border-b border-border py-4 opacity-60"
-                        }
-                      >
-                        <div className="flex items-baseline justify-between gap-4">
-                          <p className="font-display text-lg font-bold leading-tight">
-                            {dish.name}
-                          </p>
-                          <p className="shrink-0 text-sm font-bold">
-                            {formatPriceFcfa(dish.price)}
-                          </p>
-                        </div>
-                        {dish.description !== null ? (
-                          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                            {dish.description}
-                          </p>
-                        ) : null}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {dish.is_available ? "" : `${t("unavailable")} · `}
-                          {dish.ingredients.join(", ")}
-                          {dish.preparation_time !== null
-                            ? ` · ${dish.preparation_time} min`
-                            : ""}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
+          <RestaurantMenu
+            menu={menu}
+            variant={restaurant.menu_variant}
+          />
         </div>
 
         <aside className="order-2 flex flex-col gap-4 lg:order-2">

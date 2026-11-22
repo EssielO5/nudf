@@ -164,6 +164,33 @@ npx -y lighthouse@13.5.0 http://localhost:3000/fr/restaurants --locale=fr-FR --o
 
 ---
 
+## Liste et fiches : variantes (#50)
+
+Chaque restaurant de démonstration porte deux champs lus depuis l'API :
+`card_variant` (`standard`, `featured`, `compact`) et `menu_variant`
+(`sections`, `columns`, `accordion`). Le seeder les assigne de façon
+déterministe ; aucun choix n'est exposé au visiteur ni au restaurateur.
+
+- **Cartes** : `src/components/restaurant-cards/` mappe la variante vers un
+  composant serveur. `standard` reprend la carte historique, `featured` occupe
+  deux colonnes et met la description réelle en avant, `compact` propose une
+  ligne dense avec vignette. La page de liste importe le dispatcher
+  `RestaurantCard` depuis ce module.
+- **Menus** : `src/components/menu/` mappe la variante vers un rendu. Les
+  sections et les deux colonnes partagent l'accès rapide aux catégories ;
+  l'accordéon utilise des `<details>` natifs, donc clavier et état sans
+  JavaScript client.
+- **Performance** : aucune variante n'ajoute de requête, d'image ou de poids
+  client. `priority` reste réservé aux trois premières cartes, y compris quand
+  une carte mise en avant occupe deux colonnes.
+- **Sécurité** : les noms, descriptions et ingrédients sont rendus comme du
+  texte par React. Les photos viennent du mapping local
+  `restaurant-images.ts`, jamais d'une URL fournie par l'API.
+- **Tests** : `e2e/restaurant-variants.spec.ts` couvre chaque variante, le
+  clavier, le mobile à 360 px, une balise HTML échappée et un contenu long.
+
+---
+
 ## Écran restaurateur
 
 `src/app/[locale]/r/[slug]/page.tsx` ouvre l'espace du Restaurateur depuis le

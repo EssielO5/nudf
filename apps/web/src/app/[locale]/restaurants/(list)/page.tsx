@@ -15,7 +15,7 @@ import {
 } from "@/lib/seo";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
-import { RestaurantCard } from "@/components/restaurant-card";
+import { RestaurantCard } from "@/components/restaurant-cards";
 import { RestaurantFilters } from "@/components/restaurant-filters";
 
 interface RestaurantsPageProps {

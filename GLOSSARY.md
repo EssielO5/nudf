@@ -26,6 +26,19 @@ Personne de l'équipe Nùdutin qui valide les restaurants, traite les
 remboursements et consulte les journaux. Pas d'inscription publique.
 _Avoid_: Super-admin, opérateur
 
+## Catalogue
+
+**Variante de fiche**:
+Mise en page d'un restaurant dans la liste publique : `standard`, `featured`
+(mise en avant) ou `compact`. Elle est assignée par le seeder de démonstration,
+jamais choisie par le visiteur.
+_Avoid_: Thème, gabarit
+
+**Variante de menu**:
+Mise en page du menu d'une fiche publique : `sections`, `columns` (deux
+colonnes) ou `accordion`. Le contenu et l'ordre des plats ne changent pas.
+_Avoid_: Modèle de menu, layout
+
 ## Commande
 
 **Panier**:

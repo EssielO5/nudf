@@ -49,6 +49,8 @@ function restaurant(
     is_verified: true,
     is_active: true,
     is_demo: true,
+    card_variant: "standard",
+    menu_variant: "sections",
     menu_updated_at: null,
     freshness_days: 1,
     ...overrides,

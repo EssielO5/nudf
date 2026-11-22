@@ -6,6 +6,11 @@ import { defineConfig } from "vitest/config";
  * sans DOM ni serveur. L'alias reprend celui du tsconfig (`@/*` -> `src/*`).
  */
 export default defineConfig({
+  // Les composants serveur sont compilés par Next en runtime JSX automatique ;
+  // Vitest doit suivre la même transformation pour les rendre en test (#50).
+  esbuild: {
+    jsx: "automatic",
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

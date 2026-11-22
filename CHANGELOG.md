@@ -15,6 +15,68 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Variantes de menus et mises en page (#50)
+
+### Ajouté
+- Deux champs additifs `restaurants.card_variant`
+  (`standard|featured|compact`) et `restaurants.menu_variant`
+  (`sections|columns|accordion`), avec valeurs par défaut et contraintes
+  `CHECK` en base.
+- Exposition des deux champs dans l'API publique et dans les schémas Zod
+  partagés.
+- Trois variantes de fiche (standard, mise en avant, compacte) et trois
+  variantes de menu (sections, deux colonnes, accordéon), en composants
+  serveur, sans JavaScript client ni requête supplémentaire.
+- Assignation déterministe des variantes par `RestaurantSeeder` : cycle de
+  trois cartes et blocs de trois menus, soit les neuf combinaisons sur chaque
+  groupe de neuf fiches de démonstration.
+- Tests Vitest du mapping fermé et de l'échappement HTML, tests PHPUnit du
+  contrat, du seed déterministe et des contraintes de liste fermée, tests
+  Playwright par variante, clavier, mobile 360 px, mouvement réduit, XSS et
+  contenu long.
+- Documentation : `DECISIONS/ADR-023-supersede-004-variantes-visuelles.md`,
+  `ARCHITECTURE.md` §6.3, `GLOSSARY.md`, `docs/annexes/endpoints-v1.md`,
+  `apps/web/PRODUCT.md` et `apps/web/README.md`.
+
+### Modifié
+- `FreshnessBadge` : fond `secondary/5` pour porter le contraste au seuil
+  WCAG AA de 4,5:1 sur le texte secondaire.
+- `RestaurantCard` devient un dispatcher ; la carte standard reste le repli.
+- Les fixtures Playwright sont alignées sur le seed de 50 restaurants :
+  filtre cuisine pour la fiche historique, plafond web de `per_page`, nombre
+  de pages lu depuis l'API.
+
+### Sécurité
+- Les noms, descriptions et ingrédients publics restent rendus comme du texte
+  par React ; aucun `dangerouslySetInnerHTML` dans le chemin des variantes.
+- Les photos viennent du mapping local `restaurant-images.ts`, jamais d'une
+  URL fournie par l'API ; un slug ou une cuisine inconnus retombent sur le
+  visuel générique.
+- Les valeurs de variantes sont refusées hors liste fermée par la base ; un
+  test PHPUnit vérifie le rejet d'une valeur inconnue.
+- Tests négatifs verts : balise HTML échappée, image sans source valide,
+  contenu très long sans débordement horizontal.
+- `pnpm check:security` vert, aucun secret détecté.
+
+### Vérifié
+- PHPUnit : 100/100, 1 384 assertions sur les fichiers de test existants.
+- Vitest : 93/93.
+- Playwright : 16/16 sur le fichier variantes. Dernier run complet : 68/69,
+  l'unique échec étant la course sur l'arrêt API, corrigée puis rejouée
+  isolément ; le run complet final a été interrompu à la demande du
+  propriétaire.
+- `pnpm check:ci` et `pnpm check:security` verts.
+- Revue design `impeccable` : contexte du produit, détecteur mécanique sans
+  finding, captures desktop 1440 px et mobile 360 px des trois variantes.
+- CLS : 0 sur la liste et les trois variantes de fiche.
+- Lighthouse mobile (build production, optimiseur d'images préchauffé).
+  Avant #50 : liste 93, fiche 90. Après : liste 94, fiche sections 91,
+  fiche deux colonnes 90, fiche accordéon 90 ; accessibilité, bonnes
+  pratiques et SEO à 100 ; LCP 3,1 à 3,4 s ; CLS 0.
+  La mesure isolée varie de quelques points avec la charge de la machine ;
+  le protocole est un build de production servi par `next start`, une
+  exécution Lighthouse par page.
+
 ## [Non publié] : Données de démonstration 50 restaurants (#49)
 
 ### Ajouté

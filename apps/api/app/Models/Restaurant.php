@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\RestaurantCardVariant;
+use App\Enums\RestaurantMenuVariant;
 use Database\Factories\RestaurantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +43,8 @@ class Restaurant extends Model
             'is_verified' => 'boolean',
             'is_active' => 'boolean',
             'is_demo' => 'boolean',
+            'card_variant' => RestaurantCardVariant::class,
+            'menu_variant' => RestaurantMenuVariant::class,
             'rating_average' => 'float',
             'rating_count' => 'integer',
             'menu_updated_at' => 'datetime',

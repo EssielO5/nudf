@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\RestaurantCardVariant;
+use App\Enums\RestaurantMenuVariant;
 use App\Models\Restaurant;
 use App\Models\User;
 use Database\Seeders\Concerns\RefusesNonLocalEnvironment;
@@ -15,6 +17,31 @@ class RestaurantSeeder extends Seeder
 
     /** Nombre de fiches du jeu de démonstration (#49). */
     public const DEMO_RESTAURANT_COUNT = 50;
+
+    /**
+     * Variantes visuelles (#50). L'ordre est contractuel : PHPUnit verrouille
+     * ce cycle, les tests e2e retrouvent les variantes via l'API. Jamais de
+     * tirage aléatoire.
+     *
+     * @var list<RestaurantCardVariant>
+     */
+    private const CARD_VARIANTS = [
+        RestaurantCardVariant::Standard,
+        RestaurantCardVariant::Featured,
+        RestaurantCardVariant::Compact,
+    ];
+
+    /**
+     * Les menus changent par blocs de trois fiches : chaque groupe de neuf
+     * restaurants couvre les neuf combinaisons carte x menu.
+     *
+     * @var list<RestaurantMenuVariant>
+     */
+    private const MENU_VARIANTS = [
+        RestaurantMenuVariant::Sections,
+        RestaurantMenuVariant::Columns,
+        RestaurantMenuVariant::Accordion,
+    ];
 
     /**
      * Modèles d'horaires (ADR-004 §4). Les clés sont les jours en français.
@@ -108,6 +135,8 @@ class RestaurantSeeder extends Seeder
                 'is_verified' => $data['verified'],
                 'is_active' => true,
                 'is_demo' => true,
+                'card_variant' => self::CARD_VARIANTS[$index % count(self::CARD_VARIANTS)]->value,
+                'menu_variant' => self::MENU_VARIANTS[intdiv($index, count(self::CARD_VARIANTS)) % count(self::MENU_VARIANTS)]->value,
                 'rating_average' => $data['rating'],
                 'rating_count' => $data['rating_count'],
                 'menu_updated_at' => $data['stale_days'] === null
