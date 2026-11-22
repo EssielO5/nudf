@@ -81,8 +81,9 @@ class RestaurantController extends Controller
         // requêtes identiques, ce qui casse pagination et indexation.
         $query->orderBy('restaurants.id');
 
+        // Plafond validé en amont (ListRestaurantsRequest) : 1..100, défaut 15.
         $restaurants = $query
-            ->paginate((int) $request->input('per_page', 15))
+            ->paginate($request->integer('per_page', ListRestaurantsRequest::DEFAULT_PER_PAGE))
             ->appends($request->query());
 
         return response()->json([

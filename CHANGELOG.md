@@ -15,6 +15,41 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Base de données et budget de requêtes (#47)
+
+### Ajouté
+- Index additifs du socle public : `restaurants.price_range`,
+  `favorites.restaurant_id` et `messages.sender_id` (clés étrangères sans
+  index côté référençant sous PostgreSQL).
+- Tests du budget SQL : liste à deux tailles de page, fiche, menu avec plats
+  supplémentaires (aucun N+1).
+- Test de schéma des index de filtre et de toutes les clés étrangères des
+  tables applicatives.
+- Tests de plafond `per_page`, de tri stable sur égalité de nom, de pagination
+  page par page et d'injection dans les filtres, sans fuite SQL.
+- `docs/perf/database-queries-2026-11-22.md` : protocole, budget de requêtes,
+  index et séries p95.
+
+### Modifié
+- Plafond de pagination centralisé dans `ListRestaurantsRequest`
+  (`DEFAULT_PER_PAGE` 15, `MAX_PER_PAGE` 100) et utilisé par le contrôleur.
+- `ARCHITECTURE.md` §6.4 et `docs/annexes/endpoints-v1.md` documentent le
+  budget SQL et le rejet 422 de `per_page` hors plage.
+
+### Vérifié
+- PHPUnit 76/76, 507 assertions ; Pint vert.
+- Compteurs SQL avant et après identiques : liste 2, fiche 3, menu 3.
+- p95 liste 295,6 ms sur une série de 20 appels ; deux séries voisines à
+  303,1 et 338,4 ms, contrôle `/up` à 276,7 ms : l'écart vient de l'hôte
+  Windows, pas d'une requête ajoutée. Aucun budget déplacé.
+- Mesures complètes : `docs/perf/database-queries-2026-11-22.md`.
+
+### Sécurité
+- `per_page` hors 1..100 : 422 `VALIDATION_FAILED`, jamais une page énorme.
+- Charges d'injection dans `price_range`, `is_verified` et `sort` : 422 sans
+  `SQLSTATE` ni détail PostgreSQL ; filtre texte lié, zéro ligne.
+- Index partiels alignés sur `deleted_at IS NULL` ; aucune donnée exposée.
+
 ## [Non publié] : SEO et pagination publics (#46)
 
 ### Ajouté

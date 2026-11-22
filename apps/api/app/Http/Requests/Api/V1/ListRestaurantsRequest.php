@@ -8,6 +8,10 @@ use Illuminate\Validation\Rule;
 
 class ListRestaurantsRequest extends FormRequest
 {
+    public const DEFAULT_PER_PAGE = 15;
+
+    public const MAX_PER_PAGE = 100;
+
     public function authorize(): bool
     {
         return true;
@@ -68,7 +72,7 @@ class ListRestaurantsRequest extends FormRequest
                 },
             ],
             'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
         ];
     }
 }
