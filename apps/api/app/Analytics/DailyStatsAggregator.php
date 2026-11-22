@@ -100,12 +100,12 @@ final class DailyStatsAggregator
             )
             GROUP BY created.restaurant_id
             SQL, [
-                AnalyticsEventType::OrderCreated->value,
-                $start,
-                $end,
-                AnalyticsEventType::OrderStatusChanged->value,
-                ...self::TERMINAL_ORDER_STATUSES,
-            ]);
+            AnalyticsEventType::OrderCreated->value,
+            $start,
+            $end,
+            AnalyticsEventType::OrderStatusChanged->value,
+            ...self::TERMINAL_ORDER_STATUSES,
+        ]);
 
         // Le revenu suit les paiements du jour de création, sans regarder le
         // statut de la commande : une annulation seule ne rembourse rien.
@@ -134,14 +134,14 @@ final class DailyStatsAggregator
              AND payments.subject_id = created.subject_id
             GROUP BY created.restaurant_id
             SQL, [
-                AnalyticsEventType::OrderCreated->value,
-                $start,
-                $end,
-                AnalyticsEventType::PaymentSucceeded->value,
-                AnalyticsEventType::PaymentRefunded->value,
-                AnalyticsEventType::PaymentSucceeded->value,
-                AnalyticsEventType::PaymentRefunded->value,
-            ]);
+            AnalyticsEventType::OrderCreated->value,
+            $start,
+            $end,
+            AnalyticsEventType::PaymentSucceeded->value,
+            AnalyticsEventType::PaymentRefunded->value,
+            AnalyticsEventType::PaymentSucceeded->value,
+            AnalyticsEventType::PaymentRefunded->value,
+        ]);
 
         $ordersByRestaurant = collect($orders)
             ->keyBy(static fn (object $row): int => (int) $row->restaurant_id);
@@ -206,5 +206,4 @@ final class DailyStatsAggregator
     {
         return (string) config('analytics.timezone', 'Africa/Porto-Novo');
     }
-
 }
