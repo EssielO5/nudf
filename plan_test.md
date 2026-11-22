@@ -1,17 +1,11 @@
 # Plan d'exécution Nùdutin - P0 → P1 → P2
 
-> **Statut : plan historique. Les phases 0 à 2 sont livrées (MVP local
-> `v0.4.0-mvp-local`) ; la suite vit dans GitHub Issues (#45 et suivantes).
-> Les étapes ci-dessous restent un journal d'exécution, pas l'état courant.**
+> **Statut : plan historique. Le MVP local est livré et tagué
+> `v0.4.0-mvp-local` ; les phases 0 à 2 ci-dessous restent un journal
+> d'exécution, pas l'état courant. Le chantier MVP transactionnel est cadré par
+> ADR-017 à ADR-022 et la suite vit dans GitHub Issues (#45 et suivantes).**
 > Créé : 2026-09-30. Propriétaire : Russ.
-> Document de référence : `analyse_russ_v1.md` (audit + recherches + directives).
->
-> **Mise à jour 2026-11-22** : le MVP local est livré et tagué
-> `v0.4.0-mvp-local`. Le chantier **MVP transactionnel** est cadré par
-> ADR-017 à ADR-022 (comptes, back-office, panier, commande, paiement,
-> abonnement, observabilité, sécurité). Les phases 0 à 2 ci-dessous restent
-> l'historique. Les nouveaux lots seront créés dans GitHub Issues après la
-> spec et les tickets.
+> Document de référence : `analyse_russ_v1.md` (audit historique, recherches et directives).
 
 ## Décisions actées (2026-09-30)
 

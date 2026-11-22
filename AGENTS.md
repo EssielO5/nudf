@@ -15,7 +15,7 @@
 nudf/                          Monorepo Turborepo + pnpm (ADR-006)
 ├── apps/web/                  Next.js 15.5 (App Router) + PWA - discovery + menus
 ├── apps/api/                  Laravel 12, API pure JSON (pas de Blade/Vite) - ADR-003
-├── packages/shared-types/     Types TS partagés (générés depuis l'API, cf. plan Phase 1)
+├── packages/shared-types/     Types TS + schémas Zod synchronisés avec le contrat API v1 (génération automatique prévue)
 ├── docs/annexes/              Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1
 ├── docs/security-checklist.md Checklist sécurité opposable (ADR-022)
 ├── docs/research/             Recherches sourcées (paiements, hébergement, monitoring)

@@ -1,7 +1,7 @@
-# TRASH - résidus et outils installés sur la machine
+# TRASH - résidus de la machine et du dépôt
 
 > Dernière mise à jour : **2026-11-22**
-> But : garder une trace de tout ce qui a été installé ou laissé hors du code applicatif, avec la commande de suppression. Cocher / supprimer la ligne quand c'est fait.
+> But : garder une trace des installations hors code, des fichiers générés ou laissés de côté, et des nettoyages du dépôt, avec la commande de suppression ou la justification. Cocher / supprimer la ligne quand c'est fait.
 
 ## Légende
 
@@ -33,6 +33,9 @@
   `package.json`, `check-ci.mjs`, les hooks ou les tests : aucun script mort.
 - Doublons : `.gitignore` uniquement (nettoyé). Les deux `.php-version` (racine
   et `apps/api`) ont des portées distinctes documentées et sont conservés.
+- Dépendance `zustand` : conservée par ADR-003 alors que son store a été
+  supprimé. Aucun consommateur actuel ; à rebrancher ou retirer par ADR lors
+  du state global du back-office.
 
 Conservé après vérification : les 27 ADR, les migrations actives et de roadmap,
 les preuves `docs/perf/`, les recherches `docs/research/`, les 13 photos de

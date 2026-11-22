@@ -13,6 +13,10 @@
 
 ## §1 - Incohérences et bugs vérifiés (avec preuves)
 
+> Les noms de fichiers et les états ci-dessous reflètent l'audit du 2026-09-30.
+> Certains fichiers cités ont été supprimés ou renommés depuis ; le §1 est
+> soldé et conservé comme preuve historique.
+
 ### A. Bloquants / cassants
 
 1. **Pas de `package.json` racine, `turbo` absent partout.**

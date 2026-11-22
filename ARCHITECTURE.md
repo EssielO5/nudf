@@ -92,7 +92,8 @@ a été supprimé au lot 0-C après validation : les migrations sont la seule v�
 Règles d'évolution (rappel `AGENTS.md`) : migrations **additives uniquement** ·
 index sur chaque FK · `timestamps` + soft delete partout · montants en centimes ·
 géoloc utilisateur jamais persistée (ADR-002) · tout changement structurel = nouvel ADR.
-Types `packages/shared-types` générés depuis l'API (une seule vérité de contrat).
+Types et schémas Zod de `packages/shared-types` synchronisés avec le contrat
+API v1 ; génération automatique prévue (une seule vérité de contrat).
 
 Règles commandes et paiements : prix et total recalculés côté serveur ·
 instantané du nom et du prix dans `order_items` · référence marchande unique ·

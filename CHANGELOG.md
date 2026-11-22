@@ -56,32 +56,23 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ## [Non publié] : Hygiène du dépôt (#51)
 
 ### Supprimé
-- `apps/api/public/favicon.ico` : fichier vide du squelette Laravel, sans
-  référence (API pure JSON, aucune vue Blade).
-- `apps/api/tests/Unit/ExampleTest.php` : test factice `assertTrue(true)`,
-  sans contrat ni valeur. Le dossier `tests/Unit` reste suivi par un
-  `.gitkeep` et la suite `Unit` reste branchée dans `phpunit.xml` : un futur
-  test unitaire sera bien exécuté.
-- `apps/web/src/stores/use-ui-store.ts` : store Zustand jamais importé
-  (aucune sidebar ni thème dans l'interface). La dépendance reste prévue par
-  ADR-003.
+- Trois résidus prouvés morts : `apps/api/public/favicon.ico` (fichier vide),
+  `apps/api/tests/Unit/ExampleTest.php` (test factice) et
+  `apps/web/src/stores/use-ui-store.ts` (store Zustand jamais importé).
+  Détail et justification dans `TRASH.md` (§ Nettoyage du dépôt).
 
 ### Modifié
-- `apps/api/tests/Feature/ExampleTest.php` renommé
-  `RootEndpointTest.php` : la sonde `/` est conservée avec un nom explicite et
-  des assertions sur le JSON renvoyé.
-- `.gitignore` : doublons retirés (Node, `coverage`, `.next`, `.turbo`, logs,
-  environnements) sans retirer la couverture des artefacts générés.
+- Test de la sonde `/` renommé `RootEndpointTest` ; suite `Unit` conservée
+  avec `tests/Unit/.gitkeep` pour qu'un futur test soit bien exécuté.
+- `.gitignore` dédoublonné, y compris le bloc environnements.
 - `apps/api/.gitattributes` : références `export-ignore` mortes retirées.
-- `apps/api/README.md`, `apps/web/README.md`, `packages/README.md` :
-  affirmations obsolètes corrigées (nombre de modèles, dossiers Policies et
-  Events absents, `schema-v1.sql` supprimé, icônes PWA présentes, types
-  partagés manuels).
-- `analyse_russ_v1.md` et `plan_test.md` : statut historique explicite, §1 de
-  l'audit soldé.
-- `AGENTS.md`, `README.md` : statut historique propagé pour l'audit et le plan.
-- `.github/workflows/ci.yml` : commentaire aligné sur le déclenchement manuel.
-- `TRASH.md` : état réel au 2026-11-22, journal du nettoyage et caches locaux.
+- `.github/workflows/ci.yml` : commentaire aligné sur le déclenchement manuel
+  et référence à la Charte remplacée par `AGENTS.md`.
+- Documentation alignée : README API/web/packages corrigés, types partagés
+  décrits comme synchronisés avec le contrat API, statut historique propagé
+  dans `AGENTS.md`, `README.md`, `analyse_russ_v1.md` et `plan_test.md`.
+- `TRASH.md` restructuré comme registre machine et dépôt, avec inventaire et
+  caches locaux.
 
 ### Vérifié
 - Aucune référence active aux fichiers supprimés (code, docs, tests).
