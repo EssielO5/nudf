@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   OpeningHoursSchema,
   RestaurantListResponseSchema,
+  RestaurantStatsResponseSchema,
 } from "@nudf/shared-types";
 
 /**
@@ -21,5 +22,35 @@ describe("contrat partagé zod 4", () => {
 
   it("refuse une réponse de liste sans méta de pagination", () => {
     expect(() => RestaurantListResponseSchema.parse({ data: [] })).toThrow();
+  });
+
+  it("valide les statistiques restaurateur et refuse un revenu négatif", () => {
+    const payload = {
+      restaurant: { id: 1, name: "Le Palais Béninois", slug: "le-palais-beninois" },
+      period: "7d",
+      from: "2026-11-16",
+      to: "2026-11-22",
+      currency: "XOF",
+      totals: { views: 2, clicks: 1, orders: 1, revenue: 2500 },
+      daily: [
+        {
+          date: "2026-11-22",
+          views: 2,
+          clicks: 1,
+          orders: 1,
+          revenue: 2500,
+        },
+      ],
+    };
+
+    expect(RestaurantStatsResponseSchema.parse(payload).totals.revenue).toBe(
+      2500,
+    );
+    expect(() =>
+      RestaurantStatsResponseSchema.parse({
+        ...payload,
+        totals: { ...payload.totals, revenue: -1 },
+      }),
+    ).toThrow();
   });
 });

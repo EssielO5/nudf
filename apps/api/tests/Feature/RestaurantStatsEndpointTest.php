@@ -1,0 +1,218 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CleansAnalyticsFixtures;
+use Tests\Concerns\SeedsTestDatabase;
+use Tests\TestCase;
+
+/**
+ * Statistiques restaurateur (ticket #48, TDD : ecrits AVANT le code).
+ *
+ * Isolation stricte : un restaurateur ne lit que son restaurant, un client ou
+ * un visiteur ne lit rien. Contrat : docs/annexes/endpoints-v1.md.
+ */
+class RestaurantStatsEndpointTest extends TestCase
+{
+    use CleansAnalyticsFixtures;
+    use SeedsTestDatabase;
+
+    private Restaurant $restaurant;
+
+    private Restaurant $otherRestaurant;
+
+    private User $owner;
+
+    private User $otherOwner;
+
+    private User $client;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->migrateAndSeedOnce();
+
+        $this->owner = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'restaurant']),
+        );
+        $this->otherOwner = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'restaurant']),
+        );
+        $this->client = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'client']),
+        );
+        $this->admin = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'admin']),
+        );
+
+        $this->restaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->owner->id,
+                'slug' => Str::slug('stats-'.Str::random(10)),
+            ]),
+        );
+
+        $this->otherRestaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->otherOwner->id,
+                'slug' => Str::slug('other-'.Str::random(10)),
+            ]),
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cleanUpAnalyticsFixtures();
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_stats_require_authentication(): void
+    {
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'AUTH_UNAUTHENTICATED');
+    }
+
+    public function test_client_cannot_read_restaurant_stats(): void
+    {
+        Sanctum::actingAs($this->client);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_admin_cannot_read_restaurant_stats_yet(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_restaurateur_cannot_read_another_restaurant_stats(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?restaurant='.$this->otherRestaurant->slug)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_unknown_restaurant_returns_not_found(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?restaurant=restaurant-inconnu')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+    }
+
+    public function test_invalid_period_is_rejected(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?period=annee')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+    }
+
+    public function test_restaurateur_sees_only_his_own_aggregates(): void
+    {
+        Carbon::setTestNow('2026-11-22 10:00:00');
+
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+        $this->postJson('/api/v1/restaurants/'.$this->restaurant->slug.'/click', [
+            'target' => 'phone',
+        ])->assertOk();
+        $this->paidOrder($this->restaurant, 2500);
+
+        $this->getJson('/api/v1/restaurants/'.$this->otherRestaurant->slug)->assertOk();
+        $this->postJson('/api/v1/restaurants/'.$this->otherRestaurant->slug.'/click', [
+            'target' => 'address',
+        ])->assertOk();
+        $this->paidOrder($this->otherRestaurant, 9900);
+
+        Artisan::call('analytics:aggregate');
+
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/restaurant/dashboard/stats?period=7d');
+
+        $response->assertOk()
+            ->assertJsonPath('restaurant.id', $this->restaurant->id)
+            ->assertJsonPath('restaurant.slug', $this->restaurant->slug)
+            ->assertJsonPath('period', '7d')
+            ->assertJsonPath('currency', 'XOF')
+            ->assertJsonPath('totals.views', 2)
+            ->assertJsonPath('totals.clicks', 1)
+            ->assertJsonPath('totals.orders', 1)
+            ->assertJsonPath('totals.revenue', 2500)
+            ->assertJsonCount(7, 'daily')
+            ->assertJsonPath('daily.6.date', '2026-11-22')
+            ->assertJsonPath('daily.6.views', 2)
+            ->assertJsonPath('daily.6.orders', 1)
+            ->assertJsonPath('daily.6.revenue', 2500);
+    }
+
+    public function test_default_restaurant_is_the_one_owned_by_the_restaurateur(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('restaurant.slug', $this->restaurant->slug)
+            ->assertJsonCount(7, 'daily');
+    }
+
+    public function test_today_period_returns_a_single_day(): void
+    {
+        Carbon::setTestNow('2026-11-22 10:00:00');
+        Artisan::call('analytics:aggregate');
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?period=today')
+            ->assertOk()
+            ->assertJsonPath('from', '2026-11-22')
+            ->assertJsonPath('to', '2026-11-22')
+            ->assertJsonCount(1, 'daily')
+            ->assertJsonPath('daily.0.date', '2026-11-22');
+    }
+
+    private function paidOrder(Restaurant $restaurant, int $total): Order
+    {
+        $client = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'client']),
+        );
+
+        $order = Order::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'client_id' => $client->id,
+            'status' => 'pending',
+            'subtotal' => $total,
+            'delivery_fee' => 0,
+            'total' => $total,
+            'currency' => 'XOF',
+            'payment_status' => 'pending',
+        ]);
+
+        $order->update(['payment_status' => 'captured']);
+
+        return $order;
+    }
+}

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\Order;
+use App\Observers\OrderObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureRateLimiting();
+
+        // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
+        // observé au niveau modèle, sans dépendre d'un endpoint particulier.
+        Order::observe(OrderObserver::class);
     }
 
     /**

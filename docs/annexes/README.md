@@ -8,3 +8,4 @@
 | 1 | [endpoints-v1.md](./endpoints-v1.md) | ADR-005 | Catalogue exhaustif des endpoints REST v1 |
 | 2 | [error-codes.md](./error-codes.md) | ADR-005 | Codes d'erreur applicatifs (snake_case stable) |
 | 3 | [owasp-mitigations-v1.md](./owasp-mitigations-v1.md) | ADR-007 | Matrice OWASP Top 10 × mitigations Nùdutin |
+| 4 | [analytics-events.md](./analytics-events.md) | Ticket #48, spec #45 | Evenements d'analyse, agregats quotidiens et statistiques restaurateur |

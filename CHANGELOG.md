@@ -61,7 +61,62 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   850 plats et 200 catégories ; base de démonstration à 21 Mo.
 - Durée du seed : environ 14 s au premier passage (hachage argon2id des
   71 comptes en dev), environ 2 s au rejeu idempotent.
+## [Non publié] : Analytics et agrégats quotidiens (#48)
 
+### Ajouté
+- Tables `analytics_events` (append-only, sans PII) et
+  `restaurant_daily_stats` (une ligne par restaurant et par jour), avec index
+  sur restaurant et date, contrainte de non-négativité et unicité
+  `(restaurant_id, date)`.
+- Journal d'analyse : vue de fiche, clic contact, ajout au panier (type réservé
+  au lot client), commande créée, paiement réussi, remboursement et changement
+  de statut. Les événements de cycle de vie sont protégés par un index unique
+  partiel contre les rejeux.
+- `AnalyticsRecorder` : écriture centralisée, compteurs `views_count` et
+  `clicks_count` incrémentés dans la même instruction SQL que l'événement.
+- Modèle `Order` minimal et `OrderObserver` : les futurs endpoints de commande
+  et de paiement alimentent le journal sans dupliquer la logique.
+- Commande `analytics:aggregate`, idempotente, avec option `--date`, et
+  planification horaire `withoutOverlapping`. Une annulation ou un
+  remboursement tardif recalcule la journée d'origine.
+- Endpoint `GET /api/v1/restaurant/dashboard/stats` (`period=today|7d|30d`,
+  `restaurant={slug}` optionnel), réservé au restaurateur propriétaire par
+  `RestaurantPolicy::viewStats`.
+- Schémas Zod `RestaurantDailyStatSchema` et `RestaurantStatsResponseSchema`
+  dans `@nudf/shared-types`.
+- `docs/annexes/analytics-events.md` : catalogue des événements, sémantique
+  des agrégats, confidentialité et exploitation.
+- ADR-023 : refonte assumée d'ADR-013 pour le stockage des événements.
+- Tests Feature : événements de vue, clic, commande, paiement et statut,
+  confidentialité du payload, agrégation idempotente, annulation et
+  remboursement, endpoint 401/403/404/422 et isolation entre restaurants.
+
+### Modifié
+- `GET /api/v1/restaurants/{slug}` et `POST .../click` écrivent désormais
+  l'événement d'analyse sans requête SQL supplémentaire ; le budget de
+  requêtes de la fiche reste inchangé.
+- `User` utilise `Laravel\Sanctum\HasApiTokens` pour l'authentification des
+  routes protégées.
+- `ARCHITECTURE.md` §4 et §5, `GLOSSARY.md` et `docs/annexes/endpoints-v1.md`
+  documentent les nouvelles tables, les termes et le contrat de statistiques.
+
+### Vérifié
+- PHPUnit 98/98, 786 assertions ; Pint vert sur 117 fichiers.
+- Vitest 84/84, 13 fichiers ; `pnpm check:ci` vert (ESLint, TypeScript,
+  garde-fous, tirets, sécurité).
+- PHPUnit et Pint exécutés dans un conteneur monté sur le worktree isolé
+  `feat/P1-48-analytics`, avec la base de test dédiée `nudutin_test_48`.
+
+### Sécurité
+- 401 sans session, 403 pour un client, un admin ou le restaurant d'un autre,
+  404 pour un slug inconnu, 422 pour une période invalide : couverts par des
+  tests Feature.
+- Aucun événement ne contient de nom, téléphone, email, adresse IP, user agent
+  ou token ; un test scanne les clés de toutes les métadonnées.
+- Journal append-only : les écritures de cycle de vie sont idempotentes, le
+  modèle refuse toute mise à jour ou suppression applicative.
+- Aucune nouvelle route publique d'écriture ; le throttle API existant reste
+  appliqué.
 ## [Non publié] : Base de données et budget de requêtes (#47)
 
 ### Ajouté

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Analytics\AnalyticsRecorder;
 use App\Http\Controllers\Concerns\ResolvesRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ClickRequest;
@@ -12,7 +13,6 @@ use App\Models\Restaurant;
 use App\QueryBuilder\Sorts\DistanceSort;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -20,6 +20,8 @@ use Spatie\QueryBuilder\QueryBuilder;
 class RestaurantController extends Controller
 {
     use ResolvesRestaurant;
+
+    public function __construct(private readonly AnalyticsRecorder $analytics) {}
 
     public function index(ListRestaurantsRequest $request): JsonResponse
     {
@@ -103,12 +105,15 @@ class RestaurantController extends Controller
     {
         $restaurant = $this->findRestaurantOrFail($slug);
 
-        // Compteur dénormalisé (ADR-013) : UPDATE direct, sans toucher
-        // `updated_at` (une vue n'est pas une modification).
-        DB::table('restaurants')->where('id', $restaurant->id)->increment('views_count');
+        // Compteur dénormalisé (ADR-013) et événement d'analyse (ticket #48)
+        // dans une seule requête : le budget de requêtes de la fiche reste
+        // inchangé, et `updated_at` n'est pas touché (une vue n'est pas une
+        // modification).
+        $this->analytics->viewed($restaurant);
+        $restaurant->views_count = (int) $restaurant->views_count + 1;
 
         return response()->json([
-            'restaurant' => new RestaurantResource($restaurant->refresh()),
+            'restaurant' => new RestaurantResource($restaurant),
         ]);
     }
 
@@ -116,7 +121,7 @@ class RestaurantController extends Controller
     {
         $restaurant = $this->findRestaurantOrFail($slug);
 
-        DB::table('restaurants')->where('id', $restaurant->id)->increment('clicks_count');
+        $this->analytics->contactClicked($restaurant, $request->string('target')->toString());
 
         return response()->json(['ok' => true]);
     }

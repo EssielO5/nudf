@@ -87,6 +87,7 @@ a été supprimé au lot 0-C après validation : les migrations sont la seule v�
 |---|---|---|
 | `users`, `restaurants`, `categories`, `dishes` (+ infra auth : tokens, permissions, media, activity) | **Actives** - MVP local livré et tagué `v0.4.0-mvp-local` | Phase 1 et 2 |
 | `orders`, `order_items`, `payments`, `payment_events`, `refunds`, `settlements`, `plans`, `subscriptions`, `audit_events`, `error_events`, `order_status_events` | **Actives du chantier transactionnel** - migrations additives, modèles et Policies à écrire | ADR-017 à ADR-022 |
+| `analytics_events`, `restaurant_daily_stats` | **Actives** - journal d'analyse append-only et agrégats quotidiens par restaurant (ticket #48) | Lot 1, socle |
 | `reviews`, `favorites`, `conversations`, `messages`, `payment_gateways` | **Dormantes** - migrations conservées comme contrat de roadmap | Après le pilote |
 
 Règles d'évolution (rappel `AGENTS.md`) : migrations **additives uniquement** ·
@@ -100,6 +101,12 @@ instantané du nom et du prix dans `order_items` · référence marchande unique
 webhooks signés, idempotents et dédupliqués · aucune donnée carte stockée ·
 journaux `audit_events` en append-only pour les commandes, paiements,
 remboursements et actions admin.
+
+Règles analyse (ticket #48) : `analytics_events` est append-only et ne contient
+aucun nom, téléphone, email, adresse IP ni token · `restaurant_daily_stats` est
+recalculable depuis le journal · la commande `analytics:aggregate` est
+idempotente et planifiée toutes les heures · le restaurateur ne lit que ses
+propres agrégats via `GET /api/v1/restaurant/dashboard/stats`.
 
 ---
 
@@ -129,6 +136,7 @@ remboursements et actions admin.
 - [ADR-020 - Abonnement, plans et pilote gratuit](./DECISIONS/ADR-020-abonnement-plans.md) *(Accepté)*
 - [ADR-021 - Observabilité et journal d'audit](./DECISIONS/ADR-021-observabilite-audit.md) *(Accepté)*
 - [ADR-022 - Sécurité obligatoire par ticket](./DECISIONS/ADR-022-securite-obligatoire.md) *(Accepté)*
+- [ADR-023 - Événements d'analyse et agrégats quotidiens](./DECISIONS/ADR-023-analytics-evenements-agregats.md) *(Accepté)*
 
 ---
 
