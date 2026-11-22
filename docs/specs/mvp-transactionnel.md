@@ -346,6 +346,12 @@ contrôleurs, les Form Requests, les Policies, les transitions, la base et les
 
 1. **Lot 1, socle et données** : SEO, pagination, index, analytics, 50
    restaurants, 850 plats, modèles de menus et variantes visuelles.
+   - #46, SEO et pagination publics.
+   - #47, base de données et budget de requêtes.
+   - #48, analytics et agrégats.
+   - #49, données de démonstration, 50 restaurants.
+   - #50, variantes de menus et mises en page.
+   - #51, hygiène et nettoyage du repo.
 2. **Lot 2, confiance et exploitation** : pages légales avec placeholders,
    audit cookies, journal d'audit, journal d'erreurs, en-têtes de sécurité,
    révision du throttle.
