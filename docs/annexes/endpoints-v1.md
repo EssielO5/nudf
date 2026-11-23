@@ -166,7 +166,11 @@ absent ou email vide), aucun email n'est envoyé et la commande continue.
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/restaurant/dashboard/stats` | 🏪 | `?period=today\|7d\|30d` | `{ orders_count, revenue, avg_basket, top_dishes, ... }` |
+| GET | `/api/v1/restaurant/dashboard/stats` | 🏪 | `?period=today\|7d\|30d` (défaut `7d`, `period=` vide retombe sur `7d`) `&restaurant={slug}` (optionnel, premier restaurant actif du compte par défaut) | `{ restaurant: {id, name, slug}, period, from, to, currency: "XOF", totals: {views, clicks, orders, revenue}, daily: [{date, views, clicks, orders, revenue}] }` ; agrégats quotidiens recalculés par `analytics:aggregate`, journées dans `Africa/Porto-Novo` ; 401 `AUTH_UNAUTHENTICATED` sans session, 403 `AUTH_FORBIDDEN` pour un client ou le restaurant d'un autre, 404 `RESTAURANT_NOT_FOUND` si le slug est inconnu ou la fiche désactivée, 422 `VALIDATION_FAILED` si `period` ou `restaurant` est invalide, 429 `RATE_LIMITED` au-delà du quota |
+
+`avg_basket` et `top_dishes` restent des extensions prévues (lot 3) ; le
+ticket #48 livre les quatre agrégats demandés par la spec (vues, clics,
+commandes, chiffre d'affaires).
 
 ### Commandes
 

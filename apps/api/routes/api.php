@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
 use App\Http\Middleware\RequireMagicLinkExpiration;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,13 @@ Route::prefix('v1')->group(function (): void {
     Route::post('restaurants/{slug}/click', [RestaurantController::class, 'click'])
         ->where('slug', '[A-Za-z0-9\-]+')
         ->name('api.v1.restaurants.click');
+});
+
+// Statistiques privées du restaurateur (ticket #48, contrat ADR-005 §4).
+// Lecture seule ; l'isolation entre restaurants est vérifiée par Policy.
+Route::prefix('v1/restaurant')->middleware('auth:sanctum')->group(function (): void {
+    Route::get('dashboard/stats', RestaurantStatsController::class)
+        ->name('api.v1.restaurant.stats');
 });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

@@ -123,6 +123,95 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   850 plats et 200 catégories ; base de démonstration à 21 Mo.
 - Durée du seed : environ 14 s au premier passage (hachage argon2id des
   71 comptes en dev), environ 2 s au rejeu idempotent.
+## [Non publié] : Analytics et agrégats quotidiens (#48)
+
+### Ajouté
+- Tables `analytics_events` (append-only, sans PII) et
+  `restaurant_daily_stats` (une ligne par restaurant et par jour), avec index
+  sur restaurant et date, contrainte de non-négativité et unicité
+  `(restaurant_id, date)`.
+- Journal d'analyse : vue de fiche, clic contact, ajout au panier (type réservé
+  au lot client), commande créée, paiement réussi, remboursement et changement
+  de statut. Les événements de cycle de vie sont protégés par un index unique
+  partiel contre les rejeux.
+- `AnalyticsRecorder` : écriture centralisée, compteurs `views_count` et
+  `clicks_count` incrémentés dans la même instruction SQL que l'événement.
+- Modèle `Order` minimal et `OrderObserver` : les futurs endpoints de commande
+  et de paiement alimentent le journal sans dupliquer la logique.
+- Commande `analytics:aggregate`, idempotente, avec option `--date`, et
+  planification horaire `withoutOverlapping`. Une annulation ou un
+  remboursement tardif recalcule la journée d'origine. Les journées suivent
+  `Africa/Porto-Novo` (UTC+1, `ANALYTICS_TIMEZONE`), alors que les horodatages
+  restent stockés en UTC.
+- Commande `analytics:prune`, planifiée quotidiennement à 03:15 : rétention
+  des événements bruts de 90 jours (`ANALYTICS_RETENTION_DAYS`), agrégats
+  `restaurant_daily_stats` conservés (ADR-024).
+- Agrégation quotidienne en SQL (`COUNT(*) FILTER`, `GROUP BY`, sommes) :
+  aucune journée d'événements n'est chargée en mémoire, y compris sous une
+  rafale de vues ou de clics.
+- Endpoint `GET /api/v1/restaurant/dashboard/stats` (`period=today|7d|30d`,
+  `restaurant={slug}` optionnel), réservé au restaurateur propriétaire par
+  `RestaurantPolicy::viewStats`.
+- Schémas Zod `RestaurantDailyStatSchema` et `RestaurantStatsResponseSchema`
+  dans `@nudf/shared-types`.
+- `docs/annexes/analytics-events.md` : catalogue des événements, sémantique
+  des agrégats, confidentialité et exploitation.
+- ADR-023 : refonte assumée d'ADR-013 pour le stockage des événements.
+- ADR-024 : rétention des événements bruts et conservation des agrégats.
+- Tests Feature : événements de vue, clic, panier, commande, paiement et
+  statut, confidentialité du payload, agrégation idempotente, annulation et
+  remboursement, fuseau de Cotonou, endpoint 401/403/404/422/429, `period=`
+  vide, fiche désactivée et isolation entre restaurants.
+- Tests Feature de la purge (rétention par défaut, `--days`, date invalide,
+  idempotence), du 429 des écritures publiques (vue et clic), des rôles
+  client/admin propriétaires et du revenu après annulation seule ou
+  remboursement seul.
+
+### Modifié
+- `GET /api/v1/restaurants/{slug}` et `POST .../click` écrivent désormais
+  l'événement d'analyse sans requête SQL supplémentaire ; le budget de
+  requêtes de la fiche reste inchangé.
+- `User` utilise `Laravel\Sanctum\HasApiTokens` pour l'authentification des
+  routes protégées.
+- `DailyStatsAggregator` calcule les vues, clics, commandes et revenus en SQL
+  et applique la règle de revenu « paiements réussis moins remboursements »
+  même lorsqu'une commande est annulée sans remboursement.
+- `ARCHITECTURE.md` §4 et §5, `GLOSSARY.md`, `docs/annexes/analytics-events.md`
+  et `docs/annexes/endpoints-v1.md` documentent les tables, les termes, la
+  rétention et le contrat de statistiques.
+
+### Vérifié
+- PHPUnit 130/130, 1783 assertions sur la base dédiée
+  `nudutin_test_48_full`, après rebase sur `russ_playground` (#49 inclus).
+- Laravel Pint vert sur 125 fichiers ; Vitest 87/87, 14 fichiers.
+- `pnpm check:ci` et `pnpm check:ci:full` verts (ESLint, TypeScript, garde-fous,
+  tirets, sécurité, Pint et PHPUnit).
+- `php artisan schedule:list` : `analytics:aggregate` horaire et
+  `analytics:prune` quotidien à 03:15.
+
+### Sécurité
+- 401 sans session, 403 pour un client, un admin, un compte sans restaurant ou
+  le restaurant d'un autre, 404 pour un slug inconnu ou une fiche désactivée,
+  422 pour une période invalide, 429 au-delà du quota : couverts par des tests
+  Feature. Les tests client et admin possèdent désormais un restaurant, pour
+  exercer réellement le contrôle de rôle de la Policy.
+- Aucun événement ne contient de nom, téléphone, email, adresse IP, user agent
+  ou token : le test vérifie les colonnes exactes de `analytics_events`,
+  scanne toutes les valeurs (email, téléphone, IP), inclut un événement
+  `cart_item_added` et contrôle aussi la réponse de l'endpoint de stats.
+- Journal append-only : les écritures de cycle de vie sont idempotentes, le
+  modèle refuse toute mise à jour ou suppression applicative et la clé
+  étrangère `restrictOnDelete` empêche une purge en cascade du journal. La
+  purge de rétention `analytics:prune` est l'unique exception, documentée par
+  ADR-024.
+- Rétention de 90 jours des événements bruts et agrégats conservés : la
+  croissance du journal est bornée. L'agrégation ne charge plus une journée
+  en mémoire, ce qui réduit le risque de saturation sous une rafale publique.
+  Elle ignore les journées antérieures à la fenêtre de rétention, pour ne pas
+  écraser un agrégat conservé après une purge partielle.
+- 429 verrouillé sur `POST /restaurants/{slug}/click` et
+  `GET /restaurants/{slug}` : le throttle global 60/min/IP reste la référence,
+  sans plafond dédié plus strict qui casserait le SSR Next.
 
 ## [Non publié] : Base de données et budget de requêtes (#47)
 

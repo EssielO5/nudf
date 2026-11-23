@@ -122,6 +122,18 @@ Exception ou échec technique conservé pour le diagnostic, avec une rétention
 plus courte que l'audit métier.
 _Avoid_: Événement, audit
 
+**Événement d'analyse**:
+Trace append-only d'une action observée sur un restaurant : vue de fiche, clic
+contact, ajout au panier, commande créée, paiement ou changement de statut.
+Aucune donnée personnelle, adresse IP ni token.
+_Avoid_: Log, événement d'audit
+
+**Agrégat quotidien**:
+Total par restaurant et par jour (vues, clics, commandes, chiffre d'affaires),
+recalculable depuis les événements d'analyse. Il alimente les statistiques
+privées du restaurateur.
+_Avoid_: Statistique temps réel, KPI
+
 ## Périmètre
 
 **MVP local**:

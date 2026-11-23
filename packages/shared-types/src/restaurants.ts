@@ -163,6 +163,41 @@ export type RestaurateurDishResponse = z.infer<
   typeof RestaurateurDishResponseSchema
 >;
 
+/**
+ * Statistiques privées du restaurateur (#48). Montants en centimes XOF.
+ * Le contrat est aligné sur `GET /api/v1/restaurant/dashboard/stats`.
+ */
+export const RestaurantDailyStatSchema = z.object({
+  date: z.string(),
+  views: z.number().int().nonnegative(),
+  clicks: z.number().int().nonnegative(),
+  orders: z.number().int().nonnegative(),
+  revenue: z.number().int().nonnegative(),
+});
+export type RestaurantDailyStat = z.infer<typeof RestaurantDailyStatSchema>;
+
+export const RestaurantStatsResponseSchema = z.object({
+  restaurant: z.object({
+    id: z.number(),
+    name: z.string(),
+    slug: z.string(),
+  }),
+  period: z.enum(["today", "7d", "30d"]),
+  from: z.string(),
+  to: z.string(),
+  currency: z.literal("XOF"),
+  totals: z.object({
+    views: z.number().int().nonnegative(),
+    clicks: z.number().int().nonnegative(),
+    orders: z.number().int().nonnegative(),
+    revenue: z.number().int().nonnegative(),
+  }),
+  daily: z.array(RestaurantDailyStatSchema),
+});
+export type RestaurantStatsResponse = z.infer<
+  typeof RestaurantStatsResponseSchema
+>;
+
 export const ApiErrorSchema = z.object({
   error: z.object({
     code: z.string(),
