@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\TrustedProxies;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -15,6 +16,7 @@ use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
@@ -41,6 +43,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Identifiant de requête (ticket #55) : corrèle le journal d'audit
         // avec l'en-tête X-Request-Id renvoyé au client.
         $middleware->append(AssignRequestId::class);
+
+        // En-têtes de sécurité des réponses API (#53, ADR-007a §4) : CSP sans
+        // ressource, aucun cadrage, permissions navigateur refusées, referrer
+        // supprimé et HSTS seulement sur une requête HTTPS.
+        $middleware->append(SecurityHeaders::class);
 
         // Sanctum stateful n'est plus global : les routes publiques et les
         // liens magiques signés ne doivent créer ni session ni cookie (#52,
@@ -84,6 +91,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Le handler rend les erreurs hors du pipeline de middlewares : sans
+        // ce rappel, un 404, un 422 ou un 429 sortirait sans en-têtes de
+        // sécurité (#53).
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request): Response {
+            return SecurityHeaders::apply($response, $request);
+        });
+
         // ─────────────────────────────────────────────────────────────
         // Format d'erreur uniforme (cf. ADR-005 §Modèle d'erreur -
         // docs/annexes/error-codes.md).
