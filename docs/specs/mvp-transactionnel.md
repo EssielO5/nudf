@@ -355,6 +355,11 @@ contrôleurs, les Form Requests, les Policies, les transitions, la base et les
 2. **Lot 2, confiance et exploitation** : pages légales avec placeholders,
    audit cookies, journal d'audit, journal d'erreurs, en-têtes de sécurité,
    révision du throttle.
+   - #52, pages légales et audit cookies.
+   - #53, en-têtes de sécurité.
+   - #54, throttle API et SSR.
+   - #55, journal d'audit métier.
+   - #56, journal d'erreurs.
 3. **Lot 3, restaurateur** : comptes, inscription, validation admin, fiche,
    horaires, photos, catégories, plats, disponibilité, vérification, commandes,
    statistiques.

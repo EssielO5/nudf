@@ -430,6 +430,7 @@ Aucun déploiement n'est engagé.
 - Recherche primaire `docs/research/2026-11-20-paiements-hebergement-monitoring.md`.
 - Spec `docs/specs/mvp-transactionnel.md`, publiée en issue #45.
 - Découpage du lot 1 en tickets #46 à #51, avec dépendances natives.
+- Découpage du lot 2 en tickets #52 à #56, avec dépendances natives.
 - Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
 
 ### Modifié
