@@ -44,8 +44,9 @@ const nextConfig = {
   },
   /**
    * Écran restaurateur (#34) : le lien magique est un secret porteur. La page
-   * n'est ni mise en cache, ni indexée, et ne transmet jamais l'URL signée en
-   * referrer (ADR-010, US 27 et 40).
+   * n'est ni mise en cache, ni indexée (ADR-010, US 27 et 40). Le
+   * `Referrer-Policy: no-referrer` est posé par `src/middleware.ts`, avec le
+   * reste des en-têtes de sécurité (#53).
    */
   async headers() {
     return [
@@ -53,7 +54,6 @@ const nextConfig = {
         source: "/:locale(fr|en)/r/:slug",
         headers: [
           { key: "Cache-Control", value: "no-store, max-age=0" },
-          { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },

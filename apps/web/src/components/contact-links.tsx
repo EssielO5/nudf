@@ -2,10 +2,8 @@
 
 import { MapPin, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { API_URL } from "@/lib/api-url";
 import { formatAddress } from "@/lib/format";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 interface ContactLinksProps {
   slug: string;

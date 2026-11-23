@@ -26,6 +26,14 @@ const body = Source_Sans_3({
   weight: "variable",
 });
 
+/**
+ * Toutes les pages publiques sont rendues à la demande : la fraîcheur des
+ * menus l'exige, et la CSP nonce de #53 interdit de resservir un HTML dont les
+ * scripts inline porteraient une nonce périmée. Cela couvre aussi les bornes
+ * 404, prérendues sinon hors du nonce de la requête.
+ */
+export const dynamic = "force-dynamic";
+
 interface LocaleLayoutProps {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;

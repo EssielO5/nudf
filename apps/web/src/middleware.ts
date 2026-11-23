@@ -1,6 +1,11 @@
 import { type NextRequest, type NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { locales, defaultLocale } from "./i18n/request";
+import { API_ORIGIN } from "./lib/api-url";
+import {
+  buildSecurityHeaders,
+  isMagicLinkPath,
+} from "./lib/security-headers";
 
 const intlMiddleware = createMiddleware({
   locales,
@@ -15,7 +20,49 @@ const intlMiddleware = createMiddleware({
   localeCookie: false,
 });
 
+/**
+ * Nonce par requête, au format attendu par Next (base64 sans espace).
+ * Next lit le nonce dans l'en-tête de requête `Content-Security-Policy` et le
+ * pose sur ses scripts inline.
+ */
+function createNonce(): string {
+  return btoa(crypto.randomUUID());
+}
+
+/**
+ * HSTS et `upgrade-insecure-requests` n'ont de sens qu'en HTTPS. Le protocole
+ * vient du reverse proxy en production (`x-forwarded-proto`) ; en local, la
+ * requête reste en HTTP et aucun en-tête contraignant n'est envoyé.
+ */
+function isSecureRequest(request: NextRequest): boolean {
+  const forwarded = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+
+  return forwarded === "https" || request.nextUrl.protocol === "https:";
+}
+
 export default function middleware(request: NextRequest): NextResponse {
+  const pathname = request.nextUrl.pathname;
+  const nonce = createNonce();
+  const headers = buildSecurityHeaders({
+    nonce,
+    apiOrigin: API_ORIGIN,
+    isDevelopment: process.env.NODE_ENV === "development",
+    isSecure: isSecureRequest(request),
+    // Le lien magique est un secret porteur : aucun referrer, quelle que soit
+    // la destination (ADR-010, #34).
+    noReferrer: isMagicLinkPath(pathname),
+  });
+
+  // next-intl recopie les en-têtes reçus dans sa réponse interne ; les poser
+  // ici les transmet au rendu Next, qui applique le nonce aux scripts.
+  const csp = headers["Content-Security-Policy"] ?? "";
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("Content-Security-Policy", csp);
+
   const response = intlMiddleware(request);
 
   // `localeCookie: false` empêche un nouveau dépôt mais ne supprime pas un
@@ -23,6 +70,10 @@ export default function middleware(request: NextRequest): NextResponse {
   // « aucun cookie » soit vrai aussi pour les visiteurs existants (#52).
   if (request.cookies.has("NEXT_LOCALE")) {
     response.cookies.delete("NEXT_LOCALE");
+  }
+
+  for (const [key, value] of Object.entries(headers)) {
+    response.headers.set(key, value);
   }
 
   return response;
