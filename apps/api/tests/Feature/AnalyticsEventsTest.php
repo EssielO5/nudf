@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Analytics\AnalyticsRecorder;
+use App\Models\AnalyticsEvent;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
@@ -69,6 +70,34 @@ class AnalyticsEventsTest extends TestCase
         $this->assertSame($this->restaurant->id, (int) $event->restaurant_id);
         $this->assertSame('2026-11-20', Carbon::parse($event->occurred_at)->toDateString());
         $this->assertNull($event->metadata);
+    }
+
+    public function test_analytics_events_refuse_application_update_and_delete(): void
+    {
+        $this->getJson('/api/v1/restaurants/'.$this->restaurant->slug)->assertOk();
+
+        $event = AnalyticsEvent::query()
+            ->where('restaurant_id', $this->restaurant->id)
+            ->firstOrFail();
+
+        try {
+            $event->update(['type' => 'contact_clicked']);
+            $this->fail('Une mise à jour applicative aurait dû être refusée.');
+        } catch (\LogicException $exception) {
+            $this->assertStringContainsString('append-only', $exception->getMessage());
+        }
+
+        try {
+            $event->delete();
+            $this->fail('Une suppression applicative aurait dû être refusée.');
+        } catch (\LogicException $exception) {
+            $this->assertStringContainsString('append-only', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('analytics_events', [
+            'id' => $event->id,
+            'type' => 'restaurant_viewed',
+        ]);
     }
 
     public function test_contact_click_records_an_event_with_its_target(): void
