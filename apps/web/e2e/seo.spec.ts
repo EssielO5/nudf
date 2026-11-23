@@ -13,6 +13,14 @@ import { siteUrlFromEnv } from "../src/lib/seo";
 /** Même origine et même normalisation que le serveur Next. */
 const SITE_URL = siteUrlFromEnv();
 
+/** Pages légales publiques (#52), indexables et datées dans le sitemap. */
+const LEGAL_PATHS = [
+  "/fr/legal/mentions-legales",
+  "/fr/legal/confidentialite",
+  "/fr/legal/cookies",
+  "/fr/legal/conditions-utilisation",
+] as const;
+
 test.beforeEach(() => {
   // Hygiène de quota : le sitemap et les pages appellent l'API depuis le
   // serveur Next, sous le throttle `api` (60 req/min par IP).
@@ -115,6 +123,9 @@ test("sitemap.xml : accueil, liste et fiches actives, sans privé", async ({
   const xml = await sitemap.text();
   expect(xml).toContain(`<loc>${SITE_URL}/fr</loc>`);
   expect(xml).toContain(`<loc>${SITE_URL}/fr/restaurants</loc>`);
+  for (const path of LEGAL_PATHS) {
+    expect(xml).toContain(`<loc>${SITE_URL}${path}</loc>`);
+  }
 
   expect(list.meta.total).toBeGreaterThan(0);
   for (const slug of await allActiveSlugs(request)) {

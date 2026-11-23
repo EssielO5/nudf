@@ -9,7 +9,22 @@
   },
   "Footer": {
     "tagline": "Menus vérifiés par les restaurateurs · Géoloc jamais stockée · 0 commission",
-    "rights": "Tous droits réservés."
+    "rights": "Tous droits réservés.",
+    "legal_nav": "Informations légales",
+    "legal_notice": "Mentions légales",
+    "legal_privacy": "Politique de confidentialité",
+    "legal_cookies": "Cookies",
+    "legal_terms": "Conditions d'utilisation"
+  },
+  "Legal": {
+    "breadcrumb": "Fil d'Ariane",
+    "breadcrumb_home": "Retour à l'accueil",
+    "section_label": "Informations légales",
+    "updated": "Dernière révision : {date}",
+    "draft_title": "Texte non validé juridiquement",
+    "draft_body": "Ce texte est un brouillon de travail. Il ne constitue pas un avis juridique et les champs marqués « À compléter » doivent être renseignés avant toute ouverture publique.",
+    "to_complete": "À compléter",
+    "other_pages": "Autres pages légales"
   },
   "Home": {
     "title": "Nùdutin",

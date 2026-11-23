@@ -7,3 +7,10 @@
  */
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/**
+ * Origine publique servie par Playwright. Le build de production dérive ses
+ * canonical de `NEXT_PUBLIC_SITE_URL` ; les deux restent alignés en local.
+ */
+export const WEB_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";

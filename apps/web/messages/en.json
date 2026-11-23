@@ -9,7 +9,22 @@
   },
   "Footer": {
     "tagline": "Menus verified by restaurateurs · Location never stored · 0 commission",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "legal_nav": "Legal information",
+    "legal_notice": "Legal notice",
+    "legal_privacy": "Privacy policy",
+    "legal_cookies": "Cookies",
+    "legal_terms": "Terms of use"
+  },
+  "Legal": {
+    "breadcrumb": "Breadcrumb",
+    "breadcrumb_home": "Back to home",
+    "section_label": "Legal information",
+    "updated": "Last reviewed: {date}",
+    "draft_title": "Not legally approved",
+    "draft_body": "This text is a working draft. It is not legal advice, and the fields marked « To be completed » must be filled in before any public launch.",
+    "to_complete": "To be completed",
+    "other_pages": "Other legal pages"
   },
   "Home": {
     "title": "Nudf",

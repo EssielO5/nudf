@@ -60,6 +60,55 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Pages légales et audit cookies (#52)
+
+### Ajouté
+- Quatre pages publiques françaises indexables : mentions légales, politique
+  de confidentialité, cookies et conditions d'utilisation, sous
+  `/[locale]/legal/*`. Les routes `/en/legal/*` renvoient 404 : l'anglais reste
+  différé en v1.
+- Contenu dans `src/lib/legal-content.ts`, avec des champs « À compléter » pour
+  l'entité, le RCCM, l'IFU, l'adresse, le contact, l'hébergeur, le responsable
+  du traitement, les bases légales, les durées de conservation et la
+  juridiction. Aucune donnée d'entité n'est inventée.
+- Bandeau « Texte non validé juridiquement » sur chaque page, date de révision
+  affichée et sitemap daté au 2026-11-23.
+- Liens légaux dans le pied de page, depuis toutes les locales vers la version
+  française.
+- Tests Vitest du contenu, des URL et du sitemap ; E2E d'accès depuis le pied
+  de page, clavier sur les quatre pages, contraste, mobile 360, 404 d'un
+  document inconnu, sitemap et cookies.
+
+### Modifié
+- `/sitemap.xml` liste désormais 56 URLs en local : accueil, liste, quatre
+  pages légales et 50 fiches, sans lien magique, route admin, `/api` ni
+  `?fresh=1`.
+- `next-intl` ne dépose plus `NEXT_LOCALE` (`localeCookie: false`) : la locale
+  est dans le chemin, la détection de langue est désactivée et le cookie de
+  langue n'était pas nécessaire.
+
+### Vérifié
+- Audit cookies du 2026-11-23 : aucun cookie déposé sur la racine, l'accueil,
+  la liste, une fiche, les pages légales et l'arrivée directe sur `/en` ;
+  aucun stockage local ou de session ; aucun script ni requête tiers ; aucun
+  cookie après le clic contact fire-and-forget. Aucune bannière de consentement
+  nécessaire. Détail et date de révision sur la page Cookies.
+- E2E légales : quatre pages liées depuis le pied de page, canonical absolu,
+  champs à compléter visibles, focus clavier sur les quatre pages, contraste AA
+  (titres, texte, badge, pied de page), mobile 360 sans débordement.
+- Playwright 77/77 sur le build de production, dont les 8 tests légales et
+  cookies et la non-régression des parcours accueil, liste, fiche et
+  restaurateur.
+- Build de production : 18 pages statiques, dont les 4 pages légales françaises
+  (les 4 routes `/en/legal/*` renvoient 404).
+- Lighthouse mobile : page de confidentialité 96 en performance et 100 en
+  accessibilité, bonnes pratiques et SEO (LCP 2,7 s, CLS 0) ; accueil inchangé
+  à 95/100/100/100. Pages légales statiques, sans appel API. Détail :
+  `docs/perf/pages-legales-2026-11-23.md`.
+- `pnpm check:ci` vert : ESLint, TypeScript, Vitest 100/100, garde-fous,
+  tirets et sécurité.
+- Aucune PII, aucun secret, aucune donnée personnelle inventée dans le diff.
+
 ## [Non publié] : Lot 1, socle et données (#46 à #51)
 
 ### Ajouté

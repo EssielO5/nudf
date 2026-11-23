@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { WEB_URL } from "./e2e/config";
 
 /**
  * E2E lot 1-Tests (Playwright 1.63.0 via npx - pas de dépendance workspace,
@@ -13,7 +14,7 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60000,
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: WEB_URL,
     channel: "msedge",
     locale: "fr-FR",
     geolocation: { longitude: 2.4357, latitude: 6.3654 },

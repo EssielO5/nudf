@@ -1,4 +1,9 @@
 import {
+  LEGAL_REVISION_DATE,
+  legalPageUrl,
+  legalSlugs,
+} from "@/lib/legal";
+import {
   absoluteUrl,
   restaurantDetailUrl,
   restaurantListUrl,
@@ -6,7 +11,7 @@ import {
 } from "@/lib/seo";
 
 /**
- * Sitemap public (#46) : accueil, liste non filtrée et fiches actives.
+ * Sitemap public (#46, #52) : accueil, liste, pages légales et fiches actives.
  * Aucun lien magique, aucune route admin, aucun `?fresh=1`.
  */
 
@@ -49,6 +54,18 @@ export function buildSitemapEntries(
       priority: 0.9,
     },
   ];
+
+  const legalLastModified = new Date(
+    `${LEGAL_REVISION_DATE}T00:00:00.000Z`,
+  );
+  for (const slug of legalSlugs) {
+    entries.push({
+      url: legalPageUrl(slug, base),
+      lastModified: legalLastModified,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    });
+  }
 
   const seen = new Set<string>();
   for (const restaurant of restaurants) {

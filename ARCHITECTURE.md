@@ -196,9 +196,20 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
 
 - `NEXT_PUBLIC_SITE_URL` fixe l'origine publique des canonical, Open Graph,
   sitemap et robots. Repli local : `http://localhost:3000`.
-- `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
-  Les pages `?fresh=1`, les liens magiques `/r/` et l'admin n'y entrent jamais.
-  Le chargement des fiches est borné et mis en cache 5 minutes.
+- `/sitemap.xml` liste l'accueil, la liste non filtrée, les quatre pages
+  légales et les fiches actives. Les pages `?fresh=1`, les liens magiques `/r/`
+  et l'admin n'y entrent jamais. Le chargement des fiches est borné et mis en
+  cache 5 minutes.
+- Les pages légales `/[locale]/legal/*` sont indexables, liées en pied de page
+  et datées de leur révision. Elles sont publiées en français uniquement en v1 :
+  les routes `/en/legal/*` renvoient 404 et le pied de page pointe vers la
+  version française depuis toutes les locales. Leurs textes restent des
+  brouillons non validés juridiquement, avec des champs « À compléter ».
+- Audit cookies du 2026-11-23 : aucun cookie déposé, aucun traceur tiers,
+  aucune bannière nécessaire. La page Cookies est la source de vérité ; la
+  mesure d'audience reste côté serveur, sans cookie ni identifiant de visiteur.
+  Tout cookie non essentiel futur exigera un consentement préalable et une mise
+  à jour de cette page. Mesure : `docs/perf/pages-legales-2026-11-23.md`.
 - `/robots.txt` autorise le public et interdit `/admin`, `/*/admin` et `/api`.
   Le lien magique `/r/` n'est pas interdit : Google doit pouvoir le crawler
   pour lire son `noindex` (ADR-014, décision propriétaire 2026-11-22). La page

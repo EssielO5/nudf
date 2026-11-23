@@ -2,14 +2,21 @@ import { describe, expect, it } from "vitest";
 import { buildSitemapEntries } from "@/lib/sitemap";
 
 /**
- * Sitemap public (#46) : accueil, liste et fiches actives ; aucune URL
- * privée, aucun paramètre.
+ * Sitemap public (#46, #52) : accueil, liste, pages légales et fiches
+ * actives ; aucune URL privée, aucun paramètre.
  */
 
 const BASE = "https://nudutin.test";
 
+const LEGAL_URLS = [
+  `${BASE}/fr/legal/mentions-legales`,
+  `${BASE}/fr/legal/confidentialite`,
+  `${BASE}/fr/legal/cookies`,
+  `${BASE}/fr/legal/conditions-utilisation`,
+];
+
 describe("buildSitemapEntries", () => {
-  it("liste l'accueil, la liste et les fiches actives", () => {
+  it("liste l'accueil, la liste, les pages légales et les fiches actives", () => {
     const entries = buildSitemapEntries(
       "fr",
       [
@@ -25,13 +32,22 @@ describe("buildSitemapEntries", () => {
     expect(entries.map((entry) => entry.url)).toEqual([
       `${BASE}/fr`,
       `${BASE}/fr/restaurants`,
+      ...LEGAL_URLS,
       `${BASE}/fr/restaurants/le-palais-beninois`,
       `${BASE}/fr/restaurants/pasta-paradise`,
     ]);
-    expect(entries[2]?.lastModified).toEqual(
+    expect(entries[6]?.lastModified).toEqual(
       new Date("2026-11-20T10:00:00.000000Z"),
     );
-    expect(entries[3]?.lastModified).toBeUndefined();
+    expect(entries[7]?.lastModified).toBeUndefined();
+
+    // Les pages légales sont indexables et datées de leur révision.
+    for (const entry of entries.slice(2, 6)) {
+      expect(entry.lastModified).toEqual(
+        new Date("2026-11-23T00:00:00.000Z"),
+      );
+      expect(entry.changeFrequency).toBe("monthly");
+    }
   });
 
   it("n'inclut ni lien magique, ni admin, ni fresh, ni paramètre", () => {
@@ -62,7 +78,7 @@ describe("buildSitemapEntries", () => {
       BASE,
     );
 
-    expect(entries).toHaveLength(3);
-    expect(entries[2]?.url).toBe(`${BASE}/fr/restaurants/pasta-paradise`);
+    expect(entries).toHaveLength(7);
+    expect(entries[6]?.url).toBe(`${BASE}/fr/restaurants/pasta-paradise`);
   });
 });

@@ -109,8 +109,9 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
 - `NEXT_PUBLIC_SITE_URL` (repli `http://localhost:3000`) fixe l'origine des
   canonical, Open Graph, `sitemap.xml` et `robots.txt`. À définir avant toute
   ouverture publique.
-- `/sitemap.xml` liste l'accueil, la liste non filtrée et les fiches actives.
-  Aucun lien magique `/r/`, aucune route admin, aucune page `?fresh=1`.
+- `/sitemap.xml` liste l'accueil, la liste non filtrée, les quatre pages
+  légales et les fiches actives. Aucun lien magique `/r/`, aucune route admin,
+  aucune page `?fresh=1`.
 - `/robots.txt` autorise le public et interdit `/admin`, `/*/admin` et `/api`.
   Le lien magique `/r/` reste crawlable pour que son `noindex` soit lu, et
   conserve `no-referrer` et `no-store`.
@@ -118,6 +119,26 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
   pagination expose `rel=prev`/`rel=next` ; les filtres `?fresh=1` passent en
   `noindex`.
 - Le JSON-LD décrit le restaurant et son menu, sans note ni avis inventés.
+
+## Pages légales
+
+- Quatre pages publiques françaises, liées depuis le pied de page et
+  indexables : `/[locale]/legal/mentions-legales`,
+  `/[locale]/legal/confidentialite`, `/[locale]/legal/cookies` et
+  `/[locale]/legal/conditions-utilisation`.
+- Les textes sont des brouillons explicitement marqués comme non validés
+  juridiquement. Les informations inconnues (entité, RCCM, IFU, adresse,
+  hébergeur, responsable du traitement) restent des champs « À compléter ».
+- Les textes sont publiés en français uniquement en v1 : les routes
+  `/en/legal/*` renvoient 404 et le pied de page pointe vers la version
+  française depuis toutes les locales.
+- Audit cookies du 2026-11-23 : aucun cookie déposé, aucun traceur tiers,
+  aucune bannière de consentement nécessaire. Détail et date de révision sur
+  la page Cookies. Aucun cookie non essentiel ne doit être ajouté sans
+  consentement préalable.
+- Mesure : Lighthouse mobile 96/100/100/100 sur la page de confidentialité,
+  accueil inchangé à 95/100/100/100 ; pages statiques sans appel API. Détail :
+  `docs/perf/pages-legales-2026-11-23.md`.
 
 Vérification locale (API et web démarrés) :
 `pnpm --filter web test`, `pnpm exec playwright test e2e/seo.spec.ts` depuis
