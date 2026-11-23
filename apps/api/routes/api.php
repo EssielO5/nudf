@@ -5,8 +5,11 @@ use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
 use App\Http\Middleware\RequireMagicLinkExpiration;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 // API publique v1 - découverte (contrat : docs/annexes/endpoints-v1.md).
+// Routes stateless (#52) : aucune session ni cookie de session, même quand le
+// navigateur envoie l'en-tête `Origin` du site.
 Route::prefix('v1')->group(function (): void {
     Route::get('restaurants', [RestaurantController::class, 'index'])->name('api.v1.restaurants.index');
     Route::get('restaurants/{slug}', [RestaurantController::class, 'show'])
@@ -22,13 +25,19 @@ Route::prefix('v1')->group(function (): void {
 
 // Statistiques privées du restaurateur (ticket #48, contrat ADR-005 §4).
 // Lecture seule ; l'isolation entre restaurants est vérifiée par Policy.
-Route::prefix('v1/restaurant')->middleware('auth:sanctum')->group(function (): void {
-    Route::get('dashboard/stats', RestaurantStatsController::class)
-        ->name('api.v1.restaurant.stats');
-});
+// Stateful explicite : seules les routes authentifiées créent une session.
+Route::prefix('v1/restaurant')
+    ->middleware([
+        EnsureFrontendRequestsAreStateful::class,
+        'auth:sanctum',
+    ])
+    ->group(function (): void {
+        Route::get('dashboard/stats', RestaurantStatsController::class)
+            ->name('api.v1.restaurant.stats');
+    });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,
-// sans compte. Liens générés via `php artisan restaurant:link {slug}`.
+// sans compte ni session. Liens générés via `php artisan restaurant:link {slug}`.
 Route::prefix('v1/r')->middleware(['signed', RequireMagicLinkExpiration::class])->group(function (): void {
     // Lecture de l'écran : renvoie le restaurant, le menu et les URLs
     // d'action signées. Ne touche jamais `views_count` (cf. #33).

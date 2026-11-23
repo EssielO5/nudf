@@ -133,9 +133,14 @@ La CI GitHub est manuelle (`workflow_dispatch`), sans déclenchement automatique
   `/en/legal/*` renvoient 404 et le pied de page pointe vers la version
   française depuis toutes les locales.
 - Audit cookies du 2026-11-23 : aucun cookie déposé, aucun traceur tiers,
-  aucune bannière de consentement nécessaire. Détail et date de révision sur
-  la page Cookies. Aucun cookie non essentiel ne doit être ajouté sans
-  consentement préalable.
+  aucune bannière de consentement nécessaire. Les routes publiques de l'API
+  sont stateless : elles ne créent ni session ni cookie de session. Le
+  stateful Sanctum est réservé aux routes authentifiées. Détail et date de
+  révision sur la page Cookies. Aucun cookie non essentiel ne doit être ajouté
+  sans consentement préalable.
+- Rétentions publiées dans la politique de confidentialité : analytics bruts
+  90 jours, journal d'audit 12 mois (ADR-021), jobs d'audit en échec 48 heures,
+  sessions de connexion 2 heures.
 - Mesure : Lighthouse mobile 96/100/100/100 sur la page de confidentialité,
   accueil inchangé à 95/100/100/100 ; pages statiques sans appel API. Détail :
   `docs/perf/pages-legales-2026-11-23.md`.

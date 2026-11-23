@@ -11,6 +11,10 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 > Référencé par **ADR-005 §4**. Tous les endpoints sont préfixés par `/api/v1/`.
 > Auth par **Sanctum token bearer** sauf mention « Public ».
+>
+> Les routes publiques et le lien magique sont sans session (stateless) : ils
+> ne créent ni session ni cookie de session. Le stateful Sanctum est réservé
+> aux routes authentifiées, dont `/api/v1/restaurant/dashboard/stats`.
 
 ---
 

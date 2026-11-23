@@ -24,6 +24,13 @@ const AUDITED_PAGES = [
   "/en",
 ] as const;
 
+/**
+ * Contexte neuf sans service worker pour toutes les pages : en production le
+ * PWA peut servir du cache et masquer un dépôt de cookie (cf. cas
+ * NEXT_LOCALE historique, #52).
+ */
+test.use({ serviceWorkers: "block" });
+
 function visibleCookieNames(header: string): string[] {
   return header
     .split(";")
@@ -89,6 +96,7 @@ test("aucun cookie ni traceur non essentiel sans consentement", async ({
       `${apiUrl}/api/v1/restaurants/le-palais-beninois/click`,
       {
         method: "POST",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -115,22 +123,79 @@ test("aucun cookie ni traceur non essentiel sans consentement", async ({
   expect(externalRequests).toEqual([]);
 });
 
+test("l'API publique ne renvoie pas d'en-tête de session", async ({
+  request,
+}) => {
+  const response = await request.post(
+    `${API_URL}/api/v1/restaurants/le-palais-beninois/click`,
+    {
+      headers: { Origin: WEB_URL, Accept: "application/json" },
+      data: { target: "phone" },
+    },
+  );
+
+  expect([200, 429]).toContain(response.status());
+  expect(response.headers()["set-cookie"]).toBeUndefined();
+});
+
 /**
- * Négatif ciblé : une arrivée directe sur `/en` avec un navigateur en français
- * ne doit pas déposer `NEXT_LOCALE`. Le service worker peut masquer ce cas
- * dans le parcours ci-dessus, d'où un contexte neuf sans service worker.
+ * Négatif ciblé : une arrivée directe dans l'autre locale ne doit pas déposer
+ * `NEXT_LOCALE`. Le service worker peut masquer ce cas dans le parcours
+ * ci-dessus, d'où un contexte neuf sans service worker et les deux sens.
  */
 test("une arrivée directe dans l'autre locale ne dépose pas de cookie de langue", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ locale: "fr-FR" });
-  const page = await context.newPage();
+  const cases = [
+    { path: "/en", locale: "fr-FR" },
+    { path: "/fr", locale: "en-US" },
+    { path: "/", locale: "en-US" },
+  ] as const;
+
+  for (const entry of cases) {
+    const context = await browser.newContext({
+      locale: entry.locale,
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+
+    try {
+      await page.goto(`${WEB_URL}${entry.path}`);
+
+      expect(
+        await page.evaluate(() => document.cookie),
+        entry.path,
+      ).toBe("");
+      expect(await context.cookies(), entry.path).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+/**
+ * Un cookie hérité de l'ancienne version (avant `localeCookie: false`) doit
+ * être supprimé, sinon l'audit « aucun cookie » resterait faux pour les
+ * visiteurs existants.
+ */
+test("un NEXT_LOCALE existant est supprimé", async ({ browser }) => {
+  const context = await browser.newContext({
+    locale: "fr-FR",
+    serviceWorkers: "block",
+  });
 
   try {
-    await page.goto(`${WEB_URL}/en`);
+    await context.addCookies([
+      { name: "NEXT_LOCALE", value: "fr", url: WEB_URL },
+    ]);
 
+    const page = await context.newPage();
+    await page.goto(`${WEB_URL}/fr`);
+
+    expect(
+      (await context.cookies()).map((cookie) => cookie.name),
+    ).not.toContain("NEXT_LOCALE");
     expect(await page.evaluate(() => document.cookie)).toBe("");
-    expect(await context.cookies()).toEqual([]);
   } finally {
     await context.close();
   }

@@ -210,6 +210,11 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
   mesure d'audience reste côté serveur, sans cookie ni identifiant de visiteur.
   Tout cookie non essentiel futur exigera un consentement préalable et une mise
   à jour de cette page. Mesure : `docs/perf/pages-legales-2026-11-23.md`.
+- Les routes publiques de l'API (`/api/v1/restaurants/*`, `/api/v1/r/*`) sont
+  stateless : ni session ni cookie de session, même avec l'en-tête `Origin` du
+  site. Le middleware stateful Sanctum est appliqué uniquement aux routes
+  authentifiées (`/api/v1/restaurant/*` et futures routes de compte) ; un
+  `NEXT_LOCALE` hérité est supprimé par le middleware web.
 - `/robots.txt` autorise le public et interdit `/admin`, `/*/admin` et `/api`.
   Le lien magique `/r/` n'est pas interdit : Google doit pouvoir le crawler
   pour lire son `noindex` (ADR-014, décision propriétaire 2026-11-22). La page

@@ -33,14 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // avec l'en-tête X-Request-Id renvoyé au client.
         $middleware->append(AssignRequestId::class);
 
-        // ─────────────────────────────────────────────────────────────
-        // Sanctum stateful - active la session cookie + CSRF pour SPA.
-        // Sans cela, GET /api/v1/* perd la session et les requêtes auth
-        // mobiles (Authorization: Bearer) restent OK ; le web non.
-        // Cf. ADR-007a §Authentification SPA.
-        // ─────────────────────────────────────────────────────────────
-        $middleware->statefulApi();
-
+        // Sanctum stateful n'est plus global : les routes publiques et les
+        // liens magiques signés ne doivent créer ni session ni cookie (#52,
+        // revue sécurité). Le middleware est appliqué explicitement au groupe
+        // authentifié `v1/restaurant` ; les futures routes de compte feront
+        // de même (cf. ADR-007a §Authentification SPA).
         // ─────────────────────────────────────────────────────────────
         // Throttle API (OWASP A07) : 60 req/min par IP sur tout /api/*
         // (cf. docs/annexes/owasp-mitigations-v1.md). Sans cet appel, le
@@ -52,17 +49,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->throttleApi();
 
         // ─────────────────────────────────────────────────────────────
-        // CORS - origines autorisées par défaut (Next.js local).
-        // Les origins sont définies dans config/cors.php (lu depuis CORS_ALLOWED_ORIGINS).
+        // CSRF - actif pour les routes stateful (session Sanctum). Les routes
+        // publiques sont stateless depuis #52 ; les exceptions ci-dessous
+        // couvrent le webhook serveur-à-serveur et les écritures publiques.
         // ─────────────────────────────────────────────────────────────
         $middleware->validateCsrfTokens(except: [
             // FedaPay webhook - appelé serveur-à-serveur, pas de cookie
             // (la signature est vérifiée en amont, cf. ADR-007b).
             'api/v1/payment/webhook',
-            // Endpoints publics d'écriture SANS session ni cookie : la vérif
-            // CSRF (activée pour le frontend stateful Sanctum) rejetterait
-            // en 419 des requêtes anonymes légitimes. Le lien magique reste
-            // protégé par signature + expiration (cf. ADR-010).
+            // Routes publiques d'écriture sans session : elles sont
+            // stateless depuis #52. Les exceptions restent une ceinture de
+            // sécurité si un middleware stateful était réappliqué par erreur ;
+            // le lien magique reste protégé par signature + expiration.
             'api/v1/restaurants/*/click',
             'api/v1/r/*',
         ]);

@@ -207,8 +207,10 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDocument> = {
             items: [
               "Recherche géolocalisée : la position choisie dans le navigateur sert uniquement à calculer les distances pendant la requête. Elle n'est jamais enregistrée par Nùdutin (ADR-002).",
               "Événements d'analyse : les vues de fiche et les clics vers le contact sont enregistrés sans nom, sans adresse e-mail, sans numéro de téléphone, sans adresse IP, sans user agent et sans identifiant de visiteur.",
-              "Journaux techniques : ils servent à diagnostiquer les erreurs et ne doivent pas contenir de donnée personnelle.",
-              "Journaux de sécurité : les actions du restaurateur (lien magique, vérification du menu, disponibilité) sont tracées pour la sécurité. Ces journaux peuvent conserver l'adresse IP et le user agent ; leur durée de conservation et leur base légale restent à compléter.",
+              "Journaux applicatifs : ils servent à diagnostiquer les erreurs. L'application n'y ajoute ni adresse IP, ni user agent, ni corps de requête.",
+              "Journaux de sécurité : les actions du restaurateur (lien magique, vérification du menu, disponibilité) sont tracées pour la sécurité. Ces journaux conservent l'adresse IP et le user agent pendant 12 mois (ADR-021) ; les jobs d'audit en échec sont purgés après 48 heures. Leur base légale reste à valider.",
+              "Sessions techniques : aucune session n'est créée pour les visiteurs non connectés. À l'ouverture des comptes, une session de connexion de 2 heures pourra être créée ; elle sera strictement nécessaire.",
+              "Journaux d'accès de l'hébergeur : lorsque l'hébergement sera retenu, ses journaux pourront contenir l'adresse IP et le user agent pour la sécurité et le diagnostic ; leur durée sera ajoutée ici.",
             ],
           },
           {
@@ -258,13 +260,19 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDocument> = {
         heading: "Durées de conservation",
         blocks: [
           {
-            kind: "field",
-            label:
-              "Durées de conservation pour chaque catégorie de données",
+            kind: "list",
+            items: [
+              "Événements d'analyse bruts : 90 jours, avec purge quotidienne.",
+              "Agrégats quotidiens : conservés sans limite, sans donnée personnelle.",
+              "Journal d'audit (adresse IP, user agent, avant/après) : 12 mois (ADR-021).",
+              "Jobs d'audit en échec : 48 heures.",
+              "Sessions de connexion : 2 heures, à l'ouverture des comptes.",
+            ],
           },
           {
-            kind: "paragraph",
-            text: "Les événements d'analyse bruts sont purgés après 90 jours. Les agrégats quotidiens, qui ne contiennent aucune donnée personnelle, sont conservés sans limite.",
+            kind: "field",
+            label:
+              "Durée de conservation des journaux applicatifs et des journaux d'accès de l'hébergeur",
           },
         ],
       },
@@ -329,7 +337,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDocument> = {
         blocks: [
           {
             kind: "paragraph",
-            text: "L'audit des pages publiques, de l'accueil aux fiches et aux pages légales, n'a trouvé aucun cookie déposé par Nùdutin et aucun traceur publicitaire ou d'analyse tiers.",
+            text: "L'audit des pages publiques, de l'accueil aux fiches et aux pages légales, n'a trouvé aucun cookie déposé par Nùdutin et aucun traceur publicitaire ou d'analyse tiers. Il couvre aussi l'appel public de clic vers l'API ; les routes authentifiées ne sont pas encore ouvertes.",
           },
           {
             kind: "paragraph",
@@ -343,7 +351,7 @@ export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDocument> = {
         blocks: [
           {
             kind: "paragraph",
-            text: "Aucun cookie strictement nécessaire n'est déposé aujourd'hui, car le site public ne propose ni compte ni session.",
+            text: "Aucun cookie strictement nécessaire n'est déposé aujourd'hui : le site public ne propose ni compte ni session, et les routes publiques de l'API sont sans session. Les en-têtes de session ne concernent que les futures routes authentifiées, qui ne sont pas ouvertes.",
           },
           {
             kind: "field",

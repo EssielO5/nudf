@@ -6,6 +6,7 @@ import {
   legalPageUrl,
   legalSlugs,
 } from "@/lib/legal";
+import { LEGAL_DOCUMENTS } from "@/lib/legal-content";
 
 /**
  * Pages légales (#52) : quatre documents publics français, avec des champs
@@ -28,7 +29,7 @@ const REQUIRED_FIELDS: Record<(typeof legalSlugs)[number], string[]> = {
   confidentialite: [
     "responsable du traitement",
     "bases légales",
-    "durées de conservation",
+    "durée de conservation",
     "exercer vos droits",
     "APDP",
   ],
@@ -75,6 +76,16 @@ describe("getLegalDocument", () => {
         );
       }
     }
+  });
+
+  it("publie les durées de conservation connues et l'absence de session publique", () => {
+    const text = JSON.stringify(LEGAL_DOCUMENTS).toLocaleLowerCase("fr");
+
+    expect(text).toContain("90 jours");
+    expect(text).toContain("12 mois");
+    expect(text).toContain("48 heures");
+    expect(text).toContain("2 heures");
+    expect(text).toContain("les routes publiques de l'api sont sans session");
   });
 
   it("n'invente aucune coordonnée, adresse web ni numéro réel", () => {

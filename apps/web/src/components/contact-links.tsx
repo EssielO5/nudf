@@ -14,7 +14,7 @@ interface ContactLinksProps {
   city: string | null;
 }
 
-/** Coordonnées + tracking clic fire-and-forget (ADR-013, jamais bloquant). */
+/** Coordonnées + tracking clic fire-and-forget (ADR-013, jamais bloquant, sans cookie). */
 export function ContactLinks({
   slug,
   phone,
@@ -31,6 +31,7 @@ export function ContactLinks({
   const track = (target: "phone" | "address"): void => {
     void fetch(`${API_URL}/api/v1/restaurants/${slug}/click`, {
       method: "POST",
+      credentials: "omit",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",

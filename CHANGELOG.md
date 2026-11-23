@@ -83,9 +83,23 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - `/sitemap.xml` liste désormais 56 URLs en local : accueil, liste, quatre
   pages légales et 50 fiches, sans lien magique, route admin, `/api` ni
   `?fresh=1`.
-- `next-intl` ne dépose plus `NEXT_LOCALE` (`localeCookie: false`) : la locale
-  est dans le chemin, la détection de langue est désactivée et le cookie de
-  langue n'était pas nécessaire.
+- `next-intl` ne dépose plus `NEXT_LOCALE` (`localeCookie: false`) et le
+  middleware supprime un cookie hérité : la locale est dans le chemin, la
+  détection de langue est désactivée et le cookie de langue n'était pas
+  nécessaire.
+
+### Sécurité
+- Routes publiques de l'API rendues stateless : plus de session Laravel, de
+  `Set-Cookie` ni de ligne `sessions` avec IP/user agent sur le clic contact ou
+  le lien magique. Le middleware stateful Sanctum est appliqué uniquement au
+  groupe authentifié `/api/v1/restaurant/*`.
+- Audit cookies rejoué en contexte neuf avec service worker bloqué, y compris
+  `/fr` et `/` avec un navigateur anglais ; un `NEXT_LOCALE` hérité est
+  supprimé.
+- Politique de confidentialité complétée avec les durées connues : analytics
+  bruts 90 jours, journal d'audit 12 mois (ADR-021), jobs d'audit en échec
+  48 heures, sessions de connexion 2 heures. Les routes publiques ne créent
+  plus de session.
 
 ### Vérifié
 - Audit cookies du 2026-11-23 : aucun cookie déposé sur la racine, l'accueil,
@@ -99,13 +113,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Playwright 77/77 sur le build de production, dont les 8 tests légales et
   cookies et la non-régression des parcours accueil, liste, fiche et
   restaurateur.
+- Correctif #52 : `PublicRoutesStatelessTest` 5/5,
+  `RestaurantStatsEndpointTest` 15/15, Playwright cookies et légales 10/10 sur
+  le build de production.
 - Build de production : 18 pages statiques, dont les 4 pages légales françaises
   (les 4 routes `/en/legal/*` renvoient 404).
 - Lighthouse mobile : page de confidentialité 96 en performance et 100 en
   accessibilité, bonnes pratiques et SEO (LCP 2,7 s, CLS 0) ; accueil inchangé
   à 95/100/100/100. Pages légales statiques, sans appel API. Détail :
   `docs/perf/pages-legales-2026-11-23.md`.
-- `pnpm check:ci` vert : ESLint, TypeScript, Vitest 100/100, garde-fous,
+- `pnpm check:ci` vert : ESLint, TypeScript, Vitest 101/101, garde-fous,
   tirets et sécurité.
 - Aucune PII, aucun secret, aucune donnée personnelle inventée dans le diff.
 
