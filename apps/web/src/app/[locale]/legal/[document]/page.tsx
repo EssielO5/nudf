@@ -21,19 +21,14 @@ interface LegalPageProps {
   params: Promise<{ locale: string; document: string }>;
 }
 
-export const dynamicParams = false;
-
 /**
  * La CSP web repose sur un nonce par requête (#53) : une page prérendue
  * servirait des scripts inline sans nonce, que le navigateur bloquerait. Le
  * contenu légal reste local et peu coûteux, le rendu à la demande ne change
- * pas la réponse fonctionnelle.
+ * pas la réponse fonctionnelle. Les paramètres restent validés par
+ * `getLegalDocument()`, qui appelle `notFound()` au besoin.
  */
 export const dynamic = "force-dynamic";
-
-export function generateStaticParams(): Array<{ document: string }> {
-  return legalSlugs.map((document) => ({ document }));
-}
 
 export async function generateMetadata({
   params,

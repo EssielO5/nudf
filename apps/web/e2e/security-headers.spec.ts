@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page, Response } from "@playwright/test";
 import { clearApiCache } from "./api-bootstrap";
 import { WEB_URL } from "./config";
+import { cspViolations, installCspProbe } from "./csp";
 
 /**
  * En-têtes de sécurité navigateur (#53, ADR-007a §4).
@@ -14,6 +15,7 @@ import { WEB_URL } from "./config";
  */
 
 const HSTS = "max-age=31536000; includeSubDomains; preload";
+const REFERRER_DEFAULT = "strict-origin-when-cross-origin";
 
 /**
  * Timeouts d'orchestration, pas des budgets d'acceptation (ADR-016) : ils
@@ -22,10 +24,6 @@ const HSTS = "max-age=31536000; includeSubDomains; preload";
  */
 const PWA_REGISTRATION_TIMEOUT_MS = 15000;
 const FRAME_BLOCK_TIMEOUT_MS = 10000;
-
-interface CspProbeWindow extends Window {
-  __cspViolations?: string[];
-}
 
 /** Directive CSP isolée, pour ne pas confondre script et style. */
 function directive(csp: string, name: string): string {
@@ -36,54 +34,59 @@ function directive(csp: string, name: string): string {
   );
 }
 
-/** CSP et en-têtes communs à toutes les pages publiques. */
-function expectSecurityHeaders(response: Response | null, path: string): string {
+/**
+ * En-têtes communs à toutes les réponses web. Le lien magique change le seul
+ * referrer, d'où le paramètre explicite.
+ */
+function expectSecurityHeaders(
+  response: Response | null,
+  path: string,
+  referrerPolicy: string = REFERRER_DEFAULT,
+): string {
   expect(response, path).not.toBeNull();
   const headers = response!.headers();
   const csp = headers["content-security-policy"] ?? "";
 
   expect(headers["x-content-type-options"], path).toBe("nosniff");
   expect(headers["x-frame-options"], path).toBe("DENY");
-  expect(headers["referrer-policy"], path).toBe(
-    "strict-origin-when-cross-origin",
-  );
+  expect(headers["referrer-policy"], path).toBe(referrerPolicy);
   expect(headers["permissions-policy"], path).toContain("camera=()");
   expect(headers["permissions-policy"], path).toContain("microphone=()");
+  expect(headers["permissions-policy"], path).toContain("notifications=()");
   expect(headers["permissions-policy"], path).toContain("geolocation=(self)");
   expect(csp, path).toContain("frame-ancestors 'none'");
   expect(csp, path).toContain("'strict-dynamic'");
   expect(csp, path).toMatch(/'nonce-[A-Za-z0-9+/=_-]+'/);
 
-  if (new URL(WEB_URL).protocol === "https:") {
-    expect(headers["strict-transport-security"], path).toBe(HSTS);
-  } else {
-    // Serveur local en HTTP : HSTS n'a pas de sens et ne doit pas être envoyé.
-    expect(headers["strict-transport-security"], path).toBeUndefined();
-  }
+  // Le serveur E2E est un build de production : HSTS est forcé même en HTTP
+  // local, où le navigateur l'ignore (RFC 6797 §8.1). Un déploiement HTTPS le
+  // reçoit de la même façon, sans dépendre de `X-Forwarded-Proto`.
+  expect(headers["strict-transport-security"], path).toBe(HSTS);
 
   return csp;
 }
 
 /**
- * Installe une sonde avant tout document : elle collecte les violations CSP,
- * y compris celles qui ne produisent pas de message console.
+ * Next.js pose un nonce sur ses scripts inline (hydratation et données de
+ * vol). Le JSON-LD est un bloc de données non exécuté : il reste sans nonce,
+ * et le navigateur ne le bloque pas.
  */
-async function installCspProbe(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const probe = window as CspProbeWindow;
-    probe.__cspViolations = [];
-    document.addEventListener("securitypolicyviolation", (event) => {
-      probe.__cspViolations?.push(
-        `${event.violatedDirective} ${event.blockedURI}`,
-      );
-    });
-  });
+function expectExecutableScriptsNonced(html: string, nonce: string): void {
+  const tags = [...html.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
+  const executable = tags.filter(
+    (tag) => !tag.includes('type="application/ld+json"'),
+  );
+
+  expect(executable.length).toBeGreaterThan(0);
+  for (const tag of executable) {
+    expect(tag, tag).toContain(`nonce="${nonce}"`);
+  }
 }
 
-async function cspViolations(page: Page): Promise<string[]> {
-  return page.evaluate(
-    () => (window as CspProbeWindow).__cspViolations ?? [],
-  );
+function nonceFrom(csp: string): string {
+  const nonce = csp.match(/'nonce-([A-Za-z0-9+/=_-]+)'/)?.[1];
+  expect(nonce).toBeTruthy();
+  return nonce ?? "";
 }
 
 test.beforeEach(() => {
@@ -102,43 +105,46 @@ test("en-têtes de sécurité sur l'accueil, la liste et la fiche", async ({
   ]) {
     const response = await page.goto(path);
     const csp = expectSecurityHeaders(response, path);
-    const nonce = csp.match(/'nonce-([A-Za-z0-9+/=_-]+)'/)?.[1];
+    const scriptSrc = directive(csp, "script-src");
 
-    expect(nonce, path).toBeTruthy();
-    expect(directive(csp, "script-src"), path).not.toContain("unsafe-inline");
-    expect(directive(csp, "script-src"), path).not.toContain("unsafe-eval");
+    expect(nonceFrom(csp), path).toBeTruthy();
+    expect(scriptSrc, path).not.toContain("unsafe-inline");
+    expect(scriptSrc, path).not.toContain("unsafe-eval");
   }
 });
 
-/**
- * Next.js pose un nonce sur ses scripts inline (hydratation et données de
- * vol). Le JSON-LD est un bloc de données non exécuté : il reste sans nonce,
- * et le navigateur ne le bloque pas.
- */
 test("tous les scripts exécutables portent la nonce de la CSP", async ({
   page,
 }) => {
-  const response = await page.goto("/fr/restaurants/le-palais-beninois");
-  const csp = expectSecurityHeaders(response, "/fr/restaurants/le-palais-beninois");
-  const nonce = csp.match(/'nonce-([A-Za-z0-9+/=_-]+)'/)?.[1];
-
-  expect(nonce).toBeTruthy();
-
+  const path = "/fr/restaurants/le-palais-beninois";
+  const response = await page.goto(path);
+  const nonce = nonceFrom(expectSecurityHeaders(response, path));
   const html = (await response!.text()).replace(/\s+/g, " ");
-  const scriptTags = [...html.matchAll(/<script\b[^>]*>/g)].map(
-    (match) => match[0],
-  );
-  const executable = scriptTags.filter(
-    (tag) => !tag.includes('type="application/ld+json"'),
-  );
 
-  expect(executable.length).toBeGreaterThan(0);
-  for (const tag of executable) {
-    expect(tag, tag).toContain(`nonce="${nonce}"`);
-  }
+  expectExecutableScriptsNonced(html, nonce);
 
   // Le JSON-LD du restaurant est bien présent, hors scripts exécutables.
   expect(html).toContain('type="application/ld+json"');
+});
+
+/**
+ * La 404 applicative sous une locale est dynamique : ses scripts portent la
+ * nonce de la requête. La 404 globale prérendue de Next n'est plus servie pour
+ * un chemin inconnu sous `/fr` (route attrape-tout, #53).
+ */
+test("un chemin inconnu rend la 404 applicative sous CSP", async ({ page }) => {
+  await installCspProbe(page);
+
+  const path = "/fr/chemin-inconnu-53";
+  const response = await page.goto(path);
+
+  expect(response?.status()).toBe(404);
+
+  const nonce = nonceFrom(expectSecurityHeaders(response, path));
+  const html = (await response!.text()).replace(/\s+/g, " ");
+
+  expectExecutableScriptsNonced(html, nonce);
+  expect(await cspViolations(page)).toEqual([]);
 });
 
 /**
@@ -192,22 +198,21 @@ test("le service worker PWA s'enregistre sous CSP", async ({ page }) => {
 test("le lien magique garde no-store et no-referrer", async ({ page }) => {
   // Jeton volontairement invalide : seul le contrat d'en-têtes est testé ici,
   // le parcours complet du lien réel vit dans restaurateur.spec.ts.
-  const response = await page.goto("/fr/r/jeton-e2e-invalide");
-  const headers = response!.headers();
+  const path = "/fr/r/jeton-e2e-invalide";
+  const response = await page.goto(path);
 
+  expectSecurityHeaders(response, path, "no-referrer");
+
+  const headers = response!.headers();
   expect(headers["cache-control"]).toContain("no-store");
-  expect(headers["referrer-policy"]).toBe("no-referrer");
   expect(headers["x-robots-tag"]).toContain("noindex");
-  expect(headers["x-content-type-options"]).toBe("nosniff");
-  expect(headers["content-security-policy"]).toContain(
-    "frame-ancestors 'none'",
-  );
 });
 
 test("une page ne peut pas être chargée dans une iframe", async ({ page }) => {
   // Document hôte de même origine : `frame-ancestors 'none'` doit refuser
   // même un parent de confiance.
-  await page.goto("/fr/legal/mentions-legales");
+  const host = await page.goto("/fr/legal/mentions-legales");
+  expect(host?.ok()).toBeTruthy();
 
   const blocked = page.waitForEvent("console", {
     predicate: (message) =>
@@ -231,20 +236,45 @@ test("une page ne peut pas être chargée dans une iframe", async ({ page }) => 
 });
 
 /**
- * Le refus de caméra et de micro est vérifié par la politique de permissions
- * elle-même (en-tête) et par le refus runtime du navigateur. La géolocalisation
- * reste autorisée pour « Autour de moi », seule permission utile (ADR-002).
+ * Le refus est prouvé par la politique elle-même : l'API Permissions renvoie
+ * `denied` pour caméra et micro, alors qu'elle renverrait `prompt` sans
+ * l'en-tête. `getUserMedia` confirme le refus runtime, et la géolocalisation
+ * reste autorisée pour « Autour de moi » (ADR-002).
  */
 test("la caméra et le microphone sont refusés", async ({ page }) => {
   await page.goto("/fr");
 
-  const result = await page.evaluate(async () => {
-    const media = navigator.mediaDevices;
-    if (!media?.getUserMedia) {
+  const states = await page.evaluate(async () => {
+    const query = async (name: PermissionName): Promise<string> => {
+      try {
+        return (await navigator.permissions.query({ name })).state;
+      } catch {
+        return "unsupported";
+      }
+    };
+
+    return {
+      camera: await query("camera"),
+      microphone: await query("microphone"),
+      geolocation: await query("geolocation"),
+    };
+  });
+
+  expect(states.camera).toBe("denied");
+  expect(states.microphone).toBe("denied");
+  // Playwright accorde la géolocalisation au contexte : la politique doit la
+  // laisser passer (`granted` ou `prompt`), pas la refuser.
+  expect(["granted", "prompt"]).toContain(states.geolocation);
+
+  const media = await page.evaluate(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
       return "unsupported";
     }
     try {
-      const stream = await media.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true,
+      });
       stream.getTracks().forEach((track) => track.stop());
       return "granted";
     } catch (error) {
@@ -252,5 +282,5 @@ test("la caméra et le microphone sont refusés", async ({ page }) => {
     }
   });
 
-  expect(result).toBe("NotAllowedError");
+  expect(media).toBe("NotAllowedError");
 });

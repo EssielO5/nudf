@@ -171,6 +171,11 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
   préféré quand l'interactivité n'est pas requise.
 - Ne pas retirer `force-dynamic` d'une page dont la fraîcheur l'exige sans
   ADR.
+- Toutes les pages publiques sont rendues à la demande : la fraîcheur l'exige
+  pour l'accueil, la liste et les fiches, et la CSP à nonce (#53, ADR-007a §4)
+  interdit de resservir un HTML prérendu dont les scripts inline porteraient
+  une nonce périmée. Les pages légales suivent ce choix ; mesure et écart
+  Lighthouse dans `docs/perf/security-headers-2026-11-23.md`.
 
 ### 6.3 Images et bundle
 

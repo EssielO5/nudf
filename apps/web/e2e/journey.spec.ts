@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clearApiCache } from "./api-bootstrap";
+import { cspViolations, installCspProbe } from "./csp";
 
 /**
  * Garde-fou visuel (incident lot UI : globals.css jamais importé).
@@ -87,6 +88,7 @@ test("direction Maquis : hero, carte vedette, photos", async ({ page }) => {
 test("parcours complet : accueil → géoloc → liste → fiche → menu", async ({
   page,
 }) => {
+  await installCspProbe(page);
   await page.goto("/fr");
   await page.getByRole("button", { name: "Autour de moi" }).click();
 
@@ -121,6 +123,9 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
   expect(clickRequest.postDataJSON()).toEqual({ target: "phone" });
   const clickResponse = await clickRequest.response();
   expect(clickResponse?.status()).toBe(200);
+
+  // Non-régression CSP sur le parcours existant (#53).
+  expect(await cspViolations(page)).toEqual([]);
 });
 
 test("fallback ville sans géolocalisation", async ({ page }) => {

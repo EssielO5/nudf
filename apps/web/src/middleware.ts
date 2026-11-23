@@ -51,17 +51,20 @@ export default function middleware(request: NextRequest): NextResponse {
     nonce,
     apiOrigin: API_ORIGIN,
     isDevelopment: process.env.NODE_ENV === "development",
+    isProduction: process.env.NODE_ENV === "production",
     isSecure: isSecureRequest(request),
     // Le lien magique est un secret porteur : aucun referrer, quelle que soit
     // la destination (ADR-010, #34).
-    noReferrer: isMagicLinkPath(pathname),
+    noReferrer: isMagicLinkPath(pathname, locales),
   });
 
-  // next-intl recopie les en-têtes reçus dans sa réponse interne ; les poser
-  // ici les transmet au rendu Next, qui applique le nonce aux scripts.
-  const csp = headers["Content-Security-Policy"] ?? "";
-  request.headers.set("x-nonce", nonce);
-  request.headers.set("Content-Security-Policy", csp);
+  // next-intl recopie les en-têtes reçus dans la réponse interne qu'il rend
+  // (`NextResponse.next/rewrite`). Poser la CSP sur la requête la transmet au
+  // rendu Next, qui applique le nonce aux scripts.
+  request.headers.set(
+    "Content-Security-Policy",
+    headers["Content-Security-Policy"] ?? "",
+  );
 
   const response = intlMiddleware(request);
 

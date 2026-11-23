@@ -24,13 +24,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `Permissions-Policy`. Contrat et exceptions :
   `docs/annexes/security-headers.md`.
 - Middleware API `SecurityHeaders` : CSP sans ressource, aucun cadrage,
-  permissions refusées, referrer supprimé, HSTS sur HTTPS. Il est réappliqué
-  aux réponses d'erreur par `$exceptions->respond()`.
+  permissions refusées, referrer aligné sur ADR-007a, HSTS sur HTTPS. Il est
+  réappliqué aux réponses d'erreur par `$exceptions->respond()`.
+- Route attrape-tout `[locale]/[...rest]` : un chemin inconnu sous une locale
+  rend la 404 applicative dynamique, couverte par la nonce CSP, au lieu de la
+  404 globale prérendue de Next.
 - `src/lib/api-url.ts` : origine API unique pour le client HTTP, le tracking de
   clic et `connect-src`.
-- Tests : Feature API (succès, erreur, HSTS), Vitest de la politique, spec
-  Playwright (en-têtes, nonce, violations CSP, lien magique, iframe, caméra et
-  micro, service worker).
+- Tests : Feature API (succès, 404, 422, HSTS), Vitest de la politique, spec
+  Playwright (en-têtes, nonce, 404, violations CSP, lien magique, iframe,
+  caméra et micro, service worker) et sonde CSP branchée sur les parcours
+  existants.
 
 ### Modifié
 - Le lien magique garde `no-store`, `no-referrer` et `noindex` ; le referrer
@@ -38,15 +42,24 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Le layout `[locale]` et les pages légales sont rendus à la demande : une CSP
   à nonce ne peut pas réutiliser un HTML prérendu. Lighthouse légal passe de
   97 à 95, au-dessus du seuil de 90 (`docs/perf/security-headers-2026-11-23.md`).
+- `@nudf/shared-types` configure Zod en mode `jitless` avant la création des
+  schémas : la sonde `Function("")` de Zod 4 déclenchait une violation CSP
+  `script-src eval` sur l'écran restaurateur, alors que l'exception était
+  rattrapée et que le parseur interprété suffit.
 
 ### Sécurité
 - Aucun script inline nouveau sans nonce ; `unsafe-inline` reste limité aux
   styles (attributs `style` de Next et React), documenté comme exception.
 - `Permissions-Policy` limite la géolocalisation à `self` (« Autour de moi »)
-  et refuse caméra, micro, paiement, USB, presse-papiers et le reste.
-- HSTS n'est envoyé que sur HTTPS ; en production, le reverse proxy doit
-  transmettre `X-Forwarded-Proto` et `TRUSTED_PROXIES` doit lister les proxies.
-- E2E complet 86/86, aucune violation CSP sur les parcours publics.
+  et refuse caméra, micro, notifications, paiement, USB, presse-papiers et le
+  reste. Le refus est prouvé par l'API Permissions (`denied`) et par
+  `getUserMedia`, pas seulement par l'en-tête.
+- HSTS est posé sur HTTPS et forcé en production, même si le proxy omet
+  `X-Forwarded-Proto` ; le navigateur ignore HSTS reçu hors TLS. En
+  développement, il est absent. `TRUSTED_PROXIES` reste requis pour l'IP
+  d'audit de l'API (#55).
+- E2E complet 87/87, aucune violation CSP sur les parcours publics et
+  restaurateur existants.
 
 ## [Non publié] : Revue sécurité du journal d'audit (#55)
 

@@ -26,13 +26,14 @@ régression Lighthouse ni navigation.
 
 - Accueil et fiche : aucun écart attribuable à #53. La fiche reste au seuil
   dans les deux builds (87 à 90 avant, 89 à 90 après) ; aucun critère de #53
-  ne touche son image ni son appel API.
+  ne touche son image ni son appel API. Une mesure à 89 n'est pas une
+  régression, mais elle laisse la fiche au seuil et à surveiller.
 - Pages légales : elles passent de prérendues à rendues à la demande, parce
   qu'une CSP à nonce ne peut pas réutiliser un HTML prérendu. Le score perd
   2 points mais reste à 95, au-dessus du seuil de 90, avec un LCP à 2,9 s au
   lieu de 2,5 s. Le cache de ces pages devient `private, no-store`.
-- Seuil Phase 1 (≥ 90) tenu sur les quatre pages. La variance de la fiche est
-  antérieure à #53 et mesurée des deux côtés.
+- Seuil Phase 1 (≥ 90) : accueil, liste et pages légales le tiennent ; la
+  fiche oscille autour (87 à 90) dans les deux builds, sans régression #53.
 
 ## Navigation
 
@@ -50,15 +51,19 @@ Les cinq parcours restent en navigation client, sans rechargement document.
 
 ## E2E et CSP
 
-- 86/86 tests Playwright verts, dont 7 nouveaux pour #53.
+- 87/87 tests Playwright verts, dont 8 nouveaux pour #53.
 - Aucune violation CSP pendant le parcours public (accueil, géoloc, liste,
-  fiche, clic contact) ni pendant l'enregistrement du service worker PWA.
+  fiche, clic contact), le parcours restaurateur ni l'enregistrement du
+  service worker PWA. La sonde est partagée par `e2e/csp.ts` et branchée sur
+  les parcours existants (`journey.spec.ts`, `restaurateur.spec.ts`).
 - En-têtes vérifiés sur l'accueil, la liste, la fiche et le lien magique ;
-  nonce présente sur tous les scripts exécutables ; iframe refusée ; caméra et
-  micro refusés.
-- Exception connue : la page 404 globale de Next (`/_not-found`) est prérendue
-  et sert des scripts sans nonce, bloqués, sans impact fonctionnel
-  (`docs/annexes/security-headers.md` §4).
+  nonce présente sur tous les scripts exécutables ; 404 applicative avec nonce
+  pour un chemin inconnu ; iframe refusée ; caméra et micro refusés par l'API
+  Permissions et par `getUserMedia`.
+- La 404 globale prérendue de Next n'est plus servie pour un chemin inconnu
+  sous une locale : la route attrape-tout `[locale]/[...rest]` rend la 404
+  applicative dynamique. Elle ne reste que pour les chemins hors middleware
+  (fichiers, `_next`), qui ne sont pas des pages.
 
 ## Poids
 

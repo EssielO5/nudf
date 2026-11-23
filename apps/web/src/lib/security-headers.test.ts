@@ -17,8 +17,10 @@ const PERMISSIONS_POLICY =
   "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), " +
   "clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), " +
   "geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), midi=(), " +
-  "payment=(), picture-in-picture=(), publickey-credentials-get=(), serial=(), " +
-  "usb=(), xr-spatial-tracking=()";
+  "notifications=(), payment=(), picture-in-picture=(), " +
+  "publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()";
+
+const LOCALES = ["fr", "en"] as const;
 
 function directive(csp: string, name: string): string {
   return (
@@ -33,6 +35,7 @@ function productionPolicy(): string {
     nonce: NONCE,
     apiOrigin: API_ORIGIN,
     isDevelopment: false,
+    isProduction: true,
     isSecure: true,
   });
 }
@@ -85,6 +88,7 @@ describe("buildContentSecurityPolicy", () => {
       nonce: NONCE,
       apiOrigin: "http://localhost:8000",
       isDevelopment: true,
+      isProduction: false,
       isSecure: false,
     });
 
@@ -100,6 +104,7 @@ describe("buildSecurityHeaders", () => {
       nonce: NONCE,
       apiOrigin: API_ORIGIN,
       isDevelopment: false,
+      isProduction: true,
       isSecure: true,
     });
 
@@ -113,15 +118,38 @@ describe("buildSecurityHeaders", () => {
     );
   });
 
-  it("n'envoie pas HSTS hors HTTPS", () => {
+  it("n'envoie pas HSTS hors HTTPS et hors production", () => {
     const headers = buildSecurityHeaders({
       nonce: NONCE,
       apiOrigin: API_ORIGIN,
       isDevelopment: false,
+      isProduction: false,
       isSecure: false,
     });
 
     expect(headers["Strict-Transport-Security"]).toBeUndefined();
+  });
+
+  /**
+   * Un proxy qui omet `X-Forwarded-Proto` ne doit pas priver la production de
+   * HSTS. Le build local en HTTP le reçoit aussi, mais le navigateur ignore
+   * HSTS hors TLS (RFC 6797 §8.1). `upgrade-insecure-requests` reste absent
+   * pour ne pas casser les sous-ressources locales.
+   */
+  it("force HSTS en production même sans schéma HTTPS détecté", () => {
+    const headers = buildSecurityHeaders({
+      nonce: NONCE,
+      apiOrigin: API_ORIGIN,
+      isDevelopment: false,
+      isProduction: true,
+      isSecure: false,
+    });
+    const csp = headers["Content-Security-Policy"] ?? "";
+
+    expect(headers["Strict-Transport-Security"]).toBe(
+      "max-age=31536000; includeSubDomains; preload",
+    );
+    expect(directive(csp, "upgrade-insecure-requests")).toBe("");
   });
 
   it("force no-referrer sur le lien magique", () => {
@@ -129,6 +157,7 @@ describe("buildSecurityHeaders", () => {
       nonce: NONCE,
       apiOrigin: API_ORIGIN,
       isDevelopment: false,
+      isProduction: true,
       isSecure: true,
       noReferrer: true,
     });
@@ -139,12 +168,23 @@ describe("buildSecurityHeaders", () => {
 
 describe("isMagicLinkPath", () => {
   it("reconnaît les deux locales du lien magique", () => {
-    expect(isMagicLinkPath("/fr/r/jeton")).toBe(true);
-    expect(isMagicLinkPath("/en/r/jeton/")).toBe(true);
+    expect(isMagicLinkPath("/fr/r/jeton", LOCALES)).toBe(true);
+    expect(isMagicLinkPath("/en/r/jeton/", LOCALES)).toBe(true);
   });
 
   it("ne confond pas une fiche ou un sous-chemin avec le lien magique", () => {
-    expect(isMagicLinkPath("/fr/restaurants/le-palais-beninois")).toBe(false);
-    expect(isMagicLinkPath("/fr/r/jeton/autre")).toBe(false);
+    expect(isMagicLinkPath("/fr/restaurants/le-palais-beninois", LOCALES)).toBe(
+      false,
+    );
+    expect(isMagicLinkPath("/fr/r/jeton/autre", LOCALES)).toBe(false);
+  });
+
+  /**
+   * La liste vient de `locales` à l'exécution : une troisième locale ne doit
+   * pas perdre `no-referrer` parce qu'un motif aurait été figé.
+   */
+  it("suit la liste de locales fournie", () => {
+    expect(isMagicLinkPath("/de/r/jeton", ["fr", "en", "de"])).toBe(true);
+    expect(isMagicLinkPath("/de/r/jeton", LOCALES)).toBe(false);
   });
 });

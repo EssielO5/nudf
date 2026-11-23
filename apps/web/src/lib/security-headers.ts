@@ -24,22 +24,37 @@ export const PERMISSIONS_POLICY =
   "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), " +
   "clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), " +
   "geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), midi=(), " +
-  "payment=(), picture-in-picture=(), publickey-credentials-get=(), serial=(), " +
-  "usb=(), xr-spatial-tracking=()";
+  "notifications=(), payment=(), picture-in-picture=(), " +
+  "publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()";
 
-/** Lien magique restaurateur : `/fr/r/{slug}` ou `/en/r/{slug}` (ADR-010). */
-const MAGIC_LINK_PATH = /^\/(?:fr|en)\/r\/[^/]+\/?$/;
+/**
+ * Lien magique restaurateur : `/{locale}/r/{slug}` (ADR-010). La liste des
+ * locales vient de l'appelant : une locale ajoutée sans mettre à jour ce
+ * prédicat perdrait `no-referrer` en silence.
+ */
+export function isMagicLinkPath(
+  pathname: string,
+  locales: readonly string[],
+): boolean {
+  return locales.some((locale) => {
+    const prefix = `/${locale}/r/`;
+    if (!pathname.startsWith(prefix)) {
+      return false;
+    }
+
+    const slug = pathname.slice(prefix.length).replace(/\/$/, "");
+
+    return slug.length > 0 && !slug.includes("/");
+  });
+}
 
 export interface SecurityHeaderOptions {
   nonce: string;
   apiOrigin: string;
   isDevelopment: boolean;
+  isProduction: boolean;
   isSecure: boolean;
   noReferrer?: boolean;
-}
-
-export function isMagicLinkPath(pathname: string): boolean {
-  return MAGIC_LINK_PATH.test(pathname);
 }
 
 export function buildContentSecurityPolicy(
@@ -85,7 +100,7 @@ export function buildContentSecurityPolicy(
 export function buildSecurityHeaders(
   options: SecurityHeaderOptions,
 ): Record<string, string> {
-  const { isSecure, noReferrer = false } = options;
+  const { isProduction, isSecure, noReferrer = false } = options;
 
   const headers: Record<string, string> = {
     "Content-Security-Policy": buildContentSecurityPolicy(options),
@@ -97,7 +112,12 @@ export function buildSecurityHeaders(
     "Permissions-Policy": PERMISSIONS_POLICY,
   };
 
-  if (isSecure) {
+  // HSTS est forcé dans un build de production, même si le proxy omet
+  // `X-Forwarded-Proto` : un navigateur ignore HSTS reçu hors TLS
+  // (RFC 6797 §8.1), et un déploiement HTTPS le reçoit donc toujours.
+  // `upgrade-insecure-requests` reste, lui, strictement lié à HTTPS pour ne
+  // pas casser un build local servi en HTTP.
+  if (isSecure || isProduction) {
     headers["Strict-Transport-Security"] = HSTS;
   }
 

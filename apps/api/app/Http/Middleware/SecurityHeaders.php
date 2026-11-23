@@ -33,7 +33,7 @@ final class SecurityHeaders
     public const PERMISSIONS_POLICY = 'accelerometer=(), autoplay=(), camera=(), '
         .'clipboard-read=(), clipboard-write=(), display-capture=(), '
         .'encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), '
-        .'magnetometer=(), microphone=(), midi=(), payment=(), '
+        .'magnetometer=(), microphone=(), midi=(), notifications=(), payment=(), '
         .'picture-in-picture=(), publickey-credentials-get=(), serial=(), '
         .'usb=(), xr-spatial-tracking=()';
 
@@ -51,10 +51,15 @@ final class SecurityHeaders
         $headers->set('Content-Security-Policy', self::CSP);
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'DENY');
-        $headers->set('Referrer-Policy', 'no-referrer');
+        // Valeur alignée sur ADR-007a §4. Aucune réponse API n'est un document
+        // qui suit un lien, la valeur plus stricte n'apporterait rien de plus.
+        $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $headers->set('Permissions-Policy', self::PERMISSIONS_POLICY);
 
-        if ($request->isSecure()) {
+        // HSTS est forcé en production même si le proxy ne transmet pas le
+        // schéma : un navigateur ignore HSTS reçu hors TLS (RFC 6797 §8.1), et
+        // un déploiement HTTPS le reçoit donc toujours.
+        if ($request->isSecure() || app()->isProduction()) {
             $headers->set('Strict-Transport-Security', self::HSTS);
         }
 

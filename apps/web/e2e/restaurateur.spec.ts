@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { clearApiCache, repoRoot } from "./api-bootstrap";
 import { API_URL } from "./config";
+import { cspViolations, installCspProbe } from "./csp";
 
 /**
  * Lot écran restaurateur (#34) : parcours réel depuis le vrai lien signé produit
@@ -144,6 +145,7 @@ test.beforeEach(() => {
 test("écran restaurateur : le lien signé ouvre le restaurant, les stats et le menu", async ({
   page,
 }) => {
+  await installCspProbe(page);
   await page.goto(magicLink());
 
   await expect(
@@ -183,6 +185,9 @@ test("écran restaurateur : le lien signé ouvre le restaurant, les stats et le 
   await expect(
     page.getByRole("link", { name: "Voir ma fiche publique" }),
   ).toHaveAttribute("href", `/fr/restaurants/${SLUG}`);
+
+  // Non-régression CSP sur le parcours restaurateur existant (#53).
+  expect(await cspViolations(page)).toEqual([]);
 });
 
 test("confirmation : « Vérifié aujourd'hui » apparaît aussi sur la fiche publique", async ({

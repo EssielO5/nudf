@@ -15,8 +15,15 @@
 
 Les deux surfaces posent `X-Content-Type-Options: nosniff`,
 `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` et
-`Content-Security-Policy`. `Strict-Transport-Security` n'est envoyé que sur une
-requête HTTPS.
+`Content-Security-Policy`. `Strict-Transport-Security` est posé sur HTTPS et
+forcé dans un build ou un environnement de production.
+
+Périmètre : les pages HTML naviguées et les routes API. Le matcher du
+middleware reprend la recommandation Next et exclut les fichiers statiques et
+les chemins à extension (`/images/...`, `/sw.js`, `/_next/...`) : ils ne
+reçoivent pas ces en-têtes et ne sont pas des pages. Un `GET /wp-login.php`
+reste le 404 brut de Next, sans CSP ni XFO ; un ticket dédié le durcira si un
+scan l'exige. Aucun chemin de l'application n'utilise d'extension.
 
 ## 2. Web
 
@@ -61,9 +68,11 @@ donc `force-dynamic` (#53).
 
 `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`.
 
-Il n'est posé que si la requête est HTTPS, détecté par `x-forwarded-proto` ou
-par l'URL. En production, le reverse proxy doit transmettre
-`X-Forwarded-Proto: https` ; en local HTTP, aucun HSTS n'est envoyé.
+Il est posé sur une réponse HTTPS, et forcé dans un build de production même
+si le proxy omet `X-Forwarded-Proto` : un navigateur ignore HSTS reçu hors TLS
+(RFC 6797 §8.1), donc un déploiement HTTPS le reçoit toujours. En développement
+(`next dev`), il est absent. `upgrade-insecure-requests`, lui, reste strictement
+lié à une réponse HTTPS pour ne pas casser un build local servi en HTTP.
 
 ### 2.3 Permissions
 
@@ -72,8 +81,8 @@ micro, paiement, USB, presse-papiers, notifications et le reste sont refusés :
 
 ```
 geolocation=(self), camera=(), microphone=(), payment=(), usb=(),
-serial=(), midi=(), display-capture=(), xr-spatial-tracking=(),
-accelerometer=(), gyroscope=(), magnetometer=(),
+serial=(), midi=(), notifications=(), display-capture=(),
+xr-spatial-tracking=(), accelerometer=(), gyroscope=(), magnetometer=(),
 clipboard-read=(), clipboard-write=(), encrypted-media=(),
 fullscreen=(), picture-in-picture=(), autoplay=(),
 publickey-credentials-get=()
@@ -92,16 +101,22 @@ Politique minimale, sans nonce car aucune page n'est rendue :
 
 ```
 Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
-Referrer-Policy: no-referrer
+Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: geolocation=(), camera=(), microphone=(), ...
 ```
+
+Le referrer suit la valeur d'ADR-007a §4 : aucune réponse API n'est un document
+qui suit un lien, une valeur plus stricte n'apporterait rien et créerait une
+déviation inutile.
 
 Les erreurs (404, 422, 429) sont rendues hors du pipeline de middlewares :
 `$exceptions->respond()` réapplique la politique pour qu'un scan de sécurité ne
 trouve pas de réponse sans en-têtes.
 
-HSTS suit `$request->isSecure()`. Derrière un proxy TLS, `TRUSTED_PROXIES` doit
-lister ce proxy (déjà requis pour l'IP d'audit, ticket #55).
+HSTS suit `$request->isSecure()`, et il est forcé quand `APP_ENV=production`
+même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
+`TRUSTED_PROXIES` doit lister ce proxy (déjà requis pour l'IP d'audit, ticket
+#55).
 
 ## 4. Exceptions documentées
 
@@ -116,21 +131,27 @@ lister ce proxy (déjà requis pour l'IP d'audit, ticket #55).
 3. **Développement seulement** : `'unsafe-eval'` et `ws:`/`wss:` sont ajoutés
    pour le HMR. La politique de production ne les contient pas, ce que le test
    Vitest verrouille.
-4. **404 global Next** : pour un chemin qui ne correspond à aucune route et
-   hors du routeur de locale (`/fr/inconnu` inclus), Next sert sa page 404
-   prérendue `/_not-found`, dont les scripts inline ne portent pas la nonce de
-   la requête. Le navigateur bloque ces scripts d'hydratation, sans impact
-   fonctionnel : la page est statique, sans action. Les 404 applicatifs rendus
-   par `notFound()` sous `[locale]` sont dynamiques et sans violation. Corriger
-   ce cas demanderait un layout racine et une route attrape-tout, hors
-   périmètre de #53 ; à rouvrir si un écran 404 interactif est ajouté.
+4. **404 globale Next** : pour un chemin inconnu sous une locale
+   (`/fr/inconnu`), la route attrape-tout `[locale]/[...rest]` rend la 404
+   applicative, dynamique, dont les scripts portent la nonce de la requête.
+   La 404 globale prérendue `/_not-found` ne reste servie que pour les chemins
+   exclus du middleware (fichiers avec extension, `_next`), qui ne sont pas des
+   pages. Aucune page utilisateur n'est donc servie sans nonce.
+5. **Zod en mode `jitless`** : `@nudf/shared-types` configure Zod avec
+   `jitless: true` avant la création des schémas. Sans cela, Zod 4 sonde
+   `Function("")` pour activer son parseur compilé, et la CSP signale une
+   violation `script-src eval` même quand l'exception est rattrapée. Le
+   parseur interprété suffit au contrat public.
 
 ## 5. Vérification
 
 - Vitest : directives exactes, absence d'`unsafe-inline` sur `script-src`,
-  variante développement, HSTS conditionnel, motif du lien magique.
+  variante développement, HSTS conditionnel, motif du lien magique piloté par
+  les locales.
 - Playwright : en-têtes sur accueil, liste et fiche ; nonce sur tous les
-  scripts exécutables ; aucune violation pendant le parcours public et
-  l'enregistrement PWA ; lien magique non cacheable ; iframe refusée ; caméra
-  et micro refusés.
-- PHPUnit : en-têtes sur succès et erreur, HSTS seulement en HTTPS.
+  scripts exécutables ; 404 applicative avec nonce ; aucune violation pendant
+  le parcours public, le parcours restaurateur et l'enregistrement PWA ; lien
+  magique non cacheable ; iframe refusée ; caméra et micro refusés par l'API
+  Permissions (`denied`) et par `getUserMedia`.
+- PHPUnit : en-têtes sur succès, 404, 422 et 429 ; HSTS sur HTTPS et forcé en
+  production.
