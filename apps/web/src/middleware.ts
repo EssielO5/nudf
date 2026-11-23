@@ -83,5 +83,14 @@ export default function middleware(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
+  matcher: [
+    // Toute page localisée, y compris un segment à extension (`/fr/foo.php`) :
+    // la route attrape-tout rend alors une 404 HTML qui doit porter les
+    // en-têtes de sécurité.
+    "/(fr|en)/:path*",
+    // Reste des pages publiques, hors routes API et fichiers statiques. Les
+    // assets racine (`/images/...`, `/sw.js`, `/_next/...`) restent hors
+    // middleware : ils ne rendent pas de document.
+    "/((?!api|_next|_vercel|.*\\..*).*)",
+  ],
 };

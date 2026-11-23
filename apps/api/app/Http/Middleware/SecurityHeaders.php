@@ -13,9 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * L'API est une surface JSON : la CSP interdit tout chargement de ressource et
  * tout cadrage, les permissions navigateur sont toutes refusées et le referrer
- * n'est jamais transmis. HSTS dépend de la requête (`isSecure()`), pas de
- * l'environnement : une requête HTTP locale n'en reçoit pas, et un proxy TLS
- * déclaré dans `TRUSTED_PROXIES` suffit en production.
+ * suit ADR-007a §4. HSTS est posé sur une requête sécurisée et forcé en
+ * production, même si le proxy omet le schéma ; un navigateur ignore HSTS reçu
+ * hors TLS.
  *
  * Les réponses d'erreur sont rendues hors du pipeline de middlewares par le
  * handler d'exceptions : `bootstrap/app.php` réapplique `apply()` via

@@ -39,10 +39,6 @@ interface LocaleLayoutProps {
   params: Promise<{ locale: string }>;
 }
 
-export function generateStaticParams(): Array<{ locale: Locale }> {
-  return locales.map((locale) => ({ locale }));
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -73,9 +69,9 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!locales.includes(locale as Locale)) notFound();
 
-  // Requis par next-intl pour le rendu statique (cf. generateStaticParams) :
-  // sans lui, `getMessages()`/`useTranslations()` forcent du dynamique et
-  // le prerender du build échoue. Source : next-intl « static rendering ».
+  // Fixe la locale de la requête pour `getMessages()` et les composants
+  // serveur enfants. Le rendu reste dynamique : la fraîcheur et la CSP nonce
+  // (#53) interdisent de resservir un HTML prérendu.
   setRequestLocale(locale);
 
   const messages = await getMessages();

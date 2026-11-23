@@ -46,7 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // En-têtes de sécurité des réponses API (#53, ADR-007a §4) : CSP sans
         // ressource, aucun cadrage, permissions navigateur refusées, referrer
-        // supprimé et HSTS seulement sur une requête HTTPS.
+        // aligné sur l'ADR et HSTS sur HTTPS ou en production.
         $middleware->append(SecurityHeaders::class);
 
         // Sanctum stateful n'est plus global : les routes publiques et les

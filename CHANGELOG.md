@@ -26,9 +26,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Middleware API `SecurityHeaders` : CSP sans ressource, aucun cadrage,
   permissions refusées, referrer aligné sur ADR-007a, HSTS sur HTTPS. Il est
   réappliqué aux réponses d'erreur par `$exceptions->respond()`.
-- Route attrape-tout `[locale]/[...rest]` : un chemin inconnu sous une locale
-  rend la 404 applicative dynamique, couverte par la nonce CSP, au lieu de la
-  404 globale prérendue de Next.
+- Route attrape-tout `[locale]/[...rest]` : un chemin inconnu sous une locale,
+  y compris avec un segment à extension, rend la 404 applicative dynamique,
+  couverte par la nonce CSP, au lieu de la 404 globale prérendue de Next.
 - `src/lib/api-url.ts` : origine API unique pour le client HTTP, le tracking de
   clic et `connect-src`.
 - Tests : Feature API (succès, 404, 422, HSTS), Vitest de la politique, spec
@@ -52,8 +52,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   styles (attributs `style` de Next et React), documenté comme exception.
 - `Permissions-Policy` limite la géolocalisation à `self` (« Autour de moi »)
   et refuse caméra, micro, notifications, paiement, USB, presse-papiers et le
-  reste. Le refus est prouvé par l'API Permissions (`denied`) et par
-  `getUserMedia`, pas seulement par l'en-tête.
+  reste. Le refus est prouvé par la politique effective
+  (`document.featurePolicy.allowsFeature`) et par `getUserMedia`, pas seulement
+  par l'en-tête.
 - HSTS est posé sur HTTPS et forcé en production, même si le proxy omet
   `X-Forwarded-Proto` ; le navigateur ignore HSTS reçu hors TLS. En
   développement, il est absent. `TRUSTED_PROXIES` reste requis pour l'IP

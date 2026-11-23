@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page, Response } from "@playwright/test";
+import type { Response } from "@playwright/test";
 import { clearApiCache } from "./api-bootstrap";
 import { WEB_URL } from "./config";
 import { cspViolations, installCspProbe } from "./csp";
@@ -236,35 +236,35 @@ test("une page ne peut pas être chargée dans une iframe", async ({ page }) => 
 });
 
 /**
- * Le refus est prouvé par la politique elle-même : l'API Permissions renvoie
- * `denied` pour caméra et micro, alors qu'elle renverrait `prompt` sans
- * l'en-tête. `getUserMedia` confirme le refus runtime, et la géolocalisation
- * reste autorisée pour « Autour de moi » (ADR-002).
+ * Le refus est prouvé par la politique elle-même : `featurePolicy` expose
+ * l'allowlist effective du document, et seule la présence de l'en-tête fait
+ * passer caméra et micro de `true` à `false`. L'API Permissions ne distingue
+ * pas : Chrome renvoie déjà `denied` par défaut. `getUserMedia` confirme le
+ * refus runtime, et la géolocalisation reste autorisée pour « Autour de moi »
+ * (ADR-002).
  */
 test("la caméra et le microphone sont refusés", async ({ page }) => {
   await page.goto("/fr");
 
-  const states = await page.evaluate(async () => {
-    const query = async (name: PermissionName): Promise<string> => {
-      try {
-        return (await navigator.permissions.query({ name })).state;
-      } catch {
-        return "unsupported";
+  const policy = await page.evaluate(() => {
+    const featurePolicy = (
+      document as Document & {
+        featurePolicy?: { allowsFeature(feature: string): boolean };
       }
-    };
+    ).featurePolicy;
 
     return {
-      camera: await query("camera"),
-      microphone: await query("microphone"),
-      geolocation: await query("geolocation"),
+      camera: featurePolicy?.allowsFeature("camera") ?? null,
+      microphone: featurePolicy?.allowsFeature("microphone") ?? null,
+      geolocation: featurePolicy?.allowsFeature("geolocation") ?? null,
     };
   });
 
-  expect(states.camera).toBe("denied");
-  expect(states.microphone).toBe("denied");
-  // Playwright accorde la géolocalisation au contexte : la politique doit la
-  // laisser passer (`granted` ou `prompt`), pas la refuser.
-  expect(["granted", "prompt"]).toContain(states.geolocation);
+  // `featurePolicy` est déprécié mais disponible dans Edge ; si un navigateur
+  // le retire, ce test doit être adapté, pas supprimé.
+  expect(policy.camera).toBe(false);
+  expect(policy.microphone).toBe(false);
+  expect(policy.geolocation).toBe(true);
 
   const media = await page.evaluate(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {

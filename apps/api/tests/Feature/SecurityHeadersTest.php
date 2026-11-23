@@ -10,9 +10,9 @@ use Tests\TestCase;
  * En-têtes de sécurité des réponses API (#53, ADR-007a §4).
  *
  * L'API est une surface publique JSON : elle ne charge aucune ressource, ne
- * doit jamais être cadrée, ne transmet pas de referrer et n'expose aucune
- * permission navigateur. HSTS n'a de sens qu'en HTTPS : la requête le décide,
- * pas l'environnement, pour qu'un test local en HTTP reste sans effet.
+ * doit jamais être cadrée, suit le referrer d'ADR-007a et n'expose aucune
+ * permission navigateur. HSTS est posé sur HTTPS et forcé en production ; un
+ * navigateur ne l'honore que reçu sur TLS.
  */
 class SecurityHeadersTest extends TestCase
 {

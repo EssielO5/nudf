@@ -18,12 +18,13 @@ Les deux surfaces posent `X-Content-Type-Options: nosniff`,
 `Content-Security-Policy`. `Strict-Transport-Security` est posé sur HTTPS et
 forcé dans un build ou un environnement de production.
 
-Périmètre : les pages HTML naviguées et les routes API. Le matcher du
-middleware reprend la recommandation Next et exclut les fichiers statiques et
-les chemins à extension (`/images/...`, `/sw.js`, `/_next/...`) : ils ne
-reçoivent pas ces en-têtes et ne sont pas des pages. Un `GET /wp-login.php`
-reste le 404 brut de Next, sans CSP ni XFO ; un ticket dédié le durcira si un
-scan l'exige. Aucun chemin de l'application n'utilise d'extension.
+Périmètre : les pages HTML naviguées et les routes API. Les pages localisées
+sont couvertes même avec un segment à extension (`/fr/foo.php`) : la route
+attrape-tout rend une 404 HTML avec les en-têtes. Les assets racine
+(`/images/...`, `/sw.js`, `/_next/...`) restent hors middleware : ils ne
+rendent pas de document, et un CSP de worker casserait `importScripts`. Un
+`GET /wp-login.php` (racine, sans locale) reste le 404 brut de Next, sans CSP
+ni XFO ; un ticket dédié le durcira si un scan l'exige.
 
 ## 2. Web
 
@@ -132,11 +133,12 @@ même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
    pour le HMR. La politique de production ne les contient pas, ce que le test
    Vitest verrouille.
 4. **404 globale Next** : pour un chemin inconnu sous une locale
-   (`/fr/inconnu`), la route attrape-tout `[locale]/[...rest]` rend la 404
-   applicative, dynamique, dont les scripts portent la nonce de la requête.
-   La 404 globale prérendue `/_not-found` ne reste servie que pour les chemins
-   exclus du middleware (fichiers avec extension, `_next`), qui ne sont pas des
-   pages. Aucune page utilisateur n'est donc servie sans nonce.
+   (`/fr/inconnu`, `/fr/foo.php` inclus), la route attrape-tout
+   `[locale]/[...rest]` rend la 404 applicative, dynamique, dont les scripts
+   portent la nonce de la requête et les en-têtes de sécurité. La 404 globale
+   prérendue `/_not-found` ne reste servie que pour les chemins racine exclus
+   du middleware (assets, `_next`, sondes), qui ne sont pas des pages. Aucune
+   page utilisateur n'est donc servie sans en-têtes.
 5. **Zod en mode `jitless`** : `@nudf/shared-types` configure Zod avec
    `jitless: true` avant la création des schémas. Sans cela, Zod 4 sonde
    `Function("")` pour activer son parseur compilé, et la CSP signale une
@@ -151,7 +153,7 @@ même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
 - Playwright : en-têtes sur accueil, liste et fiche ; nonce sur tous les
   scripts exécutables ; 404 applicative avec nonce ; aucune violation pendant
   le parcours public, le parcours restaurateur et l'enregistrement PWA ; lien
-  magique non cacheable ; iframe refusée ; caméra et micro refusés par l'API
-  Permissions (`denied`) et par `getUserMedia`.
+  magique non cacheable ; iframe refusée ; caméra et micro refusés par
+  `document.featurePolicy.allowsFeature` et par `getUserMedia`.
 - PHPUnit : en-têtes sur succès, 404, 422 et 429 ; HSTS sur HTTPS et forcé en
   production.
