@@ -140,6 +140,7 @@ le restaurateur ne lit que ses propres agrégats via
 - [ADR-022 - Sécurité obligatoire par ticket](./DECISIONS/ADR-022-securite-obligatoire.md) *(Accepté)*
 - [ADR-023 - Événements d'analyse et agrégats quotidiens](./DECISIONS/ADR-023-analytics-evenements-agregats.md) *(Accepté)*
 - [ADR-024 - Rétention des événements d'analyse](./DECISIONS/ADR-024-retention-analytics.md) *(Accepté)*
+- [ADR-025 - Variantes visuelles du catalogue](./DECISIONS/ADR-025-supersede-004-variantes-visuelles.md) *(Accepté)*
 
 ---
 

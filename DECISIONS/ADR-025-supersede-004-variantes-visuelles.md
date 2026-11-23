@@ -7,7 +7,7 @@ Immuable     : Oui (cf. APC §15 + ADR-000c)
 Source       : ticket #50, spec parente #45 (décision propriétaire 2026-11-22)
 ```
 
-# ADR-023 - Variantes visuelles du catalogue (complète ADR-004)
+# ADR-025 - Variantes visuelles du catalogue (complète ADR-004)
 
 ## Titre
 Deux champs de présentation additifs sur `restaurants` choisissent la mise en

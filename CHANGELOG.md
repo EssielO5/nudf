@@ -15,6 +15,50 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Lot 1, socle et données (#46 à #51)
+
+### Ajouté
+- Intégration du ticket #48 (analytics et agrégats) au socle public déjà
+  livré : journal `analytics_events`, agrégats `restaurant_daily_stats`,
+  endpoint restaurateur, commandes `analytics:aggregate` et `analytics:prune`.
+- ADR-023 (événements et agrégats) et ADR-024 (rétention) entrent dans le lot ;
+  l'ADR des variantes de #50 est renuméroté ADR-025 après collision de
+  numérotation.
+- Test négatif d'intégration : un événement d'analyse refuse toute mise à jour
+  et toute suppression applicative (append-only), en plus des tests de
+  confidentialité existants.
+
+### Modifié
+- Fusion de `fix/P1-48-review-securite` dans `russ_playground` ; le conflit de
+  `shared-contract.test.ts` conserve les tests des variantes (#50) et des
+  statistiques (#48).
+- `RestaurantVariantsTest` supprime les fiches et propriétaires qu'il crée :
+  sans cela, le second passage de la suite laissait 4 restaurants et 4 comptes
+  et faisait échouer les comptes attendus de #46, #47 et #49.
+- `ARCHITECTURE.md` référence ADR-025 ; le CHANGELOG et les annexes décrivent
+  le lot complet.
+
+### Vérifié
+- `pnpm check:ci:full` vert : ESLint, TypeScript, Vitest 94/94, garde-fous,
+  tirets, sécurité, Pint 129 fichiers et PHPUnit 138/138 (1 916 assertions).
+- PHPUnit relancé deux fois de suite sur une base `nudutin_test` recréée :
+  138/138 les deux fois, sans résidu (50 restaurants, 71 comptes après run).
+- Playwright 69/69 avec build de production servi par `next start`, dont SEO,
+  pagination, variantes, analytics, clavier, mobile 360 px et PWA.
+- Lighthouse mobile (build production, optimiseur d'images préchauffé) :
+  accueil 95, liste 94, fiche 90 ; accessibilité, bonnes pratiques et SEO à
+  100 ; CLS 0 ; LCP 2,9 à 3,6 s. Premier passage à froid de la fiche : 87,
+  puis 90 et 90, variance de mesure déjà documentée au #50.
+- Seed : 50 restaurants, 850 plats, 9 combinaisons de variantes (3 cartes x
+  3 menus), aucun doublon au rejeu.
+- Sitemap : 52 URLs (accueil, liste, 50 fiches), aucune URL privée, `?fresh=1`,
+  `/r/`, `/api` ou `/admin` ; `robots.txt` ferme admin et API.
+- Analytics sur la base locale : agrégation d'une journée en 10 lignes,
+  65 vues et 2 clics ; aucune métadonnée avec email ou adresse IP.
+- Revue sécurité d'intégration : 401, 403 (client, admin, autre restaurant),
+  404, 422 et 429 couverts ; isolation entre restaurants, journal append-only
+  et absence de PII vérifiés ; aucun secret détecté.
+
 ## [Non publié] : Variantes de menus et mises en page (#50)
 
 ### Ajouté
@@ -34,7 +78,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   contrat, du seed déterministe et des contraintes de liste fermée, tests
   Playwright par variante, clavier, mobile 360 px, mouvement réduit, XSS et
   contenu long.
-- Documentation : `DECISIONS/ADR-023-supersede-004-variantes-visuelles.md`,
+- Documentation : `DECISIONS/ADR-025-supersede-004-variantes-visuelles.md`,
   `ARCHITECTURE.md` §6.3, `GLOSSARY.md`, `docs/annexes/endpoints-v1.md`,
   `apps/web/PRODUCT.md` et `apps/web/README.md`.
 
@@ -123,6 +167,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   850 plats et 200 catégories ; base de démonstration à 21 Mo.
 - Durée du seed : environ 14 s au premier passage (hachage argon2id des
   71 comptes en dev), environ 2 s au rejeu idempotent.
+
 ## [Non publié] : Analytics et agrégats quotidiens (#48)
 
 ### Ajouté
