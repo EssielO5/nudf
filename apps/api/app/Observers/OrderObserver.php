@@ -39,10 +39,7 @@ final class OrderObserver
 
         $status = (string) $order->payment_status;
 
-        // `captured` est l'enum historique de `orders.payment_status` ;
-        // `approved` est le statut de réussite de la spec #45 et `paid` reste
-        // accepté pour les implémentations intermédiaires.
-        if (in_array($status, ['captured', 'approved', 'paid'], true)) {
+        if ($order->isPaymentSuccessful()) {
             $this->analytics->paymentSucceeded($order);
         }
 

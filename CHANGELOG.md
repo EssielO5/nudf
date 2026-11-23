@@ -15,6 +15,51 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Journal d'audit métier (#55)
+
+### Ajouté
+- Ticket #55, journal d'audit métier : table `audit_events` append-only
+  (`actor_type`, `actor_id`, `type`, `subject_type`, `subject_id`, `before`,
+  `after`, `request_id`, `ip_address`, `user_agent`, `occurred_at`), service
+  unique `AuditRecorder`, middleware `X-Request-Id`, garde append-only du
+  modèle et tests négatifs (mise à jour, upsert, incrément, suppression,
+  suppression forcée, troncature massive).
+- Actions existantes journalisées : vérification du menu du jour, bascule de
+  disponibilité d'un plat et changement de fiche restaurant.
+- Hooks de commande, paiement et remboursement posés au niveau modèle ;
+  `AuditRecorder::adminAction()` est prêt pour les actions admin des lots
+  suivants.
+- Expurgation des mots de passe, tokens, secrets, cookies, signatures et
+  données carte, payloads bornés à 8 192 octets par défaut.
+- Écriture asynchrone conforme à ADR-021 §3 : job `WriteAuditEvent` mis en
+  file après le commit, worker `queue:work` ajouté au compose ; le job écrit
+  un lot en une requête.
+- Rétention de 12 mois et commande `audit:prune`, planifiée à 03:30 sans
+  chevauchement, qui supprime par lots de 1 000.
+- Purge quotidienne des jobs d'audit en échec dans `failed_jobs` après 48 h,
+  pour ne pas conserver leurs données personnelles indéfiniment.
+
+### Modifié
+- `RestaurateurController` écrit l'action et son événement d'audit dans la
+  même transaction, puis la file prend le relais au commit.
+- `ARCHITECTURE.md` §7 et la nouvelle annexe `docs/annexes/audit-events.md`
+  décrivent le journal, ses types, ses hooks et sa purge.
+- `Order::isPaymentSuccessful()` devient le point unique de la réussite d'un
+  paiement pour les observateurs d'analyse et d'audit.
+
+### Vérifié
+- `pnpm check:ci:full` vert : ESLint, TypeScript, Vitest, garde-fous,
+  tirets, sécurité, Pint 143 fichiers et PHPUnit 154/154 (2 006 assertions).
+- `AuditJournalTest` : 16 tests et 90 assertions sur l'acteur, la requête,
+  l'avant/après, l'append-only unitaire et massif, l'expurgation, la
+  troncature, la file d'écriture et son lot, les hooks commande et paiement,
+  la purge, la planification et l'absence de route qui expose le journal.
+- Base `nudutin_test` propre après la suite : 50 restaurants de démonstration
+  et aucun fixture `audit-*` résiduel.
+- Aucun tiret cadratin et aucun secret détecté.
+
+---
+
 ## [Non publié] : Lot 1, socle et données (#46 à #51)
 
 ### Ajouté

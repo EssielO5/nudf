@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AssignRequestId;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Identifiant de requête (ticket #55) : corrèle le journal d'audit
+        // avec l'en-tête X-Request-Id renvoyé au client.
+        $middleware->append(AssignRequestId::class);
+
         // ─────────────────────────────────────────────────────────────
         // Sanctum stateful - active la session cookie + CSRF pour SPA.
         // Sans cela, GET /api/v1/* perd la session et les requêtes auth

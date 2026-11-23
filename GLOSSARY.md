@@ -112,9 +112,10 @@ _Avoid_: Plan, licence
 ## Observabilité
 
 **Événement d'audit**:
-Événement métier conservé en append-only : commande, paiement, remboursement,
-changement de statut, action admin. Il sert au support, à la comptabilité et à
-la sécurité.
+Événement métier conservé 12 mois en append-only avec acteur, type, sujet,
+avant, après, identifiant de requête, IP, user agent et date : commande,
+paiement, remboursement, changement de statut, action admin. Il sert au
+support, à la comptabilité et à la sécurité.
 _Avoid_: Log, trace
 
 **Erreur**:

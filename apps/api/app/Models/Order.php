@@ -65,4 +65,16 @@ class Order extends Model
     {
         return $this->belongsTo(User::class, 'client_id');
     }
+
+    /**
+     * Un paiement est réussi pour `captured` (enum historique),
+     * `approved` (spec #45) ou `paid` (implémentations intermédiaires).
+     *
+     * Point unique pour les observateurs d'analyse et d'audit, afin que les
+     * deux journaux ne divergent pas sur la définition du succès.
+     */
+    public function isPaymentSuccessful(): bool
+    {
+        return in_array((string) $this->payment_status, ['captured', 'approved', 'paid'], true);
+    }
 }

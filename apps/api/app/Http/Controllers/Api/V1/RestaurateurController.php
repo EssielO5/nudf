@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Audit\AuditActor;
+use App\Audit\AuditEventType;
+use App\Audit\AuditRecorder;
 use App\Http\Controllers\Concerns\ResolvesRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DishResource;
@@ -14,10 +17,13 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class RestaurateurController extends Controller
 {
     use ResolvesRestaurant;
+
+    public function __construct(private readonly AuditRecorder $audit) {}
 
     /**
      * Lecture signée de l'écran restaurateur (ADR-010, ticket #33).
@@ -46,9 +52,20 @@ class RestaurateurController extends Controller
     public function verifyToday(string $restaurant): JsonResponse
     {
         $model = $this->findRestaurantOrFail($restaurant);
+        $before = ['menu_updated_at' => $model->menu_updated_at?->toIso8601String()];
 
-        $model->menu_updated_at = now();
-        $model->save();
+        DB::transaction(function () use ($model, $before): void {
+            $model->menu_updated_at = now();
+            $model->save();
+
+            $this->audit->record(
+                AuditEventType::MenuVerified,
+                $model,
+                $before,
+                ['menu_updated_at' => $model->menu_updated_at?->toIso8601String()],
+                AuditActor::magicLink($model),
+            );
+        });
 
         return response()->json([
             'restaurant' => new RestaurantResource($model->fresh()),
@@ -72,8 +89,20 @@ class RestaurateurController extends Controller
             );
         }
 
-        $dishModel->is_available = ! $dishModel->is_available;
-        $dishModel->save();
+        $before = ['is_available' => (bool) $dishModel->is_available];
+
+        DB::transaction(function () use ($model, $dishModel, $before): void {
+            $dishModel->is_available = ! $before['is_available'];
+            $dishModel->save();
+
+            $this->audit->record(
+                AuditEventType::DishAvailabilityToggled,
+                $dishModel,
+                $before,
+                ['is_available' => (bool) $dishModel->is_available],
+                AuditActor::magicLink($model),
+            );
+        });
 
         return response()->json([
             'dish' => new DishResource($dishModel->fresh()),

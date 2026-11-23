@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\Order;
+use App\Models\Restaurant;
+use App\Observers\OrderAuditObserver;
 use App\Observers\OrderObserver;
+use App\Observers\RestaurantAuditObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +32,12 @@ class AppServiceProvider extends ServiceProvider
         // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
         // observé au niveau modèle, sans dépendre d'un endpoint particulier.
         Order::observe(OrderObserver::class);
+
+        // Journal d'audit métier (ticket #55) : commandes, paiements,
+        // remboursements et changements de fiche sont tracés au niveau modèle,
+        // pour que les endpoints des lots suivants n'aient rien à dupliquer.
+        Order::observe(OrderAuditObserver::class);
+        Restaurant::observe(RestaurantAuditObserver::class);
     }
 
     /**

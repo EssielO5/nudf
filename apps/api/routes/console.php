@@ -19,3 +19,11 @@ Schedule::command('analytics:aggregate')->hourlyAt(5)->withoutOverlapping();
 // Purge des événements bruts au-delà de la rétention (90 jours par défaut).
 // Les agrégats quotidiens restent la source historique.
 Schedule::command('analytics:prune')->dailyAt('03:15')->withoutOverlapping();
+
+// Purge du journal d'audit au-delà de 12 mois (ADR-021, ticket #55).
+// Idempotente et sans chevauchement : une seconde exécution ne supprime rien.
+Schedule::command('audit:prune')->dailyAt('03:30')->withoutOverlapping();
+
+// Les jobs d'audit en échec recopient le payload dans `failed_jobs` : on ne
+// garde pas ces données personnelles indéfiniment. 48 h suffisent au support.
+Schedule::command('queue:prune-failed --hours=48')->dailyAt('03:45')->withoutOverlapping();

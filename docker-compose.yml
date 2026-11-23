@@ -79,6 +79,27 @@ services:
     networks:
       - default
 
+  # Worker de queue (ticket #55) : écrit les événements d'audit mis en file
+  # après le commit de l'action. Sans ce service, les événements restent dans
+  # Redis et le journal n'est pas alimenté en local.
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: nudf-worker
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: php artisan queue:work --sleep=1 --tries=3 --max-time=3600
+    volumes:
+      - ./apps/api:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+
 volumes:
   postgres_data:
     name: nudf_postgres_data

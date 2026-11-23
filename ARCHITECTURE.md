@@ -237,6 +237,20 @@ la revue sécurité est bloquante avant fusion.
   réencodage, SVG interdit.
 - **Données personnelles** : minimisation, pas de PII dans les logs, rétention,
   accès admin limité, export et suppression prévus.
+- **Journal d'audit métier** : table `audit_events` append-only, écrite par le
+  service unique `App\Audit\AuditRecorder`. Chaque événement porte l'acteur
+  (`actor_type`, `actor_id`), le type, le sujet, l'avant, l'après,
+  `request_id`, l'adresse IP, le user agent et `occurred_at`. Les payloads sont
+  expurgés des mots de passe, tokens, secrets, cookies, signatures et données
+  carte, puis bornés à `audit.max_payload_bytes`. Les actions HTTP écrivent
+  l'action puis mettent l'événement en file après le commit
+  (`WriteAuditEvent`) ; le worker `queue:work` du service compose `worker`
+  insère les lots. Un rollback ne laisse donc pas d'événement orphelin et la
+  requête ne paie pas l'insertion. Rétention de 12 mois, purge `audit:prune`
+  planifiée chaque jour à 03:30 sans chevauchement ; c'est la seule exception
+  documentée à l'append-only. Aucune route n'expose le journal ; les pages
+  admin arrivent avec l'authentification admin. Détail :
+  `docs/annexes/audit-events.md`.
 - **En-têtes** : CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy` à activer avant l'ouverture publique.
 - **Contrôles locaux** : `pnpm check:security` et `pnpm check:ci` sont
