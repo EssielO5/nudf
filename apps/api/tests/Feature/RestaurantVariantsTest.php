@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\RestaurantCardVariant;
 use App\Enums\RestaurantMenuVariant;
 use App\Models\Restaurant;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,9 @@ class RestaurantVariantsTest extends TestCase
 
     private static bool $seededWithVariants = false;
 
+    /** @var list<int> */
+    private array $createdRestaurantIds = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,6 +43,27 @@ class RestaurantVariantsTest extends TestCase
             Artisan::call('db:seed', ['--force' => true]);
             self::$seededWithVariants = true;
         }
+    }
+
+    protected function tearDown(): void
+    {
+        // La suite partage une base seedée : les fiches créées ici ne doivent
+        // pas fausser les comptes attendus des tickets #46, #47 et #49.
+        foreach ($this->createdRestaurantIds as $id) {
+            $restaurant = Restaurant::withTrashed()->find($id);
+
+            if ($restaurant === null) {
+                continue;
+            }
+
+            $ownerId = $restaurant->owner_id;
+
+            $restaurant->forceDelete();
+
+            User::find($ownerId)?->delete();
+        }
+
+        parent::tearDown();
     }
 
     public function test_public_list_exposes_each_closed_variant(): void
@@ -110,7 +135,7 @@ class RestaurantVariantsTest extends TestCase
 
     public function test_database_rejects_an_unknown_variant_value(): void
     {
-        $restaurant = Restaurant::factory()->create();
+        $restaurant = $this->createRestaurant();
 
         $this->expectException(QueryException::class);
 
@@ -121,7 +146,7 @@ class RestaurantVariantsTest extends TestCase
 
     public function test_database_rejects_an_unknown_menu_variant_value(): void
     {
-        $restaurant = Restaurant::factory()->create();
+        $restaurant = $this->createRestaurant();
 
         $this->expectException(QueryException::class);
 
@@ -132,7 +157,7 @@ class RestaurantVariantsTest extends TestCase
 
     public function test_new_restaurant_defaults_to_safe_variants(): void
     {
-        $restaurant = Restaurant::factory()->create()->refresh();
+        $restaurant = $this->createRestaurant()->refresh();
 
         $this->assertSame(RestaurantCardVariant::Standard, $restaurant->card_variant);
         $this->assertSame(RestaurantMenuVariant::Sections, $restaurant->menu_variant);
@@ -140,7 +165,7 @@ class RestaurantVariantsTest extends TestCase
 
     public function test_variants_are_not_mass_assignable(): void
     {
-        $restaurant = Restaurant::factory()->create();
+        $restaurant = $this->createRestaurant();
 
         $restaurant->fill([
             'card_variant' => 'featured',
@@ -151,6 +176,15 @@ class RestaurantVariantsTest extends TestCase
 
         $this->assertSame(RestaurantCardVariant::Standard, $restaurant->card_variant);
         $this->assertSame(RestaurantMenuVariant::Sections, $restaurant->menu_variant);
+    }
+
+    private function createRestaurant(): Restaurant
+    {
+        $restaurant = Restaurant::factory()->create();
+
+        $this->createdRestaurantIds[] = $restaurant->id;
+
+        return $restaurant;
     }
 
     /**
