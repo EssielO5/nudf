@@ -13,6 +13,7 @@ use App\Http\Resources\RestaurantResource;
 use App\MagicLink\MagicLink;
 use App\MagicLink\MagicLinkGenerator;
 use App\Models\Dish;
+use App\Models\Restaurant;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,19 +53,28 @@ class RestaurateurController extends Controller
     public function verifyToday(string $restaurant): JsonResponse
     {
         $model = $this->findRestaurantOrFail($restaurant);
-        $before = ['menu_updated_at' => $model->menu_updated_at?->toIso8601String()];
 
-        DB::transaction(function () use ($model, $before): void {
-            $model->menu_updated_at = now();
-            $model->save();
+        $model = DB::transaction(function () use ($model): Restaurant {
+            $locked = Restaurant::whereKey($model->getKey())->lockForUpdate()->first();
+
+            if ($locked === null) {
+                $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
+            }
+
+            $before = ['menu_updated_at' => $locked->menu_updated_at?->toIso8601String()];
+
+            $locked->menu_updated_at = now();
+            $locked->save();
 
             $this->audit->record(
                 AuditEventType::MenuVerified,
-                $model,
+                $locked,
                 $before,
-                ['menu_updated_at' => $model->menu_updated_at?->toIso8601String()],
-                AuditActor::magicLink($model),
+                ['menu_updated_at' => $locked->menu_updated_at?->toIso8601String()],
+                AuditActor::magicLink($locked),
             );
+
+            return $locked;
         });
 
         return response()->json([
@@ -75,33 +85,36 @@ class RestaurateurController extends Controller
     public function toggleDish(string $restaurant, string $dish): JsonResponse
     {
         $model = $this->findRestaurantOrFail($restaurant);
-        $dishModel = Dish::find($dish);
 
-        if ($dishModel === null) {
-            $this->abortWithErrorCode('DISH_NOT_FOUND', 'Plat introuvable.', 404);
-        }
+        $dishModel = DB::transaction(function () use ($model, $dish): Dish {
+            $locked = Dish::whereKey($dish)->lockForUpdate()->first();
 
-        if ($dishModel->restaurant_id !== $model->id) {
-            $this->abortWithErrorCode(
-                'DISH_NOT_OWNED_BY_RESTAURANT',
-                'Ce plat n\'appartient pas à ce restaurant.',
-                422,
-            );
-        }
+            if ($locked === null) {
+                $this->abortWithErrorCode('DISH_NOT_FOUND', 'Plat introuvable.', 404);
+            }
 
-        $before = ['is_available' => (bool) $dishModel->is_available];
+            if ($locked->restaurant_id !== $model->id) {
+                $this->abortWithErrorCode(
+                    'DISH_NOT_OWNED_BY_RESTAURANT',
+                    'Ce plat n\'appartient pas à ce restaurant.',
+                    422,
+                );
+            }
 
-        DB::transaction(function () use ($model, $dishModel, $before): void {
-            $dishModel->is_available = ! $before['is_available'];
-            $dishModel->save();
+            $before = ['is_available' => (bool) $locked->is_available];
+
+            $locked->is_available = ! $before['is_available'];
+            $locked->save();
 
             $this->audit->record(
                 AuditEventType::DishAvailabilityToggled,
-                $dishModel,
+                $locked,
                 $before,
-                ['is_available' => (bool) $dishModel->is_available],
+                ['is_available' => (bool) $locked->is_available],
                 AuditActor::magicLink($model),
             );
+
+            return $locked;
         });
 
         return response()->json([

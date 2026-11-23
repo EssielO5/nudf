@@ -40,19 +40,28 @@ class PruneAuditCommand extends Command
         $cutoff = CarbonImmutable::now('UTC')->subMonths($months);
         $deleted = 0;
 
-        do {
-            $batch = DB::table('audit_events')
-                ->where('occurred_at', '<', $cutoff)
-                ->orderBy('id')
-                ->limit(self::BATCH_SIZE)
-                ->pluck('id');
+        // Le trigger append-only n'autorise la suppression que lorsque ce
+        // drapeau de session est posé. Il est réinitialisé même en cas
+        // d'échec, et disparaît avec la connexion CLI.
+        DB::statement("SELECT set_config('nudutin.audit_prune', 'on', false)");
 
-            if ($batch->isEmpty()) {
-                break;
-            }
+        try {
+            do {
+                $batch = DB::table('audit_events')
+                    ->where('occurred_at', '<', $cutoff)
+                    ->orderBy('id')
+                    ->limit(self::BATCH_SIZE)
+                    ->pluck('id');
 
-            $deleted += DB::table('audit_events')->whereIn('id', $batch->all())->delete();
-        } while ($batch->count() === self::BATCH_SIZE);
+                if ($batch->isEmpty()) {
+                    break;
+                }
+
+                $deleted += DB::table('audit_events')->whereIn('id', $batch->all())->delete();
+            } while ($batch->count() === self::BATCH_SIZE);
+        } finally {
+            DB::statement("SELECT set_config('nudutin.audit_prune', 'off', false)");
+        }
 
         Log::info('audit.prune', [
             'months' => $months,

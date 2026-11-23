@@ -14,10 +14,11 @@ namespace App\Audit;
 final class AuditPayload
 {
     /**
-     * Clés dont la valeur n'est jamais journalisée. La comparaison est une
-     * recherche insensible à la casse sur le nom de la clé.
+     * Clés dont la valeur n'est jamais journalisée (secrets et PII de
+     * contact). La comparaison est une recherche insensible à la casse sur le
+     * nom de la clé.
      */
-    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature)/i';
+    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature|phone|email|address)/i';
 
     /**
      * Valeur posée à la place d'un champ sensible.
@@ -45,6 +46,51 @@ final class AuditPayload
         }
 
         return $encoded;
+    }
+
+    /**
+     * Réapplique l'expurgation et la borne à un payload déjà encodé.
+     *
+     * Le job d'écriture est le dernier rempart : même si un producteur le
+     * dispatche directement avec du JSON brut, aucun secret ne doit atteindre
+     * la table. Un JSON invalide ou non-objet devient un marqueur de
+     * troncature, jamais une valeur brute.
+     */
+    public static function ensure(string|array|null $payload, int $maxBytes): ?string
+    {
+        if ($payload === null) {
+            return null;
+        }
+
+        if (is_array($payload)) {
+            return self::encode($payload, $maxBytes);
+        }
+
+        $decoded = json_decode($payload, true);
+
+        if (! is_array($decoded)) {
+            return self::truncated(null);
+        }
+
+        return self::encode($decoded, $maxBytes);
+    }
+
+    /**
+     * Nettoie une chaîne courte (request id, IP, user agent) avant stockage.
+     */
+    public static function cleanString(?string $value, int $maxLength): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        return mb_substr($value, 0, $maxLength);
     }
 
     /**

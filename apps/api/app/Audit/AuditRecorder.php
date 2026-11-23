@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Audit;
 
+use App\Http\Middleware\AssignRequestId;
 use App\Jobs\WriteAuditEvent;
 use App\Models\Order;
 use App\Models\User;
@@ -41,6 +42,14 @@ final class AuditRecorder
         $now = now();
         $maxBytes = (int) config('audit.max_payload_bytes', 8192);
 
+        // Le middleware HTTP pose toujours un request_id, même généré. Son
+        // absence signifie console ou worker : l'IP et le user agent de la
+        // requête console ("127.0.0.1", "Symfony") ne doivent pas entrer dans
+        // le journal.
+        $requestId = $request->attributes->get(AssignRequestId::ATTRIBUTE);
+        $requestId = is_string($requestId) ? AuditPayload::cleanString($requestId, 64) : null;
+        $hasHttpContext = $requestId !== null;
+
         $row = [
             'actor_type' => $actor->type,
             'actor_id' => $actor->id,
@@ -49,9 +58,9 @@ final class AuditRecorder
             'subject_id' => $subject?->getKey() === null ? null : (int) $subject->getKey(),
             'before' => AuditPayload::encode($before, $maxBytes),
             'after' => AuditPayload::encode($after, $maxBytes),
-            'request_id' => $this->cleanString($request->attributes->get('request_id'), 64),
-            'ip_address' => $this->cleanString($request->ip(), 45),
-            'user_agent' => $this->cleanString($request->userAgent(), 255),
+            'request_id' => $requestId,
+            'ip_address' => $hasHttpContext ? AuditPayload::cleanString($request->ip(), 45) : null,
+            'user_agent' => $hasHttpContext ? AuditPayload::cleanString($request->userAgent(), 255) : null,
             'occurred_at' => $now->toDateTimeString(),
             'created_at' => $now->toDateTimeString(),
             'updated_at' => $now->toDateTimeString(),
@@ -97,14 +106,38 @@ final class AuditRecorder
         );
     }
 
-    public function paymentSucceeded(Order $order, string $from): void
-    {
-        $this->paymentEvent(AuditEventType::PaymentSucceeded, $order, $from);
+    public function paymentSucceeded(
+        Order $order,
+        string $from,
+        ?int $amount = null,
+        ?string $currency = null,
+        ?string $providerReference = null,
+    ): void {
+        $this->paymentEvent(
+            AuditEventType::PaymentSucceeded,
+            $order,
+            $from,
+            $amount,
+            $currency,
+            $providerReference,
+        );
     }
 
-    public function paymentRefunded(Order $order, string $from): void
-    {
-        $this->paymentEvent(AuditEventType::PaymentRefunded, $order, $from);
+    public function paymentRefunded(
+        Order $order,
+        string $from,
+        ?int $amount = null,
+        ?string $currency = null,
+        ?string $providerReference = null,
+    ): void {
+        $this->paymentEvent(
+            AuditEventType::PaymentRefunded,
+            $order,
+            $from,
+            $amount,
+            $currency,
+            $providerReference,
+        );
     }
 
     public function paymentStatusChanged(Order $order, string $from, string $to): void
@@ -130,6 +163,10 @@ final class AuditRecorder
         array $before = [],
         array $after = [],
     ): void {
+        if (($admin->role ?? null) !== 'admin') {
+            throw new \InvalidArgumentException('Seul un compte admin peut journaliser une action admin.');
+        }
+
         $this->record(
             AuditEventType::AdminAction,
             $subject,
@@ -139,18 +176,25 @@ final class AuditRecorder
         );
     }
 
-    private function paymentEvent(AuditEventType $type, Order $order, string $from): void
-    {
-        $this->record(
-            $type,
-            $order,
-            ['payment_status' => $from],
-            [
-                'payment_status' => (string) $order->payment_status,
-                'amount' => (int) $order->total,
-                'currency' => (string) $order->currency,
-            ],
-        );
+    private function paymentEvent(
+        AuditEventType $type,
+        Order $order,
+        string $from,
+        ?int $amount = null,
+        ?string $currency = null,
+        ?string $providerReference = null,
+    ): void {
+        $after = [
+            'payment_status' => (string) $order->payment_status,
+            'amount' => $amount ?? (int) $order->total,
+            'currency' => $currency ?? (string) $order->currency,
+        ];
+
+        if ($providerReference !== null) {
+            $after['provider_reference'] = $providerReference;
+        }
+
+        $this->record($type, $order, ['payment_status' => $from], $after);
     }
 
     private function currentActor(): AuditActor
@@ -160,20 +204,5 @@ final class AuditRecorder
         return $user instanceof User
             ? AuditActor::user($user)
             : AuditActor::system();
-    }
-
-    private function cleanString(?string $value, int $maxLength): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $value = trim($value);
-
-        if ($value === '') {
-            return null;
-        }
-
-        return mb_substr($value, 0, $maxLength);
     }
 }

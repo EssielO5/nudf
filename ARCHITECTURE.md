@@ -257,14 +257,21 @@ la revue sécurité est bloquante avant fusion.
   service unique `App\Audit\AuditRecorder`. Chaque événement porte l'acteur
   (`actor_type`, `actor_id`), le type, le sujet, l'avant, l'après,
   `request_id`, l'adresse IP, le user agent et `occurred_at`. Les payloads sont
-  expurgés des mots de passe, tokens, secrets, cookies, signatures et données
-  carte, puis bornés à `audit.max_payload_bytes`. Les actions HTTP écrivent
-  l'action puis mettent l'événement en file après le commit
-  (`WriteAuditEvent`) ; le worker `queue:work` du service compose `worker`
-  insère les lots. Un rollback ne laisse donc pas d'événement orphelin et la
-  requête ne paie pas l'insertion. Rétention de 12 mois, purge `audit:prune`
-  planifiée chaque jour à 03:30 sans chevauchement ; c'est la seule exception
-  documentée à l'append-only. Aucune route n'expose le journal ; les pages
+  expurgés des mots de passe, tokens, secrets, cookies, signatures, données
+  carte, téléphones, emails et adresses, puis bornés à
+  `audit.max_payload_bytes` ; le job `WriteAuditEvent` réapplique cette
+  expurgation au stockage. Les actions HTTP écrivent l'action puis mettent
+  l'événement en file après le commit (`WriteAuditEvent`) ; le worker
+  `queue:work` du service compose `worker` insère les lots. Un rollback ne
+  laisse donc pas d'événement orphelin et la requête ne paie pas l'insertion.
+  Un trigger PostgreSQL refuse `UPDATE`, `DELETE` et `TRUNCATE` bruts hors
+  purge ; `audit:prune` est la seule exception documentée. Rétention de 12
+  mois, purge `audit:prune` planifiée chaque jour à 03:30 sans chevauchement ;
+  les jobs `WriteAuditEvent` en échec sont purgés après 48 h par
+  `audit:prune-failed`, sans toucher aux autres échecs. Le service compose
+  `scheduler` exécute `schedule:work`. L'IP et le user agent ne sont
+  enregistrés qu'en contexte HTTP ; `TRUSTED_PROXIES` doit lister les proxies
+  de confiance en production. Aucune route n'expose le journal ; les pages
   admin arrivent avec l'authentification admin. Détail :
   `docs/annexes/audit-events.md`.
 - **En-têtes** : CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`,

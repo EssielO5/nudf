@@ -26,4 +26,6 @@ Schedule::command('audit:prune')->dailyAt('03:30')->withoutOverlapping();
 
 // Les jobs d'audit en échec recopient le payload dans `failed_jobs` : on ne
 // garde pas ces données personnelles indéfiniment. 48 h suffisent au support.
-Schedule::command('queue:prune-failed --hours=48')->dailyAt('03:45')->withoutOverlapping();
+// La purge est limitée à WriteAuditEvent : les échecs de paiement ou de
+// remboursement ne doivent pas disparaître avec elle.
+Schedule::command('audit:prune-failed')->dailyAt('03:45')->withoutOverlapping();

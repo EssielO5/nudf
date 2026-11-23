@@ -17,18 +17,22 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AuditEvent extends Model
 {
-    protected $fillable = [
-        'actor_type',
-        'actor_id',
-        'type',
-        'subject_type',
-        'subject_id',
-        'before',
-        'after',
-        'request_id',
+    /**
+     * Journal en lecture seule : aucun champ n'est mass-assignable. L'écriture
+     * passe par `AuditRecorder` puis `WriteAuditEvent`, jamais par `create()`
+     * ou `fill()` depuis une requête.
+     */
+    protected $guarded = ['*'];
+
+    /**
+     * IP et user agent ne sortent pas par défaut d'une sérialisation ; un
+     * futur écran admin devra les exposer explicitement via un Resource.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
         'ip_address',
         'user_agent',
-        'occurred_at',
     ];
 
     protected function casts(): array

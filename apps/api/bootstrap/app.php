@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\TrustedProxies;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,6 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Proxies de confiance (ticket #55) : sans liste explicite, l'IP
+        // d'audit serait celle du proxy de déploiement. Vide par défaut.
+        $trustedProxies = TrustedProxies::fromString((string) env('TRUSTED_PROXIES', ''));
+
+        if ($trustedProxies !== []) {
+            $middleware->trustProxies(at: $trustedProxies);
+        }
+
         // Identifiant de requête (ticket #55) : corrèle le journal d'audit
         // avec l'en-tête X-Request-Id renvoyé au client.
         $middleware->append(AssignRequestId::class);

@@ -29,15 +29,17 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureRateLimiting();
 
-        // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
-        // observé au niveau modèle, sans dépendre d'un endpoint particulier.
-        Order::observe(OrderObserver::class);
-
         // Journal d'audit métier (ticket #55) : commandes, paiements,
         // remboursements et changements de fiche sont tracés au niveau modèle,
         // pour que les endpoints des lots suivants n'aient rien à dupliquer.
+        // L'audit est enregistré avant l'analytics : une erreur du journal
+        // d'analyse ne doit jamais empêcher la preuve d'audit.
         Order::observe(OrderAuditObserver::class);
         Restaurant::observe(RestaurantAuditObserver::class);
+
+        // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
+        // observé au niveau modèle, sans dépendre d'un endpoint particulier.
+        Order::observe(OrderObserver::class);
     }
 
     /**

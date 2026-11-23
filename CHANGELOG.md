@@ -15,6 +15,59 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité du journal d'audit (#55)
+
+### Corrigé
+- `AuditEvent` n'est plus mass-assignable (`$guarded = ['*']`) et
+  `WriteAuditEvent` réapplique l'expurgation et la borne de payload : un
+  `create()` direct ou un dispatch brut du job ne peut plus stocker un mot de
+  passe, un token ou un payload non borné.
+- Un trigger PostgreSQL refuse `UPDATE`, `DELETE` et `TRUNCATE` bruts sur
+  `audit_events`. `audit:prune` est la seule voie de suppression, via le
+  drapeau de session `nudutin.audit_prune` ; le garde Eloquent reste en amont.
+- L'IP et le user agent ne sont enregistrés qu'en contexte HTTP. En console,
+  worker ou commande, les trois champs de contexte restent `NULL` au lieu de
+  `127.0.0.1` et `Symfony`. `TRUSTED_PROXIES` permet de déclarer les proxies
+  de confiance en production.
+- Les champs `phone`, `email` et `address` sont expurgés (`[REDACTED]`) dans
+  les payloads d'audit : la modification reste traçable sans conserver la
+  valeur personnelle.
+- L'observateur d'audit des commandes est enregistré avant l'observateur
+  d'analyse : une erreur analytics ne peut plus empêcher la preuve d'audit.
+- `verifyToday` et `toggleDish` verrouillent la ligne (`lockForUpdate`) avant
+  de lire l'avant et d'écrire l'après, pour que deux actions concurrentes ne
+  produisent pas un journal incohérent.
+- `paymentSucceeded()` et `paymentRefunded()` acceptent le montant, la devise
+  et la référence prestataire vérifiés ; le montant remboursé n'est plus
+  forcément le total de la commande.
+- La purge des jobs d'audit en échec devient `audit:prune-failed`, limitée à
+  `WriteAuditEvent` et fixée à 48 h. La commande globale
+  `queue:prune-failed` n'est plus planifiée, pour ne pas effacer les échecs de
+  paiement ou de remboursement.
+- Le service compose `scheduler` exécute `php artisan schedule:work` : la
+  rétention de 12 mois est réellement appliquée en local.
+- Le test « aucune route publique » inspecte désormais les contrôleurs et les
+  middlewares, et un test de rollback vérifie qu'aucun événement n'est mis en
+  file hors commit.
+
+### Sécurité
+- Revue sécurité #55 : aucun secret réel dans le diff, aucun finding bloquant
+  ou élevé après correction, tests négatifs ajoutés pour le stockage direct,
+  le trigger append-only, le contexte console, la PII restaurant, les jobs en
+  échec et l'exposition des routes.
+- `TRUSTED_PROXIES` reste vide par défaut : aucune confiance implicite à
+  `X-Forwarded-For`.
+
+### Vérifié
+- `phpunit` : **175 tests, 2 085 assertions**, dont 29 tests d'audit.
+- `vendor/bin/pint --test` : 148 fichiers, PASS.
+- `pnpm check:security` : aucun secret, `composer audit` sans avis, gate OK.
+- `php artisan schedule:list` : `audit:prune` à 03:30 et
+  `audit:prune-failed` à 03:45, plus aucune planification de
+  `queue:prune-failed`.
+
+---
+
 ## [Non publié] : Journal d'audit métier (#55)
 
 ### Ajouté

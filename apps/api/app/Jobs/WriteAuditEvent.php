@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Audit\AuditPayload;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -39,11 +40,46 @@ final class WriteAuditEvent implements ShouldQueue
 
     public function handle(): void
     {
-        if ($this->rows === []) {
+        $rows = $this->sanitizedRows();
+
+        if ($rows === []) {
             return;
         }
 
-        DB::table('audit_events')->insert($this->rows);
+        DB::table('audit_events')->insert($rows);
+    }
+
+    /**
+     * Dernier rempart de stockage : même un job dispatche directement avec du
+     * JSON brut ne doit écrire ni secret, ni payload non borné, ni chaîne plus
+     * longue que sa colonne.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function sanitizedRows(): array
+    {
+        $maxBytes = (int) config('audit.max_payload_bytes', 8192);
+
+        return array_values(array_map(function (array $row) use ($maxBytes): array {
+            $row['before'] = AuditPayload::ensure($row['before'] ?? null, $maxBytes);
+            $row['after'] = AuditPayload::ensure($row['after'] ?? null, $maxBytes);
+
+            foreach ([
+                'actor_type' => 30,
+                'type' => 80,
+                'subject_type' => 40,
+                'request_id' => 64,
+                'ip_address' => 45,
+                'user_agent' => 255,
+            ] as $column => $maxLength) {
+                if (array_key_exists($column, $row)) {
+                    $value = $row[$column];
+                    $row[$column] = is_string($value) ? AuditPayload::cleanString($value, $maxLength) : null;
+                }
+            }
+
+            return $row;
+        }, $this->rows));
     }
 
     /**

@@ -8,14 +8,18 @@
 ## 1. Principes
 
 - Le journal `audit_events` est **append-only** : le modèle `AuditEvent`
-  refuse toute mise à jour, suppression et suppression forcée applicative.
-  La purge planifiée est la seule exception documentée et passe par le query
-  builder, jamais par le modèle.
+  refuse toute mise à jour, suppression et suppression forcée applicative, et
+  le builder refuse les écritures massives. Un trigger PostgreSQL refuse en
+  plus `UPDATE`, `DELETE` et `TRUNCATE` bruts : seule la purge `audit:prune`
+  peut supprimer, en posant le drapeau de session
+  `nudutin.audit_prune = 'on'` pour la durée de son exécution.
 - Chaque événement porte l'acteur, le type, le sujet, l'avant, l'après,
   l'identifiant de requête, l'adresse IP, le user agent et la date.
-- Le service `AuditRecorder` est le point d'écriture unique. Seul le job
-  `WriteAuditEvent`, qu'il met en file, insère dans la table ; seule la purge
-  `audit:prune` supprime, au-delà de la rétention.
+- Le service `AuditRecorder` est le point d'écriture unique. Il met en file
+  `WriteAuditEvent`, qui insère le lot ; si la file est indisponible, le
+  service insère directement la ligne déjà expurgée. Le job réapplique
+  l'expurgation et la borne de payload : un dispatch direct ne peut pas
+  contourner l'invariant « aucun secret ».
 - Aucune route n'expose le journal en lecture ni en écriture directe. Les
   routes signées `/r/` écrivent un événement comme effet de bord de l'action
   métier, jamais le journal lui-même.
@@ -24,9 +28,10 @@
   compose `worker`. Le rollback d'une action ne laisse donc pas d'événement
   orphelin. Le job accepte un lot de lignes et les insère en une requête ; les
   producteurs actuels envoient une ligne par action. Sans worker, les
-  événements restent dans Redis et le journal n'est pas alimenté. Les jobs
-  d'audit en échec sont purgés de `failed_jobs` après 48 h, pour ne pas
-  conserver leurs données personnelles indéfiniment.
+  événements restent dans Redis et le journal n'est pas alimenté.
+- Les jobs `WriteAuditEvent` en échec sont purgés de `failed_jobs` après 48 h
+  par `audit:prune-failed`, sans toucher aux autres jobs en échec (paiement,
+  remboursement, webhook), qui peuvent être nécessaires à la réconciliation.
 
 ## 2. Schéma
 
@@ -39,9 +44,14 @@
 | `subject_id` | identifiant du sujet, sans clé étrangère |
 | `before` / `after` | payloads JSON expurgés et bornés |
 | `request_id` | identifiant de corrélation, repris de `X-Request-Id` s'il est sûr, sinon ULID |
-| `ip_address` | adresse IP de la requête, `NULL` hors requête |
-| `user_agent` | user agent tronqué, `NULL` hors requête |
+| `ip_address` | adresse IP de la requête HTTP, `NULL` en console, worker ou commande |
+| `user_agent` | user agent tronqué, `NULL` en console, worker ou commande |
 | `occurred_at` | horodatage métier en UTC |
+
+L'IP et le user agent ne sont lus que lorsqu'un `request_id` a été posé par
+`AssignRequestId`, c'est-à-dire pour une vraie requête HTTP. Derrière un proxy,
+`TRUSTED_PROXIES` doit lister les plages de confiance (jamais `*`) pour que
+l'IP enregistrée soit celle du client et non celle du proxy.
 
 Aucune clé étrangère : le journal doit survivre à la suppression ou à
 l'anonymisation d'un acteur, d'un restaurant ou d'une commande. Les index
@@ -56,16 +66,21 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant | `restaurant` | champs modifiés avant et après |
 | `order_created` | Création d'une commande | `order` | `status`, `total`, `currency` |
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
-| `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant et devise |
-| `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant et devise |
+| `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
+| `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à
-dupliquer. Les actions admin passeront par `AuditRecorder::adminAction()` avec
-le compte admin comme acteur.
+dupliquer. Les hooks `paymentSucceeded()` et `paymentRefunded()` acceptent en
+plus le montant, la devise et la référence du prestataire vérifiés ; sans ces
+arguments, ils retombent sur le total et la devise de la commande. Le lot
+paiement doit passer le montant réellement capturé ou remboursé, jamais le
+seul retour navigateur. Les actions admin passeront par
+`AuditRecorder::adminAction()`, qui refuse un acteur dont le rôle n'est pas
+`admin`.
 
 L'écriture passe par `WriteAuditEvent`, mis en file après le commit. Le worker
 `queue:work` du service compose `worker` exécute l'insertion ; la commande
@@ -74,9 +89,14 @@ L'écriture passe par `WriteAuditEvent`, mis en file après le commit. Le worker
 ## 4. Données sensibles et PII
 
 - Le service expurge les clés contenant un mot de passe, token, secret, clé
-  d'API, en-tête d'autorisation, cookie, session, donnée carte, IBAN ou
-  signature : la valeur stockée est `[REDACTED]`. `AuditPayload` isole cette
-  étape du service d'écriture.
+  d'API, en-tête d'autorisation, cookie, session, donnée carte, IBAN,
+  signature, téléphone, email ou adresse : la valeur stockée est
+  `[REDACTED]`. `AuditPayload` isole cette étape du service d'écriture, et le
+  job `WriteAuditEvent` la réapplique au stockage.
+- Une modification de `phone`, `email` ou `address` d'un restaurant reste
+  donc traçable par le nom du champ et l'acteur, sans conserver la valeur
+  personnelle. Les écrans admin futurs doivent exposer ces champs avec le
+  même masquage.
 - Un payload dont la sérialisation dépasse `audit.max_payload_bytes` est
   remplacé par `{"_truncated": true, "_bytes": ...}`.
 - Les événements de commande ne contiennent jamais le nom, le téléphone,
@@ -91,6 +111,21 @@ est strictement antérieur à 12 mois. La durée vient de `config/audit.php` et
 n'est pas surchargeable en ligne de commande : un opérateur ne peut pas
 effacer une preuve récente. La commande est idempotente, journalise
 `audit.prune` et est planifiée chaque jour à 03:30 avec `withoutOverlapping`.
+
+`php artisan audit:prune-failed` supprime uniquement les jobs
+`WriteAuditEvent` en échec depuis plus de 48 h. La rétention est fixe, sans
+option `--hours`, pour ne pas raccourcir la conservation d'une preuve. Les
+autres jobs en échec gardent leur propre politique : la purge globale
+`queue:prune-failed` n'est pas planifiée, afin de ne pas effacer un échec de
+paiement ou de remboursement au bout de 48 h.
+
+Le service compose `scheduler` exécute `php artisan schedule:work` : sans lui,
+les commandes planifiées ne tournent pas et la rétention n'est pas appliquée.
+En production, le scheduler doit être lancé par le cron de la plateforme.
+
+**Ne jamais rollback la migration `2026_11_23_000001_create_audit_events_table`** :
+son `down()` supprime la table, donc tout le journal. Une évolution de schéma
+passe par une migration additive, jamais par un rollback destructif.
 
 Le contexte de requête est posé par le middleware `AssignRequestId`, qui
 reprend un identifiant entrant sûr (1 à 64 caractères alphanumériques, `.`,
