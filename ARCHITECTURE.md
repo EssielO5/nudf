@@ -274,8 +274,12 @@ la revue sécurité est bloquante avant fusion.
   de confiance en production. Aucune route n'expose le journal ; les pages
   admin arrivent avec l'authentification admin. Détail :
   `docs/annexes/audit-events.md`.
-- **En-têtes** : CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
-  `Referrer-Policy`, `Permissions-Policy` à activer avant l'ouverture publique.
+- **En-têtes** : CSP à nonce par requête, sans `unsafe-inline` sur les
+  scripts ; HSTS sur HTTPS ; `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy` et `Permissions-Policy` posés par le middleware web et par
+  celui de l'API, y compris sur les erreurs. Le lien magique garde
+  `no-store` et `no-referrer`. Détail, exceptions et vérification :
+  `docs/annexes/security-headers.md` (#53).
 - **Contrôles locaux** : `pnpm check:security` et `pnpm check:ci` sont
   bloquants. Aucun déclenchement GitHub automatique.
 

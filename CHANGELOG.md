@@ -15,6 +15,39 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : En-têtes de sécurité (#53)
+
+### Ajouté
+- Middleware web `src/middleware.ts` et politique `src/lib/security-headers.ts` :
+  CSP à nonce par requête (`script-src` sans `unsafe-inline`), HSTS sur HTTPS,
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` et
+  `Permissions-Policy`. Contrat et exceptions :
+  `docs/annexes/security-headers.md`.
+- Middleware API `SecurityHeaders` : CSP sans ressource, aucun cadrage,
+  permissions refusées, referrer supprimé, HSTS sur HTTPS. Il est réappliqué
+  aux réponses d'erreur par `$exceptions->respond()`.
+- `src/lib/api-url.ts` : origine API unique pour le client HTTP, le tracking de
+  clic et `connect-src`.
+- Tests : Feature API (succès, erreur, HSTS), Vitest de la politique, spec
+  Playwright (en-têtes, nonce, violations CSP, lien magique, iframe, caméra et
+  micro, service worker).
+
+### Modifié
+- Le lien magique garde `no-store`, `no-referrer` et `noindex` ; le referrer
+  est désormais posé par le middleware (#53), plus par `next.config.mjs`.
+- Le layout `[locale]` et les pages légales sont rendus à la demande : une CSP
+  à nonce ne peut pas réutiliser un HTML prérendu. Lighthouse légal passe de
+  97 à 95, au-dessus du seuil de 90 (`docs/perf/security-headers-2026-11-23.md`).
+
+### Sécurité
+- Aucun script inline nouveau sans nonce ; `unsafe-inline` reste limité aux
+  styles (attributs `style` de Next et React), documenté comme exception.
+- `Permissions-Policy` limite la géolocalisation à `self` (« Autour de moi »)
+  et refuse caméra, micro, paiement, USB, presse-papiers et le reste.
+- HSTS n'est envoyé que sur HTTPS ; en production, le reverse proxy doit
+  transmettre `X-Forwarded-Proto` et `TRUSTED_PROXIES` doit lister les proxies.
+- E2E complet 86/86, aucune violation CSP sur les parcours publics.
+
 ## [Non publié] : Revue sécurité du journal d'audit (#55)
 
 ### Corrigé
