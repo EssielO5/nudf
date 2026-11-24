@@ -208,6 +208,75 @@ test("le lien magique garde no-store et no-referrer", async ({ page }) => {
   expect(headers["x-robots-tag"]).toContain("noindex");
 });
 
+/**
+ * Le middleware normalise les barres obliques finales par rewrite, pas par
+ * 308 : le routeur Next réécrit la destination d'une redirection de middleware
+ * sur ces chemins. La variante doit rester non cacheable et sans referrer.
+ */
+test("le lien magique avec barre oblique finale reste non cacheable et sans referrer", async ({
+  request,
+}) => {
+  const path = "/fr/r/jeton-e2e-invalide/";
+  const response = await request.get(path, { maxRedirects: 0 });
+
+  expect(response.status()).toBe(200);
+
+  const headers = response.headers();
+  expect(headers["cache-control"]).toContain("no-store");
+  expect(headers["referrer-policy"]).toBe("no-referrer");
+  expect(headers["x-robots-tag"]).toContain("noindex");
+});
+
+/**
+ * Un scan demande des chemins racine à extension (`/wp-login.php`). Ils
+ * passent désormais par le middleware, qui redirige vers la 404 applicative
+ * localisée : statut 404, nonce et en-têtes complets.
+ */
+test("un chemin racine inconnu à extension reçoit les en-têtes", async ({
+  page,
+}) => {
+  await installCspProbe(page);
+
+  const path = "/wp-login.php";
+  const response = await page.goto(path);
+
+  expect(response?.status()).toBe(404);
+
+  const nonce = nonceFrom(expectSecurityHeaders(response, path));
+  const html = (await response!.text()).replace(/\s+/g, " ");
+
+  expectExecutableScriptsNonced(html, nonce);
+  expect(await cspViolations(page)).toEqual([]);
+});
+
+/**
+ * Les assets racine restent hors middleware : une redirection next-intl vers
+ * `/fr/sw.js` casserait le service worker et les images.
+ */
+test("les assets racine ne sont pas redirigés par le middleware", async ({
+  request,
+}) => {
+  for (const path of [
+    "/sw.js",
+    "/images/maquis-hero.jpg",
+    "/robots.txt",
+    "/manifest.webmanifest",
+    "/icon.svg",
+    "/icon-192.png",
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+
+    expect(response.status(), path).toBe(200);
+    expect(response.url(), path).not.toContain("/fr/");
+  }
+});
+
+test("n'expose pas la pile serveur dans X-Powered-By", async ({ page }) => {
+  const response = await page.goto("/fr");
+
+  expect(response!.headers()["x-powered-by"]).toBeUndefined();
+});
+
 test("une page ne peut pas être chargée dans une iframe", async ({ page }) => {
   // Document hôte de même origine : `frame-ancestors 'none'` doit refuser
   // même un parent de confiance.

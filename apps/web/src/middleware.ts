@@ -1,4 +1,4 @@
-import { type NextRequest, type NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { locales, defaultLocale } from "./i18n/request";
 import { API_ORIGIN } from "./lib/api-url";
@@ -30,6 +30,33 @@ function createNonce(): string {
 }
 
 /**
+ * Next normalise les barres obliques finales et répétées avant le middleware.
+ * `next.config.mjs` désactive cette redirection automatique pour que la
+ * réponse puisse porter les en-têtes, notamment `no-store` et `no-referrer`
+ * du lien magique (revue #53).
+ */
+function normalizePathname(pathname: string): string {
+  const collapsed = pathname.replace(/\/{2,}/g, "/");
+  const trimmed = collapsed.replace(/\/+$/, "");
+
+  return trimmed === "" ? "/" : trimmed;
+}
+
+/** Préfixe la locale par défaut d'un chemin qui n'en porte pas. */
+function localizedPathname(pathname: string): string {
+  const hasLocale = locales.some(
+    (locale) =>
+      pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
+  );
+
+  if (hasLocale) {
+    return pathname;
+  }
+
+  return pathname === "/" ? `/${defaultLocale}` : `/${defaultLocale}${pathname}`;
+}
+
+/**
  * HSTS et `upgrade-insecure-requests` n'ont de sens qu'en HTTPS. Le protocole
  * vient du reverse proxy en production (`x-forwarded-proto`) ; en local, la
  * requête reste en HTTP et aucun en-tête contraignant n'est envoyé.
@@ -46,6 +73,8 @@ function isSecureRequest(request: NextRequest): boolean {
 
 export default function middleware(request: NextRequest): NextResponse {
   const pathname = request.nextUrl.pathname;
+  const normalizedPath = normalizePathname(pathname);
+  const magicLink = isMagicLinkPath(normalizedPath, locales);
   const nonce = createNonce();
   const headers = buildSecurityHeaders({
     nonce,
@@ -55,16 +84,44 @@ export default function middleware(request: NextRequest): NextResponse {
     isSecure: isSecureRequest(request),
     // Le lien magique est un secret porteur : aucun referrer, quelle que soit
     // la destination (ADR-010, #34).
-    noReferrer: isMagicLinkPath(pathname, locales),
+    noReferrer: magicLink,
   });
 
-  // next-intl recopie les en-têtes reçus dans la réponse interne qu'il rend
-  // (`NextResponse.next/rewrite`). Poser la CSP sur la requête la transmet au
-  // rendu Next, qui applique le nonce aux scripts.
+  // next-intl et le rendu lisent la nonce dans l'en-tête de requête. Le poser
+  // avant les deux branches couvre aussi le rewrite de normalisation.
   request.headers.set(
     "Content-Security-Policy",
     headers["Content-Security-Policy"] ?? "",
   );
+
+  // La normalisation est faite ici, car Next la ferait avant le middleware
+  // (donc sans en-têtes). Un rewrite, et non un 3xx : le routeur Next réécrit
+  // la destination d'une redirection de middleware sur un chemin à barre
+  // oblique finale, ce qui boucle. Le chemin cible est localisé pour que la
+  // route `[locale]` rende la page, le navigateur gardant son URL d'origine.
+  if (normalizedPath !== pathname) {
+    const target = new URL(request.url);
+    target.pathname = localizedPathname(normalizedPath);
+
+    const response = NextResponse.rewrite(target, {
+      request: { headers: request.headers },
+    });
+
+    if (request.cookies.has("NEXT_LOCALE")) {
+      response.cookies.delete("NEXT_LOCALE");
+    }
+
+    for (const [key, value] of Object.entries(headers)) {
+      response.headers.set(key, value);
+    }
+
+    if (magicLink) {
+      response.headers.set("Cache-Control", "no-store, max-age=0");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+
+    return response;
+  }
 
   const response = intlMiddleware(request);
 
@@ -88,9 +145,10 @@ export const config = {
     // la route attrape-tout rend alors une 404 HTML qui doit porter les
     // en-têtes de sécurité.
     "/(fr|en)/:path*",
-    // Reste des pages publiques, hors routes API et fichiers statiques. Les
-    // assets racine (`/images/...`, `/sw.js`, `/_next/...`) restent hors
-    // middleware : ils ne rendent pas de document.
-    "/((?!api|_next|_vercel|.*\\..*).*)",
+    // Reste des pages publiques, hors routes API et assets statiques. Les
+    // extensions d'assets restent hors middleware (un `/fr/sw.js` casserait le
+    // service worker), mais un chemin à extension non statique (`/wp-login.php`,
+    // sonde classique) passe par la 404 applicative et reçoit les en-têtes.
+    "/((?!api|_next|_vercel|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|css|js|mjs|map|woff2?|ttf|otf|eot|txt|xml|webmanifest|md)).*)",
   ],
 };

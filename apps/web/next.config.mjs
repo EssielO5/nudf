@@ -29,6 +29,13 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // #53 : ne pas publier la pile Next dans X-Powered-By.
+  poweredByHeader: false,
+  // La normalisation des barres obliques finales doit porter les en-têtes de
+  // sécurité, dont `no-store` et `no-referrer` du lien magique. Next la ferait
+  // avant le middleware, sans en-têtes : elle est normalisée par rewrite dans
+  // `src/middleware.ts` (revue #53).
+  skipTrailingSlashRedirect: true,
   /**
    * Métadonnées SEO dans <head> pour tous les clients (#46). Next 15.5 streame
    * les métadonnées des pages dynamiques en fin de <body> hors UA de bots
@@ -45,8 +52,9 @@ const nextConfig = {
   /**
    * Écran restaurateur (#34) : le lien magique est un secret porteur. La page
    * n'est ni mise en cache, ni indexée (ADR-010, US 27 et 40). Le
-   * `Referrer-Policy: no-referrer` est posé par `src/middleware.ts`, avec le
-   * reste des en-têtes de sécurité (#53).
+   * `Referrer-Policy: no-referrer` est posé par `src/middleware.ts` sur le
+   * chemin canonique ; la variante à barre oblique finale y est normalisée
+   * par rewrite et garde le même référent (#53).
    */
   async headers() {
     return [
