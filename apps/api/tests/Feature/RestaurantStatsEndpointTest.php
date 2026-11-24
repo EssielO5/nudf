@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\ApiCacheControl;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
@@ -205,12 +206,16 @@ class RestaurantStatsEndpointTest extends TestCase
         Sanctum::actingAs($this->owner);
 
         for ($i = 0; $i < 60; $i++) {
-            $this->getJson('/api/v1/restaurant/dashboard/stats')->assertOk();
+            $this->getJson('/api/v1/restaurant/dashboard/stats')
+                ->assertOk()
+                ->assertHeader('X-RateLimit-Limit', '60');
         }
 
         $this->getJson('/api/v1/restaurant/dashboard/stats')
             ->assertStatus(429)
-            ->assertJsonPath('error.code', 'RATE_LIMITED');
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('X-RateLimit-Limit', '60')
+            ->assertHeader('Retry-After');
     }
 
     public function test_restaurateur_sees_only_his_own_aggregates(): void
@@ -250,6 +255,19 @@ class RestaurantStatsEndpointTest extends TestCase
             ->assertJsonPath('daily.6.views', 2)
             ->assertJsonPath('daily.6.orders', 1)
             ->assertJsonPath('daily.6.revenue', 2500);
+    }
+
+    /**
+     * Les statistiques sont privées : même servies à un utilisateur authentifié,
+     * elles ne doivent jamais entrer dans un cache public (#54).
+     */
+    public function test_stats_are_never_publicly_cacheable(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertHeader('Cache-Control', ApiCacheControl::PRIVATE_CACHE);
     }
 
     public function test_default_restaurant_is_the_one_owned_by_the_restaurateur(): void

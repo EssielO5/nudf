@@ -285,6 +285,17 @@ la revue sécurité est bloquante avant fusion.
   celui de l'API, y compris sur les erreurs. Le lien magique garde
   `no-store` et `no-referrer`. Détail, exceptions et vérification :
   `docs/annexes/security-headers.md` (#53).
+- **Débit et cache** : chaque route API déclare son limiteur (`public-reads`
+  300/min/IP, `public-writes` 60, `auth` 10, `api` 60 par utilisateur
+  authentifié), et une route sans limiteur échoue au test dédié. Les lectures
+  SSR portent une clé de service en lecture seule, jamais exposée au
+  navigateur, qui ne contourne pas les écritures et garde un plafond séparé
+  de 6000 req/min. Seules la liste et le menu publics sont cacheables
+  (`max-age=60`), hors géolocalisation et `fresh=1` ; fiche, lien magique,
+  statistiques et écritures sortent en `no-store, private`. Un 429 porte
+  `Retry-After` et `X-RateLimit-*`, et les 429 sont comptés sans IP.
+  `/sanctum/csrf-cookie` est limité avant l'ouverture de session. Détail :
+  `docs/annexes/rate-limits-v1.md` (#54).
 - **Contrôles locaux** : `pnpm check:security` et `pnpm check:ci` sont
   bloquants. Aucun déclenchement GitHub automatique.
 

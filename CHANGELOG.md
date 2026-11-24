@@ -15,6 +15,55 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Throttle API et SSR (#54)
+
+### Ajouté
+- Limiteurs nommés par route : `public-reads` à 300 req/min par IP,
+  `public-writes` à 60, `auth` à 10 et `api` à 60 par utilisateur authentifié.
+  `throttleApi()` global est retiré ; `ApiRoutesThrottleTest` refuse une route
+  API sans `throttle:`.
+- Clé de service SSR `X-NuDF-SSR-Key` (`SSR_SERVICE_KEY` côté API,
+  `API_SERVICE_KEY` côté web, jamais `NEXT_PUBLIC_`) : lectures seulement,
+  comparaison à temps constant, bypass désactivé si la valeur est vide ou plus
+  courte que 32 caractères.
+- Cache HTTP `ApiCacheControl` : liste et menu publics en `max-age=60, public` ;
+  fiche, lien magique, statistiques, écritures et erreurs en `no-store, private`.
+  Une réponse avec utilisateur authentifié, cookie, géolocalisation (`lat`,
+  `lng`, `radius`) ou filtre `fresh=1` n'est jamais publique.
+- Compteur des 429 par limiteur et par heure
+  (`metrics:rate-limit:429:<limiteur>:<AAAAMMJJHH>`), sans adresse IP.
+- `Retry-After` et `X-RateLimit-*` sont reportés sur le format d'erreur JSON
+  des 429.
+- Annexe `docs/annexes/rate-limits-v1.md` et mesure avant/après
+  `docs/perf/throttle-2026-11-24.md`.
+
+### Modifié
+- Les lectures publiques passent de 60 à 300 req/min par IP : une page SSR
+  rendue par Next ne consomme plus 1/60 de la capacité du site par appel.
+- Le client HTTP serveur de Next joint la clé de service ; le tracking de clic
+  du navigateur reste un `fetch` séparé, sans en-tête de service.
+- `AGENTS.md`, `ARCHITECTURE.md` §7, l'annexe OWASP A07 et le catalogue
+  d'endpoints décrivent les nouveaux budgets et en-têtes.
+
+### Sécurité
+- La clé de service ne contourne que les lectures : 60 écritures par minute
+  restent appliquées, clé valide comprise. Clé absente, invalide ou courte :
+  quota public normal. Une clé valide a son propre plafond anti-abus de 6000
+  req/min, pour qu'une fuite n'ouvre pas un débit illimité.
+- La géolocalisation (`lat`, `lng`, `radius`) et `fresh=1` ne sont jamais
+  cacheables : coordonnées du visiteur et fraîcheur ne doivent pas entrer dans
+  un cache partagé ou un CDN.
+- `/sanctum/csrf-cookie` est limité par `auth` (10 req/min/IP) avant
+  `StartSession` : un 429 ne crée aucune session, et une route de session non
+  authentifiée ne reste pas sans plafond.
+- La clé n'entre jamais dans le bundle navigateur (variable non publique,
+  garde `window`, Vitest) et n'est jamais envoyée par la requête de clic E2E.
+- La fiche qui incrémente `views_count` et les statistiques privées ne sont
+  jamais cacheables ; le lien magique reste `no-store`.
+- Aucune adresse IP dans le compteur de 429 ; aucun secret commité.
+- E2E complet 93/93, dont deux scénarios de quotas et cache ; la requête de
+  clic du navigateur ne porte pas la clé de service.
+
 ## [Non publié] : En-têtes de sécurité (#53)
 
 ### Ajouté

@@ -13,10 +13,10 @@ import { API_URL } from "./config";
 
 test.beforeEach(() => {
   // Hygiène de quota : les fetches SSR et API de la suite partagent l'IP du
-  // serveur Next sous throttle `api` (60 req/min, prouvé : 70 appels rafale =
-  // 33×429). On repart de zéro avant chaque test pour que chacun mesure son
-  // périmètre, pas le quota des précédents (même purge que restaurateur,
-  // #39). Le contrôle du 429 lui-même est verrouillé côté API (PHPUnit).
+  // serveur Next sous throttle public (300 lectures/min depuis #54). On repart
+  // de zéro avant chaque test pour que chacun mesure son périmètre, pas le
+  // quota des précédents (même purge que restaurateur, #39). Le contrôle du
+  // 429 lui-même est verrouillé côté API (PHPUnit).
   clearApiCache();
 });
 

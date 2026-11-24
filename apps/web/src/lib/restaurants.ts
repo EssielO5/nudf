@@ -49,7 +49,8 @@ const SITEMAP_MAX_PAGES = 50;
  * pour qu'une réponse aberrante ne boucle jamais.
  *
  * Cache de 5 minutes : un crawler ne doit pas pouvoir consommer le throttle
- * API (60 req/min) à chaque hit de `/sitemap.xml`.
+ * API (300 lectures publiques par minute, ticket #54) à chaque hit de
+ * `/sitemap.xml`.
  */
 export const getSitemapRestaurants = unstable_cache(
   async (): Promise<SitemapRestaurant[]> => {

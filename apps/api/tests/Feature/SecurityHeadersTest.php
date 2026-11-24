@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\ApiCacheControl;
+use Tests\Concerns\ExhaustsPublicReadQuota;
 use Tests\TestCase;
 
 /**
@@ -16,6 +18,8 @@ use Tests\TestCase;
  */
 class SecurityHeadersTest extends TestCase
 {
+    use ExhaustsPublicReadQuota;
+
     private const PERMISSIONS_POLICY = 'accelerometer=(), autoplay=(), camera=(), '
         .'clipboard-read=(), clipboard-write=(), display-capture=(), '
         .'encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), '
@@ -109,15 +113,16 @@ class SecurityHeadersTest extends TestCase
     /**
      * Le 429 est rendu par le handler d'exceptions, après le middleware de
      * throttle : il doit porter les mêmes en-têtes que le 404 et le 422.
+     * Les lectures publiques passent à 300 req/min au ticket #54.
      */
     public function test_rate_limited_responses_carry_browser_security_headers(): void
     {
-        for ($i = 0; $i < 60; $i++) {
-            $this->getJson('/api/v1/restaurants?per_page=1');
-        }
+        $this->exhaustPublicReadQuota();
 
         $this->getJson('/api/v1/restaurants?per_page=1')
             ->assertStatus(429)
+            ->assertHeader('Retry-After')
+            ->assertHeader('Cache-Control', ApiCacheControl::PRIVATE_CACHE)
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')

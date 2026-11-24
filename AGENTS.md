@@ -207,8 +207,14 @@ Détail historique : `analyse_russ_v1.md` §1 (soldé) ; pièges courants ci-des
   `password`, 50 restaurants, 850 plats et des emails dans le domaine réservé
   `.test` (téléphones fictifs `+22900`). Les seeders refusent tout `APP_ENV`
   hors `local` et `testing` (staging et production compris, ticket #49).
-- Throttle API : 60 req/min par IP, et le SSR Next passe par un petit nombre
-  d'IP. À ajuster et à protéger par une clé de service avant la charge réelle.
+- Throttle API (#54) : lectures publiques 300 req/min par IP, écritures 60,
+  auth 10, `api` 60 par utilisateur authentifié. Chaque route API porte son
+  `throttle:` (test dédié). Le SSR Next envoie `X-NuDF-SSR-Key`
+  (`SSR_SERVICE_KEY` côté API, `API_SERVICE_KEY` côté web, jamais
+  `NEXT_PUBLIC_`), en lecture seule, sans effet sur les écritures et avec un
+  plafond séparé de 6000/min. Seules la liste et le menu publics sont
+  cacheables 60 s, hors géolocalisation et `fresh=1`. Détail :
+  `docs/annexes/rate-limits-v1.md`.
 - Encodage Windows : PowerShell 5.1 lit les `.ps1` UTF-8 sans BOM en Windows-1252
   (accents corrompus - incident lot 0-E). Textes accentués vers `gh` : uniquement
   via fichiers UTF-8 (`--body-file`, `gh api --input`), jamais en ligne de commande.

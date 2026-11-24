@@ -115,7 +115,7 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 - **Argon2id** pour les mots de passe (cf. A02).
 - **Politique de mot de passe** : ≥ 10 caractères. - ADR-007a §1
 - **Vérification e-mail obligatoire** avant endpoints protégés. - ADR-007a §1
-- **Rate limiting** : `/auth/*` à 10 req/min par IP, `/api/*` à 60 req/min. - ADR-005 §9, ADR-007a §1
+- **Rate limiting** : lectures publiques 300 req/min par IP, écritures 60, `/auth/*` 10 (ADR-005 §9, ADR-007a §1). Une clé de service SSR, en lecture seule et jamais exposée au navigateur, sort les rendus Next du quota public (#54). Détail : `docs/annexes/rate-limits-v1.md`.
 - **HTTPS obligatoire** + **SameSite=Lax** + `Secure` + `HttpOnly`. - ADR-007a §3
 - **Pas de 2FA en MVP** - risque résiduel tracé, report v2 (cf. ADR-007 §11). Mitigation = audit log et alertes Sentry.
 

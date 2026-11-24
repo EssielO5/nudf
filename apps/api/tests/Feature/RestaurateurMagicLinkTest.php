@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\ExhaustsPublicReadQuota;
 use Tests\Concerns\MagicLinkAssertions;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class RestaurateurMagicLinkTest extends TestCase
 {
+    use ExhaustsPublicReadQuota;
     use MagicLinkAssertions;
     use SeedsTestDatabase;
 
@@ -213,9 +215,8 @@ class RestaurateurMagicLinkTest extends TestCase
     {
         $path = $this->signedReadPath();
 
-        for ($i = 0; $i < 60; $i++) {
-            $this->getJson($path)->assertOk();
-        }
+        // Lecture publique depuis #54 : 300 req/min partagées par IP.
+        $this->exhaustPublicReadQuota($path);
 
         $this->getJson($path)
             ->assertStatus(429)

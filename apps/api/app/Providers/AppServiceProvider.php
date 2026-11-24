@@ -9,6 +9,7 @@ use App\Models\Restaurant;
 use App\Observers\OrderAuditObserver;
 use App\Observers\OrderObserver;
 use App\Observers\RestaurantAuditObserver;
+use App\RateLimiting\SsrServiceKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -16,7 +17,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Service Provider racine.
- * Source : ADR-007a §Rate limiting (10 req/min sur /api/v1/auth/*).
+ * Source : ADR-007a §Rate limiting, ticket #54 pour les budgets publics.
  */
 class AppServiceProvider extends ServiceProvider
 {
@@ -43,12 +44,38 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Définit les limiteurs de débit utilisés dans routes/api.php.
-     * - `auth` : 10 req/min/IP (cf. ADR-007a - protection brute-force).
-     * - `api`  : 60 req/min/IP (défaut raisonnable pour MVP).
+     * Définit les limiteurs de débit utilisés dans routes/api.php (#54).
+     *
+     * - `public-reads`  : 300 req/min/IP, liste, fiche, menu et lien magique.
+     *   Une clé de service valide (SSR Next) ne consomme pas ce budget et
+     *   dispose d'un plafond séparé de 6000 req/min (anti-abus).
+     * - `public-writes` : 60 req/min/IP, clic public et actions du lien magique.
+     *   La clé de service n'y donne aucun droit.
+     * - `auth`          : 10 req/min/IP (ADR-007a, protection brute-force).
+     * - `api`           : 60 req/min par utilisateur authentifié (ou IP).
+     *
+     * Chaque route porte explicitement son limiteur : `throttleApi()` n'est
+     * plus appelé, car il plafonnait toutes les lectures à 60. Le test
+     * `ApiRoutesThrottleTest` refuse une route API sans throttle.
      */
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('public-reads', function (Request $request) {
+            if (SsrServiceKey::matches($request)) {
+                // Plafond anti-abus, pas un budget produit : une clé fuie ne
+                // doit pas ouvrir un débit illimité sur les lectures.
+                return Limit::perMinute(
+                    max(1, (int) config('services.ssr.per_minute', 6000)),
+                )->by('ssr');
+            }
+
+            return Limit::perMinute(300)->by($request->ip());
+        });
+
+        RateLimiter::for('public-writes', function (Request $request) {
+            return Limit::perMinute(60)->by($request->ip());
+        });
+
         RateLimiter::for('auth', function (Request $request) {
             return Limit::perMinute(10)->by($request->ip());
         });

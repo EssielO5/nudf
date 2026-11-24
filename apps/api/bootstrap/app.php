@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\ApiCacheControl;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ThrottleSanctumCsrf;
 use App\Http\TrustedProxies;
+use App\RateLimiting\RateLimitCounter;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -44,6 +47,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // avec l'en-tête X-Request-Id renvoyé au client.
         $middleware->append(AssignRequestId::class);
 
+        // /sanctum/csrf-cookie crée une session sans authentification (revue
+        // sécurité #54) : le limiteur `auth` s'exécute dans le groupe `web`,
+        // avant `StartSession` mais après `TrustProxies` (l'IP client est donc
+        // déjà résolue), et un 429 ne crée aucune session. Les routes du SPA
+        // n'utilisent pas encore cette route.
+        $middleware->web(prepend: [ThrottleSanctumCsrf::class]);
+
         // En-têtes de sécurité des réponses API (#53, ADR-007a §4) : CSP sans
         // ressource, aucun cadrage, permissions navigateur refusées, referrer
         // aligné sur l'ADR et HSTS sur HTTPS ou en production.
@@ -61,14 +71,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // authentifié `v1/restaurant` ; les futures routes de compte feront
         // de même (cf. ADR-007a §Authentification SPA).
         // ─────────────────────────────────────────────────────────────
-        // Throttle API (OWASP A07) : 60 req/min par IP sur tout /api/*
-        // (cf. docs/annexes/owasp-mitigations-v1.md). Sans cet appel, le
-        // groupe `api` du framework n'applique aucun throttle et les
-        // limiteurs `auth` / `api` d'AppServiceProvider restent orphelins.
-        // Aucune route /auth/* n'existe encore : `throttle:auth` (10 req/min)
-        // sera branché à leur création.
+        // Throttle API (#54, OWASP A07) : chaque route porte explicitement
+        // `throttle:public-reads` (300 req/min), `throttle:public-writes`
+        // (60 req/min), `throttle:auth` (10 req/min) ou `throttle:api`
+        // (60 req/min authentifié). `throttleApi()` n'est plus appelé, car il
+        // imposait 60 à toutes les lectures, y compris le rendu SSR.
+        // `ApiRoutesThrottleTest` refuse une route API sans limiteur.
         // ─────────────────────────────────────────────────────────────
-        $middleware->throttleApi();
+
+        // Cache HTTP (#54) : `no-store, private` par défaut, `public` pour les
+        // lectures publiques de liste et de menu. Les erreurs sont couvertes
+        // par `$exceptions->respond()`.
+        $middleware->api(append: [ApiCacheControl::class]);
 
         // ─────────────────────────────────────────────────────────────
         // CSRF - actif pour les routes stateful (session Sanctum). Les routes
@@ -99,8 +113,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Le handler rend les erreurs hors du pipeline de middlewares : sans
         // ce rappel, un 404, un 422 ou un 429 sortirait sans en-têtes de
-        // sécurité (#53).
+        // sécurité (#53) ni politique de cache (#54).
         $exceptions->respond(function (Response $response, Throwable $e, Request $request): Response {
+            if ($request->is('api/*')) {
+                ApiCacheControl::apply($response, $request);
+            }
+
+            if ($response->getStatusCode() === 429) {
+                RateLimitCounter::record($request);
+            }
+
             return SecurityHeaders::apply($response, $request);
         });
 
@@ -172,13 +194,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 $message = $e->getMessage() ?: 'Erreur HTTP.';
             }
 
+            // Les en-têtes de l'exception portent `Retry-After` et
+            // `X-RateLimit-*` sur un 429 (#54) : sans ce report, le format
+            // d'erreur uniforme les perdrait.
             return response()->json([
                 'error' => [
                     'code' => $code,
                     'message' => $message,
                     'details' => [],
                 ],
-            ], $status);
+            ], $status, $e->getHeaders());
         });
     })
     ->create();

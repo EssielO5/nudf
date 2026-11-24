@@ -23,7 +23,7 @@ const LEGAL_PATHS = [
 
 test.beforeEach(() => {
   // Hygiène de quota : le sitemap et les pages appellent l'API depuis le
-  // serveur Next, sous le throttle `api` (60 req/min par IP).
+  // serveur Next, sous le throttle public (300 lectures/min depuis #54).
   clearApiCache();
 });
 

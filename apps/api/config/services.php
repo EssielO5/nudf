@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    /*
+    | Clé de service des lectures SSR de confiance (#54). Vide désactive le
+    | contournement du quota public ; une valeur de moins de 32 caractères est
+    | traitée comme vide (cf. App\RateLimiting\SsrServiceKey). La même valeur
+    | est posée côté web dans `API_SERVICE_KEY`, jamais préfixée
+    | NEXT_PUBLIC_. `per_minute` est un plafond anti-abus, pas un budget
+    | produit : il reste très au-dessus d'un rendu SSR légitime.
+    */
+    'ssr' => [
+        'key' => env('SSR_SERVICE_KEY'),
+        'per_minute' => 6000,
+    ],
+
 ];

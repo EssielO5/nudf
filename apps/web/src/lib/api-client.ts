@@ -15,6 +15,30 @@ export class ApiClientError extends Error {
 
 export type QueryParams = Record<string, string | number | undefined>;
 
+/** En-tête de la clé de service SSR, partagé avec l'API (ticket #54). */
+const SSR_SERVICE_KEY_HEADER = "X-NuDF-SSR-Key";
+
+/**
+ * Clé de service des lectures SSR, jamais exposée au navigateur.
+ *
+ * `API_SERVICE_KEY` n'est pas préfixée `NEXT_PUBLIC_` : Next ne l'inline pas
+ * dans le bundle client. Le garde `window` ajoute une seconde barrière : même
+ * importé par erreur dans un composant client, un appel navigateur ne porte
+ * jamais la clé. Les écritures publiques (clic de contact) n'utilisent pas ce
+ * client et ne peuvent donc pas la réutiliser.
+ */
+function ssrServiceKeyHeaders(): Record<string, string> {
+  if (typeof window !== "undefined") {
+    return {};
+  }
+
+  const key = process.env.API_SERVICE_KEY;
+
+  return key === undefined || key.length === 0
+    ? {}
+    : { [SSR_SERVICE_KEY_HEADER]: key };
+}
+
 /**
  * Vrai quand l'API a refusé un champ précis (422 `VALIDATION_FAILED`).
  * Sert à traduire une page hors bornes en 404 côté web, sans masquer les
@@ -69,7 +93,10 @@ export async function apiGet(
   }
 
   const response = await fetch(url, {
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      ...ssrServiceKeyHeaders(),
+    },
   });
   const data: unknown = await response.json().catch(() => null);
 

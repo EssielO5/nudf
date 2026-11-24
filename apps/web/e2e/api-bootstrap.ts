@@ -92,10 +92,10 @@ function execDockerWithRetry(args: string[]): string {
 }
 
 /**
- * Purge le cache applicatif Laravel et, avec lui, le quota du throttle API
- * partagé par tous les fetches SSR du serveur Next (60 req/min par IP).
- * Sans cette purge, un 429 hérité d un test précédent fausse la mesure ou
- * l assertion suivante.
+ * Purge le cache applicatif Laravel et, avec lui, les quotas de throttle et
+ * les compteurs de 429. Les lectures publiques ont 300 req/min par IP depuis
+ * #54, mais la suite enchaîne plusieurs séries : cette purge assure que chaque
+ * test mesure son périmètre, pas le quota des précédents.
  */
 export function clearApiCache(): void {
   execDockerWithRetry([
