@@ -47,7 +47,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // En-têtes de sécurité des réponses API (#53, ADR-007a §4) : CSP sans
         // ressource, aucun cadrage, permissions navigateur refusées, referrer
         // aligné sur l'ADR et HSTS sur HTTPS ou en production.
-        $middleware->append(SecurityHeaders::class);
+        //
+        // `prepend` est volontaire : `HandleCors` répond aux préflights avant
+        // les middlewares ajoutés en fin de pile, et ces 204 sortiraient sans
+        // en-têtes. En tête de pile, le middleware enveloppe ce short-circuit.
+        // `TrustProxies` s'exécute dans `$next`, donc `isSecure()` est déjà
+        // résolu quand `apply()` lit le schéma pour HSTS.
+        $middleware->prepend(SecurityHeaders::class);
 
         // Sanctum stateful n'est plus global : les routes publiques et les
         // liens magiques signés ne doivent créer ni session ni cookie (#52,

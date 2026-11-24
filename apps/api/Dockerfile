@@ -27,6 +27,7 @@ RUN composer install \
     --no-scripts
 
 COPY docker/php-opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+COPY docker/php-security.ini /usr/local/etc/php/conf.d/zz-security.ini
 
 COPY . .
 

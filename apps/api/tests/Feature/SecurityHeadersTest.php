@@ -68,6 +68,45 @@ class SecurityHeadersTest extends TestCase
     }
 
     /**
+     * Le préflight CORS est rendu par `HandleCors` avant les middlewares
+     * ajoutés au pipeline : il doit pourtant porter la politique, sinon un
+     * scan de sécurité voit une route API sans en-têtes.
+     */
+    public function test_cors_preflight_carries_browser_security_headers(): void
+    {
+        $response = $this->withHeaders([
+            'Origin' => 'http://localhost:3000',
+            'Access-Control-Request-Method' => 'GET',
+        ])->options('/api/v1/restaurants');
+
+        $response->assertNoContent()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Permissions-Policy', self::PERMISSIONS_POLICY)
+            ->assertHeaderMissing('Strict-Transport-Security');
+
+        $this->assertStringContainsString(
+            "frame-ancestors 'none'",
+            (string) $response->headers->get('Content-Security-Policy'),
+        );
+    }
+
+    /**
+     * `$exceptions->respond()` applique aussi HSTS : une erreur servie en
+     * HTTPS ou en production doit en porter, comme une réponse de succès.
+     */
+    public function test_error_responses_carry_hsts_over_https(): void
+    {
+        $this->getJson('https://localhost/api/v1/route-inexistante')
+            ->assertStatus(404)
+            ->assertHeader(
+                'Strict-Transport-Security',
+                'max-age=31536000; includeSubDomains; preload',
+            );
+    }
+
+    /**
      * Le 429 est rendu par le handler d'exceptions, après le middleware de
      * throttle : il doit porter les mêmes en-têtes que le 404 et le 422.
      */
