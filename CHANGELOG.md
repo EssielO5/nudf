@@ -47,6 +47,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `script-src eval` sur l'écran restaurateur, alors que l'exception était
   rattrapée et que le parseur interprété suffit.
 
+### Corrigé
+- Revue sécurité #53 : les préflights CORS de l'API portent les en-têtes
+  (middleware `SecurityHeaders` en tête de pile) ; la variante à barre oblique
+  finale du lien magique est normalisée par rewrite et garde `no-store`,
+  `no-referrer` et `noindex` ; les chemins racine à extension non statique
+  (`/wp-login.php`) rendent la 404 applicative avec nonce ; `X-Powered-By` est
+  retiré (PHP et Next) ; un test HSTS sur erreur complète la couverture.
+  Le report CSP et les chemins déguisés en asset restent des limites
+  documentées dans `docs/annexes/security-headers.md`.
+
 ### Sécurité
 - Aucun script inline nouveau sans nonce ; `unsafe-inline` reste limité aux
   styles (attributs `style` de Next et React), documenté comme exception.
@@ -59,7 +69,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `X-Forwarded-Proto` ; le navigateur ignore HSTS reçu hors TLS. En
   développement, il est absent. `TRUSTED_PROXIES` reste requis pour l'IP
   d'audit de l'API (#55).
-- E2E complet 87/87, aucune violation CSP sur les parcours publics et
+- E2E complet 91/91, aucune violation CSP sur les parcours publics et
   restaurateur existants.
 
 ## [Non publié] : Revue sécurité du journal d'audit (#55)

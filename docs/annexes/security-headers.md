@@ -20,11 +20,13 @@ forcé dans un build ou un environnement de production.
 
 Périmètre : les pages HTML naviguées et les routes API. Les pages localisées
 sont couvertes même avec un segment à extension (`/fr/foo.php`) : la route
-attrape-tout rend une 404 HTML avec les en-têtes. Les assets racine
-(`/images/...`, `/sw.js`, `/_next/...`) restent hors middleware : ils ne
-rendent pas de document, et un CSP de worker casserait `importScripts`. Un
-`GET /wp-login.php` (racine, sans locale) reste le 404 brut de Next, sans CSP
-ni XFO ; un ticket dédié le durcira si un scan l'exige.
+attrape-tout rend une 404 HTML avec les en-têtes. Les chemins racine à
+extension non statique (`/wp-login.php`) passent aussi par le middleware et
+rendent la 404 applicative localisée, avec nonce et en-têtes. Les assets
+statiques (extensions d'images, `js`, `css`, `txt`, `xml`, `webmanifest`,
+`md`, etc.) restent hors middleware : ils ne rendent pas de document, et un
+CSP de worker casserait `importScripts`. Un chemin racine déguisé en asset
+statique (`/foo.js`) reste le 404 brut de Next ; ce n'est pas une page.
 
 ## 2. Web
 
@@ -96,6 +98,11 @@ publickey-credentials-get=()
 ADR-010). Le referrer est choisi dans le middleware par le motif de chemin ;
 le cache et l'indexation restent dans `next.config.mjs`.
 
+Une variante à barre oblique finale (`/fr/r/<slug>/`) est normalisée par un
+rewrite du middleware, pas par un 308 : le routeur Next réécrit la destination
+d'une redirection de middleware sur ces chemins. La réponse rendue reste
+`no-store`, `no-referrer` et `noindex`, et le navigateur garde son URL.
+
 ## 3. API
 
 Politique minimale, sans nonce car aucune page n'est rendue :
@@ -112,7 +119,10 @@ déviation inutile.
 
 Les erreurs (404, 422, 429) sont rendues hors du pipeline de middlewares :
 `$exceptions->respond()` réapplique la politique pour qu'un scan de sécurité ne
-trouve pas de réponse sans en-têtes.
+trouve pas de réponse sans en-têtes. Le middleware est en tête de pile
+(`prepend`) pour envelopper aussi la réponse 204 des préflights CORS, générée
+par `HandleCors` avant les middlewares ajoutés. `X-Powered-By` est retiré :
+`expose_php=Off` côté PHP et `poweredByHeader: false` côté Next.
 
 HSTS suit `$request->isSecure()`, et il est forcé quand `APP_ENV=production`
 même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
@@ -137,13 +147,18 @@ même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
    `[locale]/[...rest]` rend la 404 applicative, dynamique, dont les scripts
    portent la nonce de la requête et les en-têtes de sécurité. La 404 globale
    prérendue `/_not-found` ne reste servie que pour les chemins racine exclus
-   du middleware (assets, `_next`, sondes), qui ne sont pas des pages. Aucune
-   page utilisateur n'est donc servie sans en-têtes.
+   du middleware (assets statiques, `_next`, `api`) ou déguisés en asset
+   (`/foo.js`) ; aucun n'est une page utilisateur.
 5. **Zod en mode `jitless`** : `@nudf/shared-types` configure Zod avec
    `jitless: true` avant la création des schémas. Sans cela, Zod 4 sonde
    `Function("")` pour activer son parseur compilé, et la CSP signale une
    violation `script-src eval` même quand l'exception est rattrapée. Le
    parseur interprété suffit au contrat public.
+6. **Pas de report CSP en production** : la politique n'envoie ni
+   `report-uri` ni `report-to` ; la détection reste les parcours Playwright.
+   Un endpoint de report, avec sa rétention et son expurgation d'URL, est un
+   ticket de suite. Il ne doit jamais journaliser l'URL complète du lien
+   magique.
 
 ## 5. Vérification
 
@@ -153,7 +168,10 @@ même si le proxy ne transmet pas le schéma. Derrière un proxy TLS,
 - Playwright : en-têtes sur accueil, liste et fiche ; nonce sur tous les
   scripts exécutables ; 404 applicative avec nonce ; aucune violation pendant
   le parcours public, le parcours restaurateur et l'enregistrement PWA ; lien
-  magique non cacheable ; iframe refusée ; caméra et micro refusés par
+  magique non cacheable, y compris la variante à barre oblique finale
+  normalisée par rewrite ; chemin racine à extension (`/wp-login.php`) avec
+  nonce et en-têtes ; assets racine non redirigés ; `X-Powered-By` absent ;
+  iframe refusée ; caméra et micro refusés par
   `document.featurePolicy.allowsFeature` et par `getUserMedia`.
-- PHPUnit : en-têtes sur succès, 404, 422 et 429 ; HSTS sur HTTPS et forcé en
-  production.
+- PHPUnit : en-têtes sur succès, 404, 422, 429 et préflight CORS ; HSTS sur
+  HTTPS, y compris sur une erreur, et forcé en production.

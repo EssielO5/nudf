@@ -37,7 +37,7 @@ régression Lighthouse ni navigation.
 
 ## Navigation
 
-Suite Playwright complète sur le build de production (#53, 86 tests) :
+Suite Playwright complète sur le build de production (#53, 91 tests) :
 
 | Parcours | Mesure | Budget |
 |---|---|---|
@@ -51,7 +51,8 @@ Les cinq parcours restent en navigation client, sans rechargement document.
 
 ## E2E et CSP
 
-- 87/87 tests Playwright verts, dont 8 nouveaux pour #53.
+- 91/91 tests Playwright verts, dont 12 pour #53 (8 livrés avec le lot,
+  4 ajoutés par la revue du 2026-11-24).
 - Aucune violation CSP pendant le parcours public (accueil, géoloc, liste,
   fiche, clic contact), le parcours restaurateur ni l'enregistrement du
   service worker PWA. La sonde est partagée par `e2e/csp.ts` et branchée sur
