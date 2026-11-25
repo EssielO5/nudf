@@ -17,9 +17,12 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 > aux routes authentifiées, dont `/api/v1/restaurant/dashboard/stats`.
 >
 > Quotas et cache HTTP (#54) : 300 lectures publiques par minute et par IP,
-> 60 écritures, 10 tentatives d'authentification ; liste et menu sont
-> cacheables 60 s, le reste sort en `no-store, private`. Les appels SSR de
-> confiance portent la clé `X-NuDF-SSR-Key` en lecture seule. Détail :
+> 60 clics, 60 écritures du lien magique par restaurant signé, 10 requêtes
+> CSRF et 10 tentatives d'authentification ; liste et menu sont cacheables
+> 60 s avec `Vary: Cookie, Authorization`, le reste sort en `no-store,
+> private`. Le clic public exige un corps JSON. Les appels SSR de confiance
+> portent la clé `X-NuDF-SSR-Key` et l'IP visiteuse `X-NuDF-Client-IP` ; ils
+> sont limités par visiteur et par un plafond global. Détail :
 > `docs/annexes/rate-limits-v1.md`.
 
 ---

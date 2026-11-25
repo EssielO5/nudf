@@ -19,9 +19,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ### Ajouté
 - Limiteurs nommés par route : `public-reads` à 300 req/min par IP,
-  `public-writes` à 60, `auth` à 10 et `api` à 60 par utilisateur authentifié.
+  `public-clicks` à 60, `magic-link-writes` à 60 par restaurant signé,
+  `sanctum-csrf` à 10, `auth` à 10 et `api` à 60 par utilisateur authentifié.
   `throttleApi()` global est retiré ; `ApiRoutesThrottleTest` refuse une route
-  API sans `throttle:`.
+  API sans limiteur nommé et vérifie que le limiteur existe.
 - Clé de service SSR `X-NuDF-SSR-Key` (`SSR_SERVICE_KEY` côté API,
   `API_SERVICE_KEY` côté web, jamais `NEXT_PUBLIC_`) : lectures seulement,
   comparaison à temps constant, bypass désactivé si la valeur est vide ou plus
@@ -46,23 +47,51 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   d'endpoints décrivent les nouveaux budgets et en-têtes.
 
 ### Sécurité
-- La clé de service ne contourne que les lectures : 60 écritures par minute
-  restent appliquées, clé valide comprise. Clé absente, invalide ou courte :
-  quota public normal. Une clé valide a son propre plafond anti-abus de 6000
-  req/min, pour qu'une fuite n'ouvre pas un débit illimité.
+- La clé de service ne contourne que les lectures : clics et écritures du lien
+  magique gardent leurs budgets, clé valide comprise. Clé absente, invalide,
+  courte ou hors `SSR_ALLOWED_IPS` : quota public normal. Une clé valide a
+  300 req/min par IP visiteuse et un plafond global anti-abus de 6000 req/min.
 - La géolocalisation (`lat`, `lng`, `radius`) et `fresh=1` ne sont jamais
   cacheables : coordonnées du visiteur et fraîcheur ne doivent pas entrer dans
-  un cache partagé ou un CDN.
-- `/sanctum/csrf-cookie` est limité par `auth` (10 req/min/IP) avant
-  `StartSession` : un 429 ne crée aucune session, et une route de session non
-  authentifiée ne reste pas sans plafond.
+  un cache partagé ou un CDN. Les réponses publiques portent
+  `Vary: Cookie, Authorization` en plus de `Origin`.
+- `/sanctum/csrf-cookie` est limité par `sanctum-csrf` (10 req/min/IP), séparé
+  de `auth`, avant `StartSession` : un 429 ne crée aucune session et une
+  rafale CSRF ne verrouille pas la connexion.
 - La clé n'entre jamais dans le bundle navigateur (variable non publique,
   garde `window`, Vitest) et n'est jamais envoyée par la requête de clic E2E.
+  L'IP visiteuse de quota n'est jointe qu'aux appels serveur.
 - La fiche qui incrémente `views_count` et les statistiques privées ne sont
   jamais cacheables ; le lien magique reste `no-store`.
 - Aucune adresse IP dans le compteur de 429 ; aucun secret commité.
-- E2E complet 93/93, dont deux scénarios de quotas et cache ; la requête de
-  clic du navigateur ne porte pas la clé de service.
+- En production, `TRUSTED_PROXIES` est obligatoire (ou `direct`) et les CIDR
+  `/0` sont refusés ; sans cela les quotas par IP deviendraient globaux ou
+  falsifiables.
+
+### Corrigé (revue sécurité #54)
+- Le plafond SSR n'est plus un compartiment unique : Next transmet
+  `X-NuDF-Client-IP`, l'API applique 300 req/min par visiteur et un plafond
+  global de 6000 req/min. Un client ne peut plus épuiser le budget SSR de tous
+  les autres via une page publique.
+- Le clic public exige un corps JSON ; les clics et les écritures du lien
+  magique ont des limiteurs séparés, et ces dernières sont limitées après
+  validation de la signature. Un formulaire cross-site ou une rafale de
+  signatures invalides ne consomme plus le quota du restaurateur.
+- `/sanctum/csrf-cookie` a son propre limiteur `sanctum-csrf`, séparé de
+  `auth` ; ses 429 sont comptés sous ce nom et non plus `unknown`.
+- Les réponses publiques portent `Vary: Cookie, Authorization` : un cache
+  partagé ne peut plus resservir une réponse anonyme à une requête
+  authentifiée sans rappeler l'API.
+- La clé SSR est normalisée côté web (`trim`) et sa source peut être
+  restreinte par `SSR_ALLOWED_IPS`.
+- En production, le bootstrap refuse `TRUSTED_PROXIES` vide (sauf `direct`)
+  et les CIDR `/0` sont ignorés : les quotas par IP ne deviennent pas globaux
+  ou falsifiables par une configuration distraite.
+- `ApiRoutesThrottleTest` vérifie aussi que chaque limiteur nommé existe.
+- Tests : PHPUnit 209, Vitest 121, Playwright 93/93 sur build production ;
+  `pint`, `eslint`, `tsc` et `pnpm check:ci:full` verts.
+- Suivi des durcissements d'exploitation restants :
+  https://github.com/EssielO5/nudf/issues/57 (`Suivi sécurité #54`).
 
 ## [Non publié] : En-têtes de sécurité (#53)
 

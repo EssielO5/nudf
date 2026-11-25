@@ -285,16 +285,22 @@ la revue sécurité est bloquante avant fusion.
   celui de l'API, y compris sur les erreurs. Le lien magique garde
   `no-store` et `no-referrer`. Détail, exceptions et vérification :
   `docs/annexes/security-headers.md` (#53).
-- **Débit et cache** : chaque route API déclare son limiteur (`public-reads`
-  300/min/IP, `public-writes` 60, `auth` 10, `api` 60 par utilisateur
-  authentifié), et une route sans limiteur échoue au test dédié. Les lectures
-  SSR portent une clé de service en lecture seule, jamais exposée au
-  navigateur, qui ne contourne pas les écritures et garde un plafond séparé
-  de 6000 req/min. Seules la liste et le menu publics sont cacheables
-  (`max-age=60`), hors géolocalisation et `fresh=1` ; fiche, lien magique,
-  statistiques et écritures sortent en `no-store, private`. Un 429 porte
-  `Retry-After` et `X-RateLimit-*`, et les 429 sont comptés sans IP.
-  `/sanctum/csrf-cookie` est limité avant l'ouverture de session. Détail :
+- **Débit et cache** : chaque route API déclare son limiteur nommé
+  (`public-reads` 300/min/IP, `public-clicks` 60, `magic-link-writes` 60 par
+  restaurant signé, `sanctum-csrf` 10, `auth` 10, `api` 60 par utilisateur
+  authentifié), et une route sans limiteur, ou avec un limiteur inexistant,
+  échoue au test dédié. Les lectures SSR portent une clé de service en lecture
+  seule, jamais exposée au navigateur, qui ne contourne pas les écritures et
+  applique 300/min par IP visiteuse plus un plafond global de 6000 req/min ;
+  la source de la clé peut être restreinte par `SSR_ALLOWED_IPS`. Les clics
+  exigent un corps JSON et les écritures du lien magique sont limitées après
+  validation de la signature. Seules la liste et le menu publics sont
+  cacheables (`max-age=60`, `Vary: Cookie, Authorization`), hors
+  géolocalisation et `fresh=1` ; fiche, lien magique, statistiques et écritures
+  sortent en `no-store, private`. Un 429 porte `Retry-After` et
+  `X-RateLimit-*`, et les 429 sont comptés sans IP. `/sanctum/csrf-cookie` est
+  limité avant l'ouverture de session, sur un budget séparé du login. En
+  production, `TRUSTED_PROXIES` est obligatoire (ou `direct`). Détail :
   `docs/annexes/rate-limits-v1.md` (#54).
 - **Contrôles locaux** : `pnpm check:security` et `pnpm check:ci` sont
   bloquants. Aucun déclenchement GitHub automatique.
