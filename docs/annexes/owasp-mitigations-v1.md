@@ -144,14 +144,15 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 **Risque :** incident non détecté, pas de traçabilité des actions.
 
 **Mitigations actives :**
-- **Sentry** obligatoire, PII masquée (cf. A02 + ADR-007 §4).
-- **Audit log** 12 mois via `spatie/laravel-activitylog` sur actions sensibles. - ADR-007b §5
-- **Aucun log** ne contient de mot de passe, token, ou `Authorization`. - ADR-007a §5
-- **Health endpoint admin** : `/api/v1/admin/dashboard/health` vérifie DB / Redis / Pusher / FedaPay. - Annexe 2 §6
-- **Alertes Sentry** sur 5xx et sur seuils d'erreurs auth.
+- **Journal d'audit métier** `audit_events` append-only, rétention de 12 mois. - ADR-021, annexe 5
+- **Journal d'erreurs** `error_events` expurgé, rétention de 90 jours : niveau, type, message, fichier, ligne, trace tronquée, `request_id`, utilisateur et URL. - ADR-021, annexe 7
+- **Aucun log** ne contient de mot de passe, token, secret, donnée carte ou `Authorization` ; les motifs sensibles sont masqués dans le texte libre. - ADR-007a §5, ADR-021 §8
+- **Réponse générique** sur exception non gérée : `INTERNAL_ERROR`, jamais de trace ni de chemin serveur. - Annexe 2
+- **Health endpoint admin** : `/api/v1/admin/dashboard/health` vérifie DB / Redis / Pusher / FedaPay (ticket admin à venir). - Annexe 2 §6
+- **Uptime** `/up` et supervision gratuite ; aucun service payant au lancement. - ADR-021 §6
 - **Vérification mensuelle** des backups (RPO/RTO). - ADR-007b §4
 
-**Statut :** ✅ Prévu. Vérification opérationnelle = T-016.
+**Statut :** ✅ Journal d'audit et journal d'erreurs livrés ; alerting externe, health endpoint admin et écrans admin différés (ADR-021). Vérification opérationnelle = T-016.
 
 ---
 

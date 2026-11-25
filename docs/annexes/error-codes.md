@@ -216,7 +216,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
-| `INTERNAL_ERROR` | 500 | Erreur interne. Réessayez. | **Masqué en prod** ; Sentry alerté (cf. ADR-007 §4) |
+| `INTERNAL_ERROR` | 500 | Erreur interne. Réessayez. | **Masqué dans tous les environnements** ; erreur non gérée journalisée dans `error_events` (ADR-021) |
 | `SERVICE_UNAVAILABLE` | 503 | Service temporairement indisponible. | |
 | `MAINTENANCE_MODE` | 503 | Maintenance en cours. | |
 | `ROUTE_NOT_FOUND` | 404 | Ressource introuvable. | |
@@ -230,5 +230,5 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 - **i18n** : la table `message` ci-dessus est la valeur par défaut FR. Le champ `details.locale` indique la langue de la réponse (`fr` par défaut, `en` si header `Accept-Language: en`).
 - **Tests** : un test Feature par code d'erreur doit exister (`tests/Feature/Errors/*.php`).
-- **Sentry** : tout `5xx` envoie un événement à Sentry (cf. ADR-007 §4) ; `4xx` n'envoie pas.
+- **Journal d'erreurs** : toute exception non gérée (`5xx`) écrit un événement expurgé dans `error_events` (ADR-021) et la réponse reste générique ; `4xx`, validation et authentification ne sont pas journalisés.
 - **Évolution** : un nouveau code = ajout à cette annexe + commit avec le code en clair. Pas de code « non documenté ».

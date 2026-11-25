@@ -15,6 +15,113 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité du journal d'erreurs (#56)
+
+### Corrigé
+- La trace n'est plus reprise de `getTraceAsString()` : quand
+  `zend.exception_ignore_args` est désactivé, ce format peut contenir les
+  arguments d'un appel, donc un mot de passe ou un jeton. La trace est
+  reconstruite à partir des cadres, sans aucun argument.
+- Le logger fichier par défaut est remplacé pour les exceptions journalisées :
+  il reçoit une entrée `errors.unhandled` expurgée, jamais le message ni la
+  trace bruts. La trace reste disponible dans le journal et dans le fichier.
+- Les messages `QueryException` sont reconstruits avec le SQLSTATE et le SQL à
+  marqueurs `?`, sans les bindings interpolés par Laravel ni le détail du
+  driver : un nom, un email ou un téléphone de requête ne fuit plus par ce
+  chemin.
+- Les clés `name`, `phone` et `address` sont expurgées comme les autres PII,
+  dans le corps, la query, l'URL et les messages.
+- Les marqueurs `[truncated]` sont comptés dans la limite de la colonne : une
+  URL de 1000 caractères ou un fichier de 500 caractères ne fait plus échouer
+  l'insertion et perdre l'événement.
+- Un 500 explicite (`abort(500, ...)`) et un 503 renvoient un message
+  générique ; les 4xx, la validation, l'authentification et les réponses
+  portées par une `HttpResponseException` gardent leur rendu.
+- Une panne de dispatch est absorbée : la réponse reste générique et le
+  fichier de log reçoit les données expurgées (type, message, fichier, ligne,
+  trace, `request_id`) au lieu de les perdre.
+- Le job accepte un lot et l'insère en une requête ; un test vérifie
+  l'insertion groupée et le fait que la requête HTTP ne touche jamais
+  `error_events`.
+
+### Sécurité
+- Revue sécurité #56 : aucun secret réel dans le diff, aucun finding bloquant
+  ou élevé après correction. Tests négatifs : pas de trace ni de détail
+  interne côté client, pas de mot de passe, token, nom, email, téléphone,
+  adresse ou carte dans le journal ni dans le log fichier, purge bornée à
+  90 jours, pas de requête vers `error_events` pendant la réponse.
+- Aucune route n'expose le journal ; la lecture admin reste dépendante de
+  l'authentification admin.
+- Risque résiduel faible et documenté : un nom isolé dans un message
+  d'exception libre n'est pas détectable de façon fiable. Il est borné par
+  l'accès admin futur, la rétention de 90 jours et la reconstruction des
+  messages SQL sans bindings.
+
+### Vérifié
+- `phpunit` : **231 tests, 8 980 assertions**, dont 22 tests d'erreurs.
+- `vendor/bin/pint --test` : 172 fichiers, PASS.
+- `pnpm check:ci:full` et `pnpm check:security` : gate complet vert.
+- `php artisan schedule:list` : `errors:prune` à 04:00, sans chevauchement.
+- Migration `2026_11_25_000001_create_error_events_table` appliquée en local
+  et sur la base de test.
+
+## [Non publié] : Journal d'erreurs (#56)
+
+### Ajouté
+- Table `error_events` : niveau, type et classe de l'exception, message,
+  fichier, ligne, trace tronquée, contexte de requête JSON, utilisateur, URL,
+  `request_id`, empreinte de regroupement et `occurred_at`. Index sur la date,
+  le niveau, le type et l'empreinte avec la date.
+- `App\Observability\ErrorRecorder`, branché sur le handler d'exceptions :
+  seules les exceptions non gérées sont conservées (pas les 4xx, la validation
+  ni l'authentification), avec un contexte HTTP borné.
+- `App\Observability\ErrorSanitizer` : expurgation récursive des clés sensibles
+  et des motifs dans le texte libre (mots de passe, tokens, secrets,
+  `Bearer`/`Basic`, cartes validées par Luhn, emails, téléphones, identifiants
+  d'URL), borne des messages, traces et payloads.
+- Job `WriteErrorEvent` : écriture asynchrone après la réponse, réapplication
+  de l'expurgation, échantillonnage d'une même empreinte (60 s) et absorption
+  des échecs sans boucle de rapports.
+- Commande `errors:prune` : purge par lots au-delà de 90 jours, planifiée
+  chaque jour à 04:00 sans chevauchement. La rétention n'est pas
+  surchargeable en ligne de commande.
+- Modèle `ErrorEvent` en lecture seule pour le futur écran admin.
+- Annexe `docs/annexes/error-events.md`.
+
+### Modifié
+- Une exception non gérée renvoie désormais `INTERNAL_ERROR` (500, message
+  générique) sur l'API, même avec `APP_DEBUG=true` : aucun message, fichier,
+  ligne ni trace de l'exception ne sort vers le client.
+- `ARCHITECTURE.md` §7, `docs/security-checklist.md` §8, l'annexe des codes
+  d'erreur et la matrice OWASP A09 décrivent le journal d'erreurs et ne
+  mentionnent plus Sentry au lancement.
+
+### Sécurité
+- Aucune adresse IP ni user agent dans `error_events` : le `request_id` suffit
+  à recouper l'audit et les logs sans ajouter de PII.
+- Le job réapplique l'expurgation : un dispatch direct ne peut pas écrire un
+  secret. Un payload trop long devient un marqueur de troncature.
+- Le logger fichier par défaut est remplacé pour les exceptions journalisées :
+  il reçoit une entrée `errors.unhandled` expurgée, jamais le message ni la
+  trace bruts. La trace est reconstruite sans arguments d'appel et les
+  messages `QueryException` perdent leurs bindings SQL.
+- Un 500 explicite (`abort(500, ...)`) renvoie aussi un message générique.
+- Les marqueurs de troncature sont comptés dans la limite : une URL de
+  1000 caractères ne fait plus échouer l'insertion et perdre l'événement.
+- Aucune route n'expose le journal. Les erreurs attendues ne sont pas
+  journalisées, et une panne de file ou de base ne modifie jamais la réponse.
+- Tests négatifs : pas de trace côté client, pas de token ni mot de passe dans
+  le payload, pas de nom, email, téléphone ou adresse dans le journal ni dans
+  le log fichier, purge bornée à 90 jours, requête sans insertion synchrone.
+
+### Tests
+- `ErrorJournalTest` : 22 tests (écriture contrôlée, exception HTTP non gérée,
+  réponse générique, expurgation, barrière du job, échantillonnage, rétention,
+  index, planification, absence de route publique, dispatch seul, message
+  binaire, bindings SQL, arguments de trace, URL tronquée, lot groupé, log
+  fichier, 500 explicite, réponse HTTP personnalisée, panne de file).
+- PHPUnit 231/231 vert.
+
 ## [Non publié] : Throttle API et SSR (#54)
 
 ### Ajouté

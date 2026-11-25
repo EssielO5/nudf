@@ -11,3 +11,4 @@
 | 4 | [analytics-events.md](./analytics-events.md) | Ticket #48, spec #45 | Evenements d'analyse, agregats quotidiens et statistiques restaurateur |
 | 5 | [audit-events.md](./audit-events.md) | Ticket #55, spec #45 | Journal d'audit métier append-only, hooks et rétention |
 | 6 | [security-headers.md](./security-headers.md) | ADR-007a, ticket #53 | En-têtes de sécurité web et API, CSP nonce, HSTS, exceptions |
+| 7 | [error-events.md](./error-events.md) | Ticket #56, ADR-021 | Journal d'erreurs expurgé, échantillonnage et rétention de 90 jours |

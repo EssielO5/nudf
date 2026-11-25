@@ -279,6 +279,27 @@ la revue sécurité est bloquante avant fusion.
   de confiance en production. Aucune route n'expose le journal ; les pages
   admin arrivent avec l'authentification admin. Détail :
   `docs/annexes/audit-events.md`.
+- **Journal d'erreurs** : table `error_events` écrite par le service unique
+  `App\Observability\ErrorRecorder`, branché sur le handler d'exceptions.
+  Seules les exceptions non gérées sont conservées (pas les 4xx, la validation
+  ni l'authentification). Chaque événement porte le niveau, le type et la
+  classe de l'exception, le message, le fichier, la ligne, la trace tronquée,
+  le contexte de requête, l'utilisateur, l'URL, le `request_id`, une empreinte
+  de regroupement et `occurred_at`. Les clés sensibles et les motifs de secret
+  dans le texte (mots de passe, tokens, cartes validées par Luhn, emails,
+  téléphones, noms) sont remplacés par `[REDACTED]` ; les messages
+  `QueryException` sont reconstruits sans leurs bindings, la trace est
+  reconstruite sans arguments d'appel et le logger fichier reçoit une entrée
+  `errors.unhandled` expurgée au lieu du message et de la trace bruts. Le job
+  `WriteErrorEvent` réapplique l'expurgation et accepte un lot de lignes
+  inséré en une requête. L'écriture passe par la queue, une même empreinte
+  n'est écrite qu'une fois par fenêtre de 60 s (`errors.sample_seconds`), et
+  tout échec du journal est absorbé sans toucher la réponse. Une exception non
+  gérée renvoie `INTERNAL_ERROR` (500, message générique) même avec
+  `APP_DEBUG=true` : aucune trace ne sort vers le client. Rétention de
+  90 jours, purge `errors:prune` planifiée chaque jour à 04:00 sans
+  chevauchement. Aucune route n'expose le journal ; la lecture admin viendra
+  après l'authentification admin. Détail : `docs/annexes/error-events.md`.
 - **En-têtes** : CSP à nonce par requête, sans `unsafe-inline` sur les
   scripts ; HSTS sur HTTPS ; `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy` et `Permissions-Policy` posés par le middleware web et par
