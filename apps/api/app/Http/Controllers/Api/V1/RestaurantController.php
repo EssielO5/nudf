@@ -27,7 +27,9 @@ class RestaurantController extends Controller
     {
         $geo = $request->hasGeo();
 
-        $base = Restaurant::query()->where('is_active', true);
+        $base = Restaurant::query()
+            ->where('is_active', true)
+            ->where('onboarding_status', 'approved');
 
         if ($geo) {
             $point = sprintf('POINT(%F %F)', (float) $request->input('lng'), (float) $request->input('lat'));
@@ -103,7 +105,7 @@ class RestaurantController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug);
+        $restaurant = $this->findApprovedRestaurantOrFail($slug);
 
         // Compteur dénormalisé (ADR-013) et événement d'analyse (ticket #48)
         // dans une seule requête : le budget de requêtes de la fiche reste
@@ -118,7 +120,7 @@ class RestaurantController extends Controller
 
     public function click(ClickRequest $request, string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug);
+        $restaurant = $this->findApprovedRestaurantOrFail($slug);
 
         $this->analytics->contactClicked($restaurant, $request->string('target')->toString());
 
@@ -127,7 +129,7 @@ class RestaurantController extends Controller
 
     public function menu(Request $request, string $slug): JsonResponse
     {
-        $restaurant = $this->findRestaurantOrFail($slug);
+        $restaurant = $this->findApprovedRestaurantOrFail($slug);
 
         return response()->json([
             'categories' => MenuAssembler::forPublic($restaurant, $request),

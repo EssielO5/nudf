@@ -26,7 +26,9 @@ class RestaurantResource extends JsonResource
             'price_range' => $this->price_range,
             'cover_image' => $this->cover_image,
             'logo' => $this->logo,
-            'opening_hours' => $this->opening_hours,
+            'opening_hours' => $this->opening_hours === []
+                ? (object) []
+                : $this->opening_hours,
             'rating_average' => (float) $this->rating_average,
             'rating_count' => $this->rating_count,
             'views_count' => (int) $this->views_count,

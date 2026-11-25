@@ -32,6 +32,12 @@ final class RestaurantAuditObserver
         'card_variant',
         'menu_variant',
         'is_demo',
+        // Le statut d'onboarding a ses propres événements (ticket #60) :
+        // l'observer générique ne doit pas produire un doublon.
+        'onboarding_status',
+        'onboarding_reason',
+        'onboarding_reviewed_at',
+        'onboarding_reviewed_by',
         'deleted_at',
     ];
 

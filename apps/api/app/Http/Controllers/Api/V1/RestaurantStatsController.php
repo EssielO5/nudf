@@ -31,11 +31,7 @@ class RestaurantStatsController extends Controller
         $restaurant = $this->resolveRestaurant($request, $user);
 
         if (! Gate::forUser($user)->allows('viewStats', $restaurant)) {
-            $this->abortWithErrorCode(
-                'AUTH_FORBIDDEN',
-                'Vous n\'avez pas les droits requis pour cette action.',
-                403,
-            );
+            $this->abortForbidden();
         }
 
         [$from, $to] = $request->range();
@@ -111,11 +107,7 @@ class RestaurantStatsController extends Controller
             ->first();
 
         if ($restaurant === null) {
-            $this->abortWithErrorCode(
-                'AUTH_FORBIDDEN',
-                'Vous n\'avez pas les droits requis pour cette action.',
-                403,
-            );
+            $this->abortForbidden();
         }
 
         return $restaurant;

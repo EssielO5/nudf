@@ -84,6 +84,13 @@ Ces valeurs sont contrôlées par une liste fermée en base. Elles choisissent u
 mise en page côté web et ne changent ni le tri, ni les filtres, ni le contenu
 du menu public.
 
+Depuis #60 (ADR-027), la découverte publique ne rend que les fiches dont
+`onboarding_status = approved` et `is_active = true`. Une fiche `pending`,
+`rejected` ou `suspended` se comporte comme un slug inconnu : `404
+RESTAURANT_NOT_FOUND` sur la fiche et le menu, aucune ligne dans la liste ni
+dans le sitemap. Le lien magique signé reste accessible à son propriétaire
+pour une fiche active, même non approuvée.
+
 Notes lot 1-API (décision propriétaire 2026-09-30, plan Phase 1) : la route dédiée
 `/restaurants/nearby` est **fusionnée** dans `/restaurants` (geo optionnelle) ; le
 menu se lit par `{slug}` (pas `{id}`). Spatie QueryBuilder : params nus traduits en
@@ -197,6 +204,19 @@ absent ou email vide), aucun email n'est envoyé et la commande continue.
 ticket #48 livre les quatre agrégats demandés par la spec (vues, clics,
 commandes, chiffre d'affaires).
 
+### Onboarding (implémenté #60, ADR-027)
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/restaurant/onboarding` | 🏪 | - | `{ restaurant: onboardingRestaurant \| null }` ; `null` tant qu'aucune fiche n'existe ; 403 `AUTH_EMAIL_NOT_VERIFIED` si l'email n'est pas vérifié |
+| POST | `/api/v1/restaurant/onboarding` | 🏪 | `{ name, description?, phone, email?, address, city, cuisine_type, price_range?, lat?, lng? }` | `{ restaurant }` (201) ; la fiche est créée en `pending`, `owner_id` et `slug` posés par le serveur ; 409 `ONBOARDING_ALREADY_SUBMITTED` si le compte possède déjà une fiche ; 422 `VALIDATION_FAILED` (champs serveur `owner_id`, `slug`, `onboarding_status`, `is_active`, `is_verified` interdits) ; `lat` et `lng` vont ensemble |
+
+L'objet `onboardingRestaurant` expose `id`, `name`, `slug`, `description`,
+`phone`, `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
+`is_active`, `onboarding_status` (`pending|approved|rejected|suspended`),
+`onboarding_reason`, `onboarding_reviewed_at`, `created_at` et `updated_at`.
+Il n'expose jamais l'identifiant du compte admin qui a tranché.
+
 ### Commandes
 
 | Méthode | Path | Auth | Corps / Query | Réponse |
@@ -281,11 +301,24 @@ commandes, chiffre d'affaires).
 | POST   | `/api/v1/admin/users/{id}/ban` | 🛡️ | `{ reason }` | `{ user }` ; `email_verified_at = NULL`, `is_active = false` côté restaurant |
 | POST   | `/api/v1/admin/users/{id}/unban` | 🛡️ | - | `{ user }` |
 
-### Restaurants
+### Validation d'onboarding (implémenté #60, ADR-027)
 
 | Méthode | Path | Auth | Query / Corps | Réponse |
 |---|---|---|---|---|
-| GET   | `/api/v1/admin/restaurants` | 🛡️ | `?is_verified=&is_active=&city=&page=&per_page=` | `{ data: [restaurant], meta }` |
+| GET | `/api/v1/admin/restaurants` | 🛡️ | `?onboarding_status=pending\|approved\|rejected\|suspended&city=&q=&page=&per_page=` | `{ data: [adminRestaurant], meta }` ; demandes en attente d'abord, puis refus et suspensions, puis fiches publiées ; `q` cherche dans le nom ; `per_page` 1..100, défaut 15 ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN` pour un client ou un restaurateur, 422 `VALIDATION_FAILED` |
+| POST | `/api/v1/admin/restaurants/{id}/approve` | 🛡️ | - | `{ restaurant }` ; statut `approved`, motif effacé ; 409 `ONBOARDING_ALREADY_APPROVED` si déjà approuvé ; 404 `RESTAURANT_NOT_FOUND` si l'identifiant est inconnu |
+| POST | `/api/v1/admin/restaurants/{id}/reject` | 🛡️ | `{ reason }` (3..500 caractères) | `{ restaurant }` ; statut `rejected`, motif visible par le restaurateur ; réservé à une fiche `pending` ; 409 `ONBOARDING_INVALID_TRANSITION` sinon ; 422 `VALIDATION_FAILED` sans motif |
+| POST | `/api/v1/admin/restaurants/{id}/suspend` | 🛡️ | `{ reason }` (3..500 caractères) | `{ restaurant }` ; statut `suspended`, disparition publique immédiate ; réservé à une fiche `approved` ; 409 `ONBOARDING_INVALID_TRANSITION` sinon ; 422 `VALIDATION_FAILED` sans motif |
+
+L'objet `adminRestaurant` reprend les champs de `onboardingRestaurant`, ajoute
+`is_verified`, `is_demo` et `owner` (`{ id, name, email, phone }`). Le
+téléphone et l'email du responsable servent à vérifier une demande ; ils ne
+sont jamais recopiés dans le journal d'audit.
+
+### Restaurants (compléments à venir)
+
+| Méthode | Path | Auth | Query / Corps | Réponse |
+|---|---|---|---|---|
 | GET   | `/api/v1/admin/restaurants/{id}` | 🛡️ | - | `{ restaurant, owner, stats }` |
 | POST  | `/api/v1/admin/restaurants/{id}/verify` | 🛡️ | - | `{ restaurant }` ; `is_verified = true` |
 | POST  | `/api/v1/admin/restaurants/{id}/unverify` | 🛡️ | `{ reason }` | `{ restaurant }` |

@@ -3,19 +3,15 @@ import {
   OkResponseSchema,
   type AuthSessionResponse,
 } from "@nudf/shared-types";
-import { ApiClientError, apiErrorFrom } from "@/lib/api-error";
-import { API_URL } from "@/lib/api-url";
+import { ApiClientError } from "@/lib/api-error";
+import { sessionWrite } from "@/lib/session-client";
 
 /**
  * Client d'authentification navigateur (ticket #59).
  *
- * Sanctum stateful : le cookie CSRF est obtenu une fois via
- * `/sanctum/csrf-cookie`, puis renvoyé dans `X-XSRF-TOKEN`. Toutes les
- * requêtes portent `credentials: "include"` pour que la session et le cookie
- * CSRF traversent l'origine API (localhost:8000 -> web localhost:3000).
+ * La session et le CSRF sont gérés par `session-client.ts`, partagé avec
+ * l'onboarding et le back-office.
  */
-
-const CSRF_COOKIE = "XSRF-TOKEN";
 
 export interface RegisterPayload {
   name: string;
@@ -23,77 +19,6 @@ export interface RegisterPayload {
   phone: string;
   password: string;
   password_confirmation: string;
-}
-
-function readCookie(name: string): string | null {
-  if (typeof document === "undefined") {
-    return null;
-  }
-
-  const prefix = `${name}=`;
-  const entry = document.cookie
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(prefix));
-
-  if (entry === undefined) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(entry.slice(prefix.length));
-  } catch {
-    return entry.slice(prefix.length);
-  }
-}
-
-async function ensureCsrfCookie(force = false): Promise<void> {
-  if (!force && readCookie(CSRF_COOKIE) !== null) {
-    return;
-  }
-
-  const response = await fetch(`${API_URL}/sanctum/csrf-cookie`, {
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw apiErrorFrom(response, await response.json().catch(() => null));
-  }
-}
-
-async function authFetch(
-  path: string,
-  init: RequestInit,
-  retryOnCsrf = true,
-): Promise<Response> {
-  await ensureCsrfCookie();
-
-  const token = readCookie(CSRF_COOKIE);
-  const response = await fetch(`${API_URL}/api/v1/auth${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      "X-Requested-With": "XMLHttpRequest",
-      ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...(token === null ? {} : { "X-XSRF-TOKEN": token }),
-      ...init.headers,
-    },
-  });
-
-  // Jeton CSRF périmé (session expirée) : on le rafraîchit une seule fois.
-  if (response.status === 419 && retryOnCsrf) {
-    await ensureCsrfCookie(true);
-
-    return authFetch(path, init, false);
-  }
-
-  return response;
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  return response.json().catch(() => null);
 }
 
 /**
@@ -104,17 +29,7 @@ async function authWrite(
   path: string,
   body: Record<string, unknown> | null,
 ): Promise<unknown> {
-  const response = await authFetch(path, {
-    method: "POST",
-    ...(body === null ? {} : { body: JSON.stringify(body) }),
-  });
-  const data = await readJson(response);
-
-  if (!response.ok) {
-    throw apiErrorFrom(response, data);
-  }
-
-  return data;
+  return sessionWrite(`/api/v1/auth${path}`, "POST", body);
 }
 
 async function sessionRequest(

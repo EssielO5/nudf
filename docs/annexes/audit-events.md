@@ -64,6 +64,10 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `menu_verified` | Vérification du menu du jour par lien magique | `restaurant` | `menu_updated_at` avant et après |
 | `dish_availability_toggled` | Bascule de disponibilité par lien magique | `dish` | `is_available` avant et après |
 | `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant | `restaurant` | champs modifiés avant et après |
+| `restaurant_onboarding_submitted` | Soumission d'une fiche par son restaurateur (#60) | `restaurant` | `onboarding_status` (`pending`), nom, ville et cuisine ; contact expurgé |
+| `restaurant_onboarding_approved` | Approbation admin (#60) | `restaurant` | `onboarding_status` avant et après |
+| `restaurant_onboarding_rejected` | Refus admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
+| `restaurant_onboarding_suspended` | Suspension admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
 | `order_created` | Création d'une commande | `order` | `status`, `total`, `currency` |
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
@@ -86,6 +90,12 @@ hors du journal (PII). Un échec de connexion et une demande de
 réinitialisation sont des actions anonymes : ils sont enregistrés avec
 l'acteur `system`, le compte connu restant le sujet. Un compte inconnu n'a
 aucun sujet.
+
+Les événements d'onboarding (ticket #60) suivent la même règle : le téléphone,
+l'email et l'adresse de la fiche sont expurgés par `AuditPayload`, et le texte
+libre du motif de refus ou de suspension n'est pas recopié dans le journal. Le
+payload garde `reason_present` et `reason_length` ; la valeur reste sur
+`restaurants.onboarding_reason`, visible par le restaurateur concerné.
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à

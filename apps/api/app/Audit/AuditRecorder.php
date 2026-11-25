@@ -7,6 +7,7 @@ namespace App\Audit;
 use App\Http\Middleware\AssignRequestId;
 use App\Jobs\WriteAuditEvent;
 use App\Models\Order;
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -226,6 +227,72 @@ final class AuditRecorder
     }
 
     /**
+     * Soumission d'une fiche restaurant par son propriétaire (ticket #60).
+     *
+     * Le payload ne reprend que des champs métier publics : le téléphone,
+     * l'email et l'adresse sont expurgés par `AuditPayload`.
+     */
+    public function restaurantOnboardingSubmitted(Restaurant $restaurant): void
+    {
+        $this->record(
+            AuditEventType::RestaurantOnboardingSubmitted,
+            $restaurant,
+            after: [
+                'onboarding_status' => 'pending',
+                'name' => $restaurant->name,
+                'city' => $restaurant->city,
+                'cuisine_type' => $restaurant->cuisine_type,
+            ],
+        );
+    }
+
+    public function restaurantOnboardingApproved(
+        User $admin,
+        Restaurant $restaurant,
+        string $from,
+    ): void {
+        $this->onboardingDecision(
+            AuditEventType::RestaurantOnboardingApproved,
+            $admin,
+            $restaurant,
+            $from,
+            'approved',
+        );
+    }
+
+    public function restaurantOnboardingRejected(
+        User $admin,
+        Restaurant $restaurant,
+        string $from,
+        string $reason,
+    ): void {
+        $this->onboardingDecision(
+            AuditEventType::RestaurantOnboardingRejected,
+            $admin,
+            $restaurant,
+            $from,
+            'rejected',
+            $reason,
+        );
+    }
+
+    public function restaurantOnboardingSuspended(
+        User $admin,
+        Restaurant $restaurant,
+        string $from,
+        string $reason,
+    ): void {
+        $this->onboardingDecision(
+            AuditEventType::RestaurantOnboardingSuspended,
+            $admin,
+            $restaurant,
+            $from,
+            'suspended',
+            $reason,
+        );
+    }
+
+    /**
      * Hook prêt pour les actions admin (validation, suspension, remboursement).
      *
      * @param  array<string, mixed>  $before
@@ -238,9 +305,7 @@ final class AuditRecorder
         array $before = [],
         array $after = [],
     ): void {
-        if (($admin->role ?? null) !== 'admin') {
-            throw new \InvalidArgumentException('Seul un compte admin peut journaliser une action admin.');
-        }
+        $this->assertAdmin($admin);
 
         $this->record(
             AuditEventType::AdminAction,
@@ -249,6 +314,44 @@ final class AuditRecorder
             ['action' => $action] + $after,
             AuditActor::user($admin),
         );
+    }
+
+    /**
+     * Décision d'onboarding : le motif lui-même n'entre pas dans le journal
+     * (il peut contenir des données personnelles). Le payload garde le statut
+     * avant/après et la présence d'un motif ; la valeur vit sur la fiche.
+     */
+    private function onboardingDecision(
+        AuditEventType $type,
+        User $admin,
+        Restaurant $restaurant,
+        string $from,
+        string $to,
+        ?string $reason = null,
+    ): void {
+        $this->assertAdmin($admin);
+
+        $after = ['onboarding_status' => $to];
+
+        if ($reason !== null) {
+            $after['reason_present'] = true;
+            $after['reason_length'] = mb_strlen($reason);
+        }
+
+        $this->record(
+            $type,
+            $restaurant,
+            ['onboarding_status' => $from],
+            $after,
+            AuditActor::user($admin),
+        );
+    }
+
+    private function assertAdmin(User $user): void
+    {
+        if (! $user->hasRole('admin')) {
+            throw new \InvalidArgumentException('Seul un compte admin peut journaliser une action admin.');
+        }
     }
 
     private function paymentEvent(

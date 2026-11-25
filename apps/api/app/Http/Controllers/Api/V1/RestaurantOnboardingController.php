@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Audit\AuditRecorder;
+use App\Enums\RestaurantOnboardingStatus;
+use App\Http\Controllers\Concerns\AbortsWithErrorCode;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\SubmitRestaurantOnboardingRequest;
+use App\Http\Resources\RestaurantOnboardingResource;
+use App\Models\Restaurant;
+use App\Models\User;
+use App\Support\RestaurantSlug;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Onboarding restaurateur (ticket #60, ADR-027).
+ *
+ * Le restaurant est toujours celui du compte connecté : aucune route ne prend
+ * un identifiant de restaurant, donc aucun IDOR possible. Un compte ne peut
+ * soumettre qu'une fiche (lot 3 : un compte, un restaurant).
+ */
+final class RestaurantOnboardingController extends Controller
+{
+    use AbortsWithErrorCode;
+
+    public function __construct(private readonly AuditRecorder $audit) {}
+
+    public function show(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $restaurant = $user->restaurants()->orderBy('id')->first();
+
+        if ($restaurant !== null && ! Gate::forUser($user)->allows('viewOnboarding', $restaurant)) {
+            $this->abortForbidden();
+        }
+
+        return response()->json([
+            'restaurant' => $restaurant === null
+                ? null
+                : new RestaurantOnboardingResource($restaurant),
+        ]);
+    }
+
+    public function store(SubmitRestaurantOnboardingRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! Gate::forUser($user)->allows('submitOnboarding', Restaurant::class)) {
+            $this->abortForbidden();
+        }
+
+        $data = $request->validated();
+
+        $restaurant = DB::transaction(function () use ($user, $data): Restaurant {
+            // Verrou du compte : deux soumissions simultanées ne peuvent pas
+            // créer deux fiches pour le même restaurateur.
+            User::whereKey($user->getKey())->lockForUpdate()->first();
+
+            if ($user->restaurants()->exists()) {
+                $this->abortWithErrorCode(
+                    'ONBOARDING_ALREADY_SUBMITTED',
+                    'Une fiche restaurant existe déjà pour ce compte.',
+                    409,
+                );
+            }
+
+            $restaurant = new Restaurant([
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'phone' => $data['phone'],
+                'email' => $data['email'] ?? null,
+                'address' => $data['address'],
+                'city' => $data['city'],
+                'country' => 'BJ',
+                'cuisine_type' => $data['cuisine_type'],
+                'price_range' => $data['price_range'] ?? null,
+            ]);
+
+            $restaurant->owner_id = $user->id;
+            $restaurant->slug = RestaurantSlug::fromName($data['name']);
+            $restaurant->is_active = true;
+            $restaurant->is_verified = false;
+            $restaurant->onboarding_status = RestaurantOnboardingStatus::Pending;
+            $restaurant->onboarding_reason = null;
+            $restaurant->save();
+
+            if (isset($data['lat'], $data['lng'])) {
+                DB::statement(
+                    'UPDATE restaurants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?',
+                    [(float) $data['lng'], (float) $data['lat'], $restaurant->id],
+                );
+            }
+
+            return $restaurant;
+        });
+
+        $this->audit->restaurantOnboardingSubmitted($restaurant);
+
+        return response()->json([
+            'restaurant' => new RestaurantOnboardingResource($restaurant->fresh()),
+        ], 201);
+    }
+}

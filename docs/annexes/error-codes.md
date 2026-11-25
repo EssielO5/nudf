@@ -193,6 +193,16 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ---
 
+## ONBOARDING_*
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `ONBOARDING_ALREADY_SUBMITTED` | 409 | Une fiche restaurant existe déjà pour ce compte. | Un compte, une fiche au lot 3 (ADR-027) |
+| `ONBOARDING_ALREADY_APPROVED` | 409 | Ce restaurant est déjà approuvé. | Décision admin idempotente refusée |
+| `ONBOARDING_INVALID_TRANSITION` | 409 | Cette transition d'onboarding n'est pas autorisée. | Refus ou suspension hors état autorisé (ADR-027) |
+
+---
+
 ## RATE_*
 
 | Code | HTTP | Message | Notes |

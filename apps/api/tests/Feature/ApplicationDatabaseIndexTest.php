@@ -55,7 +55,11 @@ class ApplicationDatabaseIndexTest extends TestCase
     {
         $indexes = $this->indexDefinitions();
 
-        foreach (['idx_favorites_restaurant', 'idx_messages_sender'] as $index) {
+        foreach ([
+            'idx_favorites_restaurant',
+            'idx_messages_sender',
+            'idx_restaurants_onboarding_reviewed_by',
+        ] as $index) {
             $this->assertArrayHasKey($index, $indexes, "Index de clé étrangère manquant : {$index}.");
             $this->assertStringContainsString('USING btree', $indexes[$index]);
             $this->assertStringNotContainsString(' WHERE ', $indexes[$index]);

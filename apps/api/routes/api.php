@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
+use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\RestaurantOnboardingController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
 use App\Http\Middleware\RequireJson;
@@ -104,6 +106,13 @@ Route::prefix('v1/restaurant')
     ->group(function (): void {
         Route::get('dashboard/stats', RestaurantStatsController::class)
             ->name('api.v1.restaurant.stats');
+
+        // Onboarding (ticket #60, ADR-027) : la fiche est toujours celle du
+        // compte connecté, aucun identifiant de restaurant dans l'URL.
+        Route::get('onboarding', [RestaurantOnboardingController::class, 'show'])
+            ->name('api.v1.restaurant.onboarding.show');
+        Route::post('onboarding', [RestaurantOnboardingController::class, 'store'])
+            ->name('api.v1.restaurant.onboarding.store');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle
@@ -120,6 +129,20 @@ Route::prefix('v1/admin')
     ->group(function (): void {
         Route::get('dashboard/health', AdminHealthController::class)
             ->name('api.v1.admin.health');
+
+        // Validation admin des restaurants (ticket #60). Les décisions sont
+        // des POST explicites, tracées dans le journal d'audit.
+        Route::get('restaurants', [AdminRestaurantController::class, 'index'])
+            ->name('api.v1.admin.restaurants.index');
+        Route::post('restaurants/{restaurant}/approve', [AdminRestaurantController::class, 'approve'])
+            ->whereNumber('restaurant')
+            ->name('api.v1.admin.restaurants.approve');
+        Route::post('restaurants/{restaurant}/reject', [AdminRestaurantController::class, 'reject'])
+            ->whereNumber('restaurant')
+            ->name('api.v1.admin.restaurants.reject');
+        Route::post('restaurants/{restaurant}/suspend', [AdminRestaurantController::class, 'suspend'])
+            ->whereNumber('restaurant')
+            ->name('api.v1.admin.restaurants.suspend');
     });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

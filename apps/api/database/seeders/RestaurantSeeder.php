@@ -135,6 +135,7 @@ class RestaurantSeeder extends Seeder
                 'is_verified' => $data['verified'],
                 'is_active' => true,
                 'is_demo' => true,
+                'onboarding_status' => 'approved',
                 'card_variant' => self::CARD_VARIANTS[$index % count(self::CARD_VARIANTS)]->value,
                 'menu_variant' => self::MENU_VARIANTS[intdiv($index, count(self::CARD_VARIANTS)) % count(self::MENU_VARIANTS)]->value,
                 'rating_average' => $data['rating'],

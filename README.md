@@ -14,7 +14,9 @@ Marché pilote : Cotonou.
 > **Comptes restaurateur livrés sur `russ_playground` (2026-11-25)** :
 > inscription, vérification d'email, connexion par email ou téléphone,
 > déconnexion, réinitialisation par jeton signé, rôles serveur et ADR-026.
-> Toujours sans déploiement ni merge vers `main`.
+> Onboarding et validation admin livrés (#60) : soumission en attente,
+> approbation, refus motivé et suspension, avec ADR-027. Toujours sans
+> déploiement ni merge vers `main`.
 >
 > **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
 > comptes client et restaurateur, le back-office, le panier, la commande, le

@@ -7,9 +7,10 @@ use App\Models\Restaurant;
 /**
  * Garde-fou partagé des routes qui ciblent un restaurant par slug.
  *
- * Ne renvoie que les restaurants actifs : un slug inconnu comme un
- * restaurant désactivé répondent 404 `RESTAURANT_NOT_FOUND`
- * (tickets #33 A2, catalogue docs/annexes/error-codes.md).
+ * Deux niveaux : une fiche active est accessible à son propriétaire par le
+ * lien magique signé, même avant validation ; les routes publiques exigent en
+ * plus `onboarding_status = approved` (ticket #60, ADR-027). Un slug inconnu,
+ * désactivé ou non approuvé répond 404 `RESTAURANT_NOT_FOUND`.
  *
  * Toute absence renvoie l'enveloppe `RESTAURANT_NOT_FOUND` du catalogue
  * d'erreurs (docs/annexes/error-codes.md), jamais le 404 générique de
@@ -24,6 +25,17 @@ trait ResolvesRestaurant
         $restaurant = Restaurant::where('slug', $slug)->first();
 
         if ($restaurant === null || ! $restaurant->is_active) {
+            $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
+        }
+
+        return $restaurant;
+    }
+
+    protected function findApprovedRestaurantOrFail(string $slug): Restaurant
+    {
+        $restaurant = $this->findRestaurantOrFail($slug);
+
+        if (! $restaurant->isPubliclyVisible()) {
             $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
         }
 

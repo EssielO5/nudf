@@ -89,6 +89,87 @@ export const RestaurantDetailResponseSchema = z.object({
 });
 export type RestaurantDetailResponse = z.infer<typeof RestaurantDetailResponseSchema>;
 
+/**
+ * Onboarding restaurateur (ticket #60, ADR-027). Le statut et le motif sont
+ * privés : ils n'entrent jamais dans le schéma public `RestaurantSchema`.
+ */
+export const RestaurantOnboardingStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "suspended",
+]);
+export type RestaurantOnboardingStatus = z.infer<
+  typeof RestaurantOnboardingStatusSchema
+>;
+
+export const RestaurantOnboardingSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  country: z.string(),
+  cuisine_type: z.string().nullable(),
+  price_range: z.string().nullable(),
+  is_active: z.boolean(),
+  onboarding_status: RestaurantOnboardingStatusSchema,
+  onboarding_reason: z.string().nullable(),
+  onboarding_reviewed_at: z.string().nullable(),
+  created_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+});
+export type RestaurantOnboarding = z.infer<typeof RestaurantOnboardingSchema>;
+
+/** Réponse de `GET /api/v1/restaurant/onboarding` : `null` sans fiche. */
+export const RestaurantOnboardingStateSchema = z.object({
+  restaurant: RestaurantOnboardingSchema.nullable(),
+});
+export type RestaurantOnboardingState = z.infer<
+  typeof RestaurantOnboardingStateSchema
+>;
+
+/** Réponse de `POST /api/v1/restaurant/onboarding`. */
+export const RestaurantOnboardingResponseSchema = z.object({
+  restaurant: RestaurantOnboardingSchema,
+});
+export type RestaurantOnboardingResponse = z.infer<
+  typeof RestaurantOnboardingResponseSchema
+>;
+
+/** Fiche vue par un admin : le propriétaire permet de vérifier la demande. */
+export const AdminRestaurantSchema = RestaurantOnboardingSchema.extend({
+  is_verified: z.boolean(),
+  is_demo: z.boolean(),
+  owner: z
+    .object({
+      id: z.number(),
+      name: z.string(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type AdminRestaurant = z.infer<typeof AdminRestaurantSchema>;
+
+export const AdminRestaurantListResponseSchema = z.object({
+  data: z.array(AdminRestaurantSchema),
+  meta: PaginationMetaSchema,
+});
+export type AdminRestaurantListResponse = z.infer<
+  typeof AdminRestaurantListResponseSchema
+>;
+
+export const AdminRestaurantResponseSchema = z.object({
+  restaurant: AdminRestaurantSchema,
+});
+export type AdminRestaurantResponse = z.infer<
+  typeof AdminRestaurantResponseSchema
+>;
+
 export const CategorySchema = z.object({
   id: z.number(),
   name: z.string(),

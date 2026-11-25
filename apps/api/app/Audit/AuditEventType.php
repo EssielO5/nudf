@@ -16,6 +16,12 @@ enum AuditEventType: string
     case MenuVerified = 'menu_verified';
     case DishAvailabilityToggled = 'dish_availability_toggled';
     case RestaurantUpdated = 'restaurant_updated';
+    // Onboarding restaurateur (ticket #60, ADR-027) : la soumission et chaque
+    // décision admin ont leur propre type, jamais un `admin_action` générique.
+    case RestaurantOnboardingSubmitted = 'restaurant_onboarding_submitted';
+    case RestaurantOnboardingApproved = 'restaurant_onboarding_approved';
+    case RestaurantOnboardingRejected = 'restaurant_onboarding_rejected';
+    case RestaurantOnboardingSuspended = 'restaurant_onboarding_suspended';
     case OrderCreated = 'order_created';
     case OrderStatusChanged = 'order_status_changed';
     case PaymentSucceeded = 'payment_succeeded';

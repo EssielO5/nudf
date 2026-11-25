@@ -15,6 +15,47 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Onboarding restaurateur et validation admin (#60)
+
+### Ajouté
+- Soumission d'une fiche restaurant par un restaurateur vérifié
+  (`POST /api/v1/restaurant/onboarding`) : nom, description, téléphone, email,
+  adresse, ville, cuisine, fourchette de prix et localisation facultative. La
+  fiche est créée en `pending` et n'apparaît pas publiquement.
+- Statut d'onboarding lisible par son propriétaire
+  (`GET /api/v1/restaurant/onboarding`) avec le motif d'un refus ou d'une
+  suspension.
+- Back-office admin : liste filtrable des restaurants
+  (`GET /api/v1/admin/restaurants`) et décisions `approve`, `reject` avec motif
+  et `suspend` avec motif (`POST /api/v1/admin/restaurants/{id}/...`).
+- Pages web : formulaire d'onboarding dans l'espace restaurateur, écran de
+  statut et page `/fr/admin/restaurants` de validation.
+- ADR-027 : `restaurants.onboarding_status` (`pending`, `approved`,
+  `rejected`, `suspended`), motifs et traçabilité de la décision.
+- Migration additive : type ENUM, colonnes de décision, index de visibilité et
+  reprise de toutes les fiches existantes en `approved`.
+- Événements d'audit dédiés : soumission, approbation, refus et suspension.
+  Le texte du motif reste sur la fiche, jamais dans le journal.
+
+### Modifié
+- La découverte publique exige `onboarding_status = approved` et
+  `is_active = true` : liste, fiche, menu, clic et sitemap ; une fiche refusée
+  ou suspendue répond `404 RESTAURANT_NOT_FOUND`.
+- Une fiche sans horaires expose `opening_hours: {}` (objet JSON) au lieu d'un
+  tableau vide, conforme au schéma Zod partagé.
+- Le seed de démonstration et la factory créent des fiches `approved`.
+
+### Sécurité
+- Policy sur la soumission, la lecture du statut et chaque décision admin ;
+  routes admin derrière `role:admin` et `verified`.
+- Aucun identifiant de restaurant dans les routes restaurateur : pas d'IDOR.
+- Tests négatifs 401, 403, 409, 422, isolation entre restaurateurs et
+  transition invalide ; description rendue en texte par React et JSON-LD
+  échappé.
+- `pnpm check:security` et revue sécurité dédiée avant fusion.
+
+---
+
 ## [Non publié] : Revue sécurité de l'authentification (#59)
 
 ### Corrigé

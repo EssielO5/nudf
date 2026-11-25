@@ -116,19 +116,36 @@ export function formatCount(value: number): string {
 }
 
 /**
- * Date de dernière vérification, au jour près à Cotonou : "29 octobre 2026".
- * Une date illisible est rendue vide pour que l'appelant n'invente rien.
+ * Date longue au jour près à Cotonou : "29 octobre 2026". `locale` permet de
+ * réutiliser le même formateur pour les écrans fr et en ; une date nulle ou
+ * illisible est rendue vide pour que l'appelant n'invente rien.
  */
-export function formatVerificationDate(iso: string): string {
+export function formatLongDate(
+  iso: string | null,
+  locale = "fr-FR",
+): string {
+  if (iso === null) {
+    return "";
+  }
+
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return "";
   }
 
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "long",
     timeZone: "Africa/Porto-Novo",
   }).format(date);
+}
+
+/**
+ * Date de dernière vérification, au jour près à Cotonou : "29 octobre 2026".
+ * Conservée pour les écrans existants ; `formatLongDate` couvre les nouveaux
+ * usages (date de soumission, de décision) avec la même règle d'affichage.
+ */
+export function formatVerificationDate(iso: string): string {
+  return formatLongDate(iso);
 }
 
 /** Gamme de prix 1..4 → "●●○○" accessible. */

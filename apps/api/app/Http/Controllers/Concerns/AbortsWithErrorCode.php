@@ -27,4 +27,16 @@ trait AbortsWithErrorCode
             ],
         ], $status));
     }
+
+    /**
+     * Refus d'autorisation uniforme des routes privées (`AUTH_FORBIDDEN`).
+     */
+    protected function abortForbidden(): never
+    {
+        $this->abortWithErrorCode(
+            'AUTH_FORBIDDEN',
+            'Vous n\'avez pas les droits requis pour cette action.',
+            403,
+        );
+    }
 }

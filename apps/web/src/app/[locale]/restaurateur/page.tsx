@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import type { RestaurantOnboarding } from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { getSessionUser } from "@/lib/auth-server";
+import { getMyOnboarding } from "@/lib/onboarding-server";
 import { authMetadata } from "../auth/auth-metadata";
+import { OnboardingForm } from "./onboarding-form";
+import { OnboardingStatus } from "./onboarding-status";
 
 interface RestaurateurPageProps {
   params: Promise<{ locale: string }>;
@@ -21,12 +25,12 @@ export async function generateMetadata({
 }
 
 /**
- * Accueil du compte restaurateur (ticket #59).
+ * Accueil du compte restaurateur (tickets #59, #60).
  *
- * Tant que l'email n'est pas vérifié, l'onboarding est bloqué : seul le
- * renvoi du lien et la déconnexion sont proposés. Une fois vérifié, le compte
- * affiche son état ; les écrans de fiche, horaires et menu arrivent avec les
- * tickets suivants du lot 3.
+ * Tant que l'email n'est pas vérifié, l'onboarding est bloqué. Une fois
+ * vérifié, un restaurateur sans fiche voit le formulaire de soumission ; un
+ * restaurateur avec une fiche voit son statut et le motif d'un refus ou d'une
+ * suspension. Un admin trouve le lien vers la validation des restaurants.
  */
 export default async function RestaurateurPage({
   params,
@@ -39,12 +43,22 @@ export default async function RestaurateurPage({
   }
 
   const t = await getTranslations({ locale, namespace: "Auth" });
+  const restaurantT = await getTranslations({
+    locale,
+    namespace: "Restaurateur",
+  });
   const role =
     user.role === "restaurant"
       ? t("role_restaurant")
       : user.role === "admin"
         ? t("role_admin")
         : t("role_client");
+
+  let onboarding: RestaurantOnboarding | null = null;
+
+  if (user.role === "restaurant" && user.email_verified) {
+    onboarding = await getMyOnboarding();
+  }
 
   return (
     <AuthShell
@@ -54,7 +68,7 @@ export default async function RestaurateurPage({
       footer={<LogoutButton />}
     >
       {user.email_verified ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <dl className="divide-y divide-border border border-border">
             <div className="flex items-baseline justify-between gap-4 p-3">
               <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -85,9 +99,48 @@ export default async function RestaurateurPage({
               <dd className="text-sm font-semibold text-foreground">{role}</dd>
             </div>
           </dl>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t("account_next_step")}
-          </p>
+
+          {user.role === "restaurant" ? (
+            onboarding === null ? (
+              <section aria-labelledby="onboarding-form-title">
+                <h2
+                  id="onboarding-form-title"
+                  className="font-display text-2xl font-bold text-foreground"
+                >
+                  {restaurantT("onboarding_title")}
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  {restaurantT("onboarding_intro")}
+                </p>
+                <div className="mt-4">
+                  <OnboardingForm
+                    defaultPhone={user.phone ?? ""}
+                    defaultEmail={user.email}
+                  />
+                </div>
+              </section>
+            ) : (
+              <section aria-labelledby="onboarding-status-title">
+                <h2
+                  id="onboarding-status-title"
+                  className="mb-3 font-display text-2xl font-bold text-foreground"
+                >
+                  {restaurantT("onboarding_title")}
+                </h2>
+                <OnboardingStatus locale={locale} restaurant={onboarding} />
+              </section>
+            )
+          ) : null}
+
+          {user.role === "admin" ? (
+            <Link
+              href={`/${locale}/admin/restaurants`}
+              className="inline-flex min-h-11 items-center border border-primary bg-primary px-4 font-semibold text-primary-foreground"
+            >
+              {t("admin_link")}
+            </Link>
+          ) : null}
+
           <Link
             href={`/${locale}`}
             className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"

@@ -22,7 +22,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
-| `api` | 60 req/min par utilisateur authentifié | lecture privée | `GET /api/v1/restaurant/dashboard/stats` |
+| `api` | 60 req/min par utilisateur authentifié | lecture et écriture privées | `GET /api/v1/restaurant/dashboard/stats`, `/api/v1/restaurant/onboarding`, `/api/v1/admin/restaurants` et les décisions admin |
 | `public-reads` avec clé SSR | 300 req/min par visiteur (IP transmise par Next) + 6000 req/min global | lectures SSR de confiance | mêmes lectures publiques, sans consommer le quota public de 300 |
 
 Le compteur est partagé par toutes les routes d'un même limiteur : 300
