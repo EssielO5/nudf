@@ -43,23 +43,52 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Le job accepte un lot et l'insère en une requête ; un test vérifie
   l'insertion groupée et le fait que la requête HTTP ne touche jamais
   `error_events`.
+- La revue sécurité a trouvé et corrigé la persistance de la géolocalisation :
+  `lat`, `lng`, `latitude`, `longitude`, `location`, `geo`, `position` et
+  `coordinates` sont expurgés dans la query, le corps, l'URL et le texte
+  libre. Les coordonnées nues (`6.3654,2.4183`) le sont aussi. ADR-002 §2.6 et
+  ADR-007 §4 sont de nouveau respectés.
+- Les libellés PII en texte libre capturent désormais plusieurs mots : `name`,
+  `firstname`, `lastname`, `address`, `password`, `phone` ou `mobile` ne
+  laissent plus la fin de la valeur après le premier espace. Les numéros
+  locaux béninois à 10 chiffres sont couverts.
+- `pin`, `pan`, `security_code`, `account_number` et les alias de secrets sont
+  expurgés dans le contexte structuré ; les clés courtes (`lat`, `lng`, `pin`,
+  `pan`, `tel`) utilisent des frontières pour ne pas expurger `template`,
+  `latest` ou `company`.
+- Le contexte est plafonné par `errors.max_context_bytes` et par un budget
+  global de nœuds (`PayloadBudget`) : un corps imbriqué ne fait plus payer un
+  parcours non borné sur le chemin d'erreur.
+- Le canal `errors` dédié écrit `errors-*.log` en rotation quotidienne, avec
+  `LOG_ERROR_DAYS` plafonné à 90 jours ; le canal global `single` ne reçoit plus
+  les traces du journal.
+- Le job assainit aussi `level`, `type`, `exception`, `request_id` et
+  `fingerprint` ; un dispatch direct ne peut plus y écrire un secret.
+- La garde de récursion et les erreurs SQL sur `error_events` renvoient `false`
+  au lieu de laisser le logger brut recopier une exception et ses bindings.
+- Un 500 explicite (`abort(500, ...)`) est journalisé ; une
+  `HttpResponseException` reste une réponse construite, rendue par le routeur
+  avant le handler, et n'est pas journalisée.
 
 ### Sécurité
-- Revue sécurité #56 : aucun secret réel dans le diff, aucun finding bloquant
-  ou élevé après correction. Tests négatifs : pas de trace ni de détail
-  interne côté client, pas de mot de passe, token, nom, email, téléphone,
-  adresse ou carte dans le journal ni dans le log fichier, purge bornée à
-  90 jours, pas de requête vers `error_events` pendant la réponse.
-- Aucune route n'expose le journal ; la lecture admin reste dépendante de
-  l'authentification admin.
-- Risque résiduel faible et documenté : un nom isolé dans un message
-  d'exception libre n'est pas détectable de façon fiable. Il est borné par
-  l'accès admin futur, la rétention de 90 jours et la reconstruction des
-  messages SQL sans bindings.
+- Revue sécurité #56 : la première passe avait trouvé un finding **bloquant**
+  (géolocalisation persistée, ADR-002/ADR-007) et un **élevé** (PII et secrets
+  en texte libre partiellement expurgés). Les deux sont corrigés et couverts
+  par des tests négatifs dédiés. Aucun secret réel dans le diff.
+- Tests négatifs : pas de trace ni de détail interne côté client, pas de mot
+  de passe, token, PIN, nom, email, téléphone, adresse ou géolocalisation dans
+  le journal ni dans le log fichier, purge bornée à 90 jours, pas de requête
+  vers `error_events` pendant la réponse, 401/403/404/422/429 non journalisés.
+- Aucune route n'expose le journal ; la lecture admin, le test XSS stocké et la
+  minimisation du contexte commande/paiement sont suivis dans l'issue #58.
+- Risque résiduel documenté : un nom isolé dans un message d'exception libre
+  n'est pas détectable de façon fiable, et les champs libres de requête (`q`,
+  `city`, futurs `notes`) doivent être limités avant le lot commande/paiement.
 
 ### Vérifié
-- `phpunit` : **231 tests, 8 980 assertions**, dont 22 tests d'erreurs.
-- `vendor/bin/pint --test` : 172 fichiers, PASS.
+- `phpunit` : **249 tests, 9 088 assertions**, dont 33 tests `ErrorJournalTest`
+  et 7 tests `ErrorSanitizerTest`.
+- `vendor/bin/pint --test` : 174 fichiers, PASS.
 - `pnpm check:ci:full` et `pnpm check:security` : gate complet vert.
 - `php artisan schedule:list` : `errors:prune` à 04:00, sans chevauchement.
 - Migration `2026_11_25_000001_create_error_events_table` appliquée en local
@@ -101,11 +130,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   à recouper l'audit et les logs sans ajouter de PII.
 - Le job réapplique l'expurgation : un dispatch direct ne peut pas écrire un
   secret. Un payload trop long devient un marqueur de troncature.
-- Le logger fichier par défaut est remplacé pour les exceptions journalisées :
-  il reçoit une entrée `errors.unhandled` expurgée, jamais le message ni la
-  trace bruts. La trace est reconstruite sans arguments d'appel et les
-  messages `QueryException` perdent leurs bindings SQL.
-- Un 500 explicite (`abort(500, ...)`) renvoie aussi un message générique.
+- Le canal `errors` dédié reçoit une entrée `errors.unhandled` expurgée, jamais
+  le message ni la trace bruts, avec rotation à 90 jours. La trace est
+  reconstruite sans arguments d'appel et les messages `QueryException` perdent
+  leurs bindings SQL.
+- Un 500 explicite (`abort(500, ...)`) renvoie aussi un message générique et
+  est journalisé.
 - Les marqueurs de troncature sont comptés dans la limite : une URL de
   1000 caractères ne fait plus échouer l'insertion et perdre l'événement.
 - Aucune route n'expose le journal. Les erreurs attendues ne sont pas
@@ -113,14 +143,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Tests négatifs : pas de trace côté client, pas de token ni mot de passe dans
   le payload, pas de nom, email, téléphone ou adresse dans le journal ni dans
   le log fichier, purge bornée à 90 jours, requête sans insertion synchrone.
+  La revue sécurité ci-dessus ajoute la géolocalisation, les alias de secrets
+  et les PII en texte libre.
 
 ### Tests
-- `ErrorJournalTest` : 22 tests (écriture contrôlée, exception HTTP non gérée,
-  réponse générique, expurgation, barrière du job, échantillonnage, rétention,
-  index, planification, absence de route publique, dispatch seul, message
-  binaire, bindings SQL, arguments de trace, URL tronquée, lot groupé, log
-  fichier, 500 explicite, réponse HTTP personnalisée, panne de file).
-- PHPUnit 231/231 vert.
+- `ErrorJournalTest` : 22 tests à la livraison initiale (écriture contrôlée,
+  exception HTTP non gérée, réponse générique, expurgation, barrière du job,
+  échantillonnage, rétention, index, planification, absence de route publique,
+  dispatch seul, message binaire, bindings SQL, arguments de trace, URL
+  tronquée, lot groupé, log fichier, 500 explicite, réponse HTTP personnalisée,
+  panne de file), puis 33 après la revue sécurité.
+- PHPUnit 231/231 vert à la livraison initiale, 249/249 après la revue.
 
 ## [Non publié] : Throttle API et SSR (#54)
 

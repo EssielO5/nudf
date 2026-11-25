@@ -286,11 +286,14 @@ la revue sécurité est bloquante avant fusion.
   classe de l'exception, le message, le fichier, la ligne, la trace tronquée,
   le contexte de requête, l'utilisateur, l'URL, le `request_id`, une empreinte
   de regroupement et `occurred_at`. Les clés sensibles et les motifs de secret
-  dans le texte (mots de passe, tokens, cartes validées par Luhn, emails,
-  téléphones, noms) sont remplacés par `[REDACTED]` ; les messages
-  `QueryException` sont reconstruits sans leurs bindings, la trace est
-  reconstruite sans arguments d'appel et le logger fichier reçoit une entrée
-  `errors.unhandled` expurgée au lieu du message et de la trace bruts. Le job
+  dans le texte (mots de passe, tokens, PIN, cartes validées par Luhn, emails,
+  téléphones, noms, adresses, `lat`/`lng`/`location`) sont remplacés par
+  `[REDACTED]` ; les coordonnées ne sont jamais persistées (ADR-002, ADR-007
+  §4). Les messages `QueryException` sont reconstruits sans leurs bindings, la
+  trace est reconstruite sans arguments d'appel, le corps de requête est
+  plafonné par `errors.max_context_bytes` et le parcours du contexte par un
+  budget global de nœuds. La copie fichier passe par le canal `errors` dédié,
+  en rotation quotidienne et plafonné à 90 jours comme la table. Le job
   `WriteErrorEvent` réapplique l'expurgation et accepte un lot de lignes
   inséré en une requête. L'écriture passe par la queue, une même empreinte
   n'est écrite qu'une fois par fenêtre de 60 s (`errors.sample_seconds`), et
@@ -298,8 +301,9 @@ la revue sécurité est bloquante avant fusion.
   gérée renvoie `INTERNAL_ERROR` (500, message générique) même avec
   `APP_DEBUG=true` : aucune trace ne sort vers le client. Rétention de
   90 jours, purge `errors:prune` planifiée chaque jour à 04:00 sans
-  chevauchement. Aucune route n'expose le journal ; la lecture admin viendra
-  après l'authentification admin. Détail : `docs/annexes/error-events.md`.
+  chevauchement. Aucune route n'expose le journal ; la lecture admin, le test
+  XSS stocké et la minimisation du contexte commande/paiement sont suivis dans
+  l'issue #58. Détail : `docs/annexes/error-events.md`.
 - **En-têtes** : CSP à nonce par requête, sans `unsafe-inline` sur les
   scripts ; HSTS sur HTTPS ; `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy` et `Permissions-Policy` posés par le middleware web et par

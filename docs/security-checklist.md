@@ -113,9 +113,9 @@
 
 - [ ] Minimisation : seulement les données nécessaires.
 - [ ] Pas de PII dans les logs, les traces ou les messages d'erreur.
-- [ ] Le journal d'erreurs est expurgé (mots de passe, tokens, secrets,
-      cartes, emails, téléphones), tronqué et purgé après 90 jours ; aucune
-      trace n'est renvoyée au client.
+- [ ] Le journal d'erreurs est expurgé (mots de passe, tokens, secrets, PIN,
+      cartes, emails, téléphones, noms, adresses, `lat`/`lng`/`location`),
+      tronqué et purgé après 90 jours ; aucune trace n'est renvoyée au client.
 - [ ] Téléphone et email masqués dans les écrans admin si non nécessaires.
 - [ ] Rétention définie et purge planifiée.
 - [ ] Accès aux données limité par rôle.

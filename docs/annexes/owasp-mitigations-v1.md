@@ -145,8 +145,9 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 
 **Mitigations actives :**
 - **Journal d'audit métier** `audit_events` append-only, rétention de 12 mois. - ADR-021, annexe 5
-- **Journal d'erreurs** `error_events` expurgé, rétention de 90 jours : niveau, type, message, fichier, ligne, trace tronquée, `request_id`, utilisateur et URL. - ADR-021, annexe 7
-- **Aucun log** ne contient de mot de passe, token, secret, donnée carte ou `Authorization` ; les motifs sensibles sont masqués dans le texte libre. - ADR-007a §5, ADR-021 §8
+- **Journal d'erreurs** `error_events` expurgé, rétention de 90 jours : niveau, type, message, fichier, ligne, trace tronquée, `request_id`, utilisateur et URL ; corps de requête plafonné et budget de parcours. - ADR-021, annexe 7
+- **Aucun log** ne contient de mot de passe, token, secret, PIN, donnée carte, `Authorization`, nom, adresse, email, téléphone ou géolocalisation (`lat`, `lng`, `location`) pour les champs et libellés connus ; les motifs sensibles sont masqués dans le texte libre. Un nom isolé dans un message libre reste un risque résiduel documenté. - ADR-002 §2.6, ADR-007 §4, ADR-007a §5, ADR-021 §8
+- **Copie fichier** du journal d'erreurs sur le canal `errors` dédié, rotation quotidienne plafonnée à 90 jours (`LOG_ERROR_DAYS`) ; le canal global ne reçoit plus ces traces. - ADR-021, annexe 7
 - **Réponse générique** sur exception non gérée : `INTERNAL_ERROR`, jamais de trace ni de chemin serveur. - Annexe 2
 - **Health endpoint admin** : `/api/v1/admin/dashboard/health` vérifie DB / Redis / Pusher / FedaPay (ticket admin à venir). - Annexe 2 §6
 - **Uptime** `/up` et supervision gratuite ; aucun service payant au lancement. - ADR-021 §6
