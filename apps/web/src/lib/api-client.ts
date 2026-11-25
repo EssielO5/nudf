@@ -18,8 +18,44 @@ export type QueryParams = Record<string, string | number | undefined>;
 /** En-tête de la clé de service SSR, partagé avec l'API (ticket #54). */
 const SSR_SERVICE_KEY_HEADER = "X-NuDF-SSR-Key";
 
+/** IP visiteuse transmise à l'API pour le quota SSR par visiteur (#54). */
+const SSR_CLIENT_IP_HEADER = "X-NuDF-Client-IP";
+
 /**
- * Clé de service des lectures SSR, jamais exposée au navigateur.
+ * Première IP du proxy Next, utilisée pour le quota SSR par visiteur.
+ *
+ * `X-Real-IP` est préféré quand le proxy le pose ; sinon la première entrée de
+ * `X-Forwarded-For` est le client d'origine. L'API valide le format et ne
+ * l'utilise qu'après la clé de service. Le proxy de déploiement doit écraser
+ * ces en-têtes entrants pour qu'un client ne puisse pas les falsifier.
+ */
+export function visitorIpFromHeaders(headers: {
+  get(name: string): string | null;
+}): string | undefined {
+  const realIp = headers.get("x-real-ip")?.trim();
+
+  if (realIp !== undefined && realIp !== "") {
+    return realIp;
+  }
+
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+
+  return forwarded === undefined || forwarded === "" ? undefined : forwarded;
+}
+
+/** IP du visiteur dans le rendu serveur ; absente hors requête Next. */
+async function visitorIp(): Promise<string | undefined> {
+  try {
+    const { headers } = await import("next/headers");
+
+    return visitorIpFromHeaders(await headers());
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * En-têtes serveur à serveur : clé de service et IP visiteuse.
  *
  * `API_SERVICE_KEY` n'est pas préfixée `NEXT_PUBLIC_` : Next ne l'inline pas
  * dans le bundle client. Le garde `window` ajoute une seconde barrière : même
@@ -27,16 +63,27 @@ const SSR_SERVICE_KEY_HEADER = "X-NuDF-SSR-Key";
  * jamais la clé. Les écritures publiques (clic de contact) n'utilisent pas ce
  * client et ne peuvent donc pas la réutiliser.
  */
-function ssrServiceKeyHeaders(): Record<string, string> {
+async function ssrServiceHeaders(): Promise<Record<string, string>> {
   if (typeof window !== "undefined") {
     return {};
   }
 
-  const key = process.env.API_SERVICE_KEY;
+  const key = process.env.API_SERVICE_KEY?.trim();
 
-  return key === undefined || key.length === 0
-    ? {}
-    : { [SSR_SERVICE_KEY_HEADER]: key };
+  if (key === undefined || key.length === 0) {
+    return {};
+  }
+
+  const headers: Record<string, string> = {
+    [SSR_SERVICE_KEY_HEADER]: key,
+  };
+  const clientIp = await visitorIp();
+
+  if (clientIp !== undefined) {
+    headers[SSR_CLIENT_IP_HEADER] = clientIp;
+  }
+
+  return headers;
 }
 
 /**
@@ -95,7 +142,7 @@ export async function apiGet(
   const response = await fetch(url, {
     headers: {
       Accept: "application/json",
-      ...ssrServiceKeyHeaders(),
+      ...(await ssrServiceHeaders()),
     },
   });
   const data: unknown = await response.json().catch(() => null);

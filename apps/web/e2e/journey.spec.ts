@@ -121,9 +121,11 @@ test("parcours complet : accueil → géoloc → liste → fiche → menu", asyn
     page.getByRole("link", { name: "+2290000000001" }).click(),
   ]);
   expect(clickRequest.postDataJSON()).toEqual({ target: "phone" });
-  // Le navigateur ne doit jamais réutiliser la clé de service SSR (#54) :
-  // seuls les appels serveur à serveur la portent.
+  // Le navigateur ne doit jamais réutiliser la clé de service SSR ni
+  // l'en-tête d'IP visiteuse (#54) : seuls les appels serveur à serveur les
+  // portent.
   expect(clickRequest.headers()["x-nudf-ssr-key"]).toBeUndefined();
+  expect(clickRequest.headers()["x-nudf-client-ip"]).toBeUndefined();
   const clickResponse = await clickRequest.response();
   expect(clickResponse?.status()).toBe(200);
 
