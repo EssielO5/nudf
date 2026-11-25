@@ -223,6 +223,25 @@ class RestaurateurMagicLinkTest extends TestCase
             ->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 
+    /**
+     * Le throttle des écritures signées s'exécute après la validation de la
+     * signature : une rafale de requêtes invalides ne doit pas épuiser le
+     * quota du restaurateur.
+     */
+    public function test_invalid_signature_does_not_consume_magic_link_write_quota(): void
+    {
+        $valid = $this->path(URL::signedRoute('api.v1.r.verify', [
+            'restaurant' => self::SLUG,
+        ], now()->addDay()));
+        $invalid = $valid.'&signature=invalide';
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->postJson($invalid)->assertForbidden();
+        }
+
+        $this->postJson($valid)->assertOk();
+    }
+
     public function test_restaurateur_routes_return_not_found_for_inactive_restaurant(): void
     {
         $restaurantId = (int) Restaurant::where('slug', self::SLUG)->value('id');

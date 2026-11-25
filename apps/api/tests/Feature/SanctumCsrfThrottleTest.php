@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\RateLimiting\RateLimitCounter;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
@@ -29,5 +31,28 @@ class SanctumCsrfThrottleTest extends TestCase
             ->assertHeader('X-RateLimit-Reset')
             ->assertHeader('Retry-After')
             ->assertHeaderMissing('Set-Cookie');
+
+        $this->assertSame(1, RateLimitCounter::count('sanctum-csrf'));
+        $this->assertSame(0, RateLimitCounter::count('auth'));
+    }
+
+    /**
+     * Le cookie CSRF ne doit pas consommer le budget de connexion : sinon un
+     * site tiers peut verrouiller la connexion d'une IP avec de simples GET.
+     */
+    public function test_csrf_cookie_does_not_consume_the_login_quota(): void
+    {
+        Route::middleware('throttle:auth')->post(
+            '/api/v1/auth/test-login',
+            fn () => response()->json(['ok' => true]),
+        );
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->get('/sanctum/csrf-cookie')->assertNoContent();
+        }
+
+        $this->postJson('/api/v1/auth/test-login')
+            ->assertOk()
+            ->assertHeader('X-RateLimit-Limit', '10');
     }
 }

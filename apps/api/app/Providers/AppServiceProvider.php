@@ -46,34 +46,67 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Définit les limiteurs de débit utilisés dans routes/api.php (#54).
      *
-     * - `public-reads`  : 300 req/min/IP, liste, fiche, menu et lien magique.
-     *   Une clé de service valide (SSR Next) ne consomme pas ce budget et
-     *   dispose d'un plafond séparé de 6000 req/min (anti-abus).
-     * - `public-writes` : 60 req/min/IP, clic public et actions du lien magique.
-     *   La clé de service n'y donne aucun droit.
-     * - `auth`          : 10 req/min/IP (ADR-007a, protection brute-force).
-     * - `api`           : 60 req/min par utilisateur authentifié (ou IP).
+     * - `public-reads`     : 300 req/min/IP, liste, fiche, menu et lien magique.
+     *   Une clé de service valide (SSR Next) ne consomme pas ce budget ; elle
+     *   obtient 300 req/min par visiteur (IP transmise par Next) et un plafond
+     *   global anti-abus de 6000 req/min. Sans IP visiteur valide, seul le
+     *   plafond global s'applique.
+     * - `public-clicks`    : 60 req/min/IP pour le clic public.
+     * - `magic-link-writes`: 60 req/min par restaurant signé, après validation
+     *   de la signature : une rafale invalide ne consomme pas le quota.
+     * - `sanctum-csrf`     : 10 req/min/IP pour `/sanctum/csrf-cookie`, séparé
+     *   du budget de connexion.
+     * - `auth`             : 10 req/min/IP (ADR-007a, protection brute-force).
+     * - `api`              : 60 req/min par utilisateur authentifié (ou IP).
      *
      * Chaque route porte explicitement son limiteur : `throttleApi()` n'est
      * plus appelé, car il plafonnait toutes les lectures à 60. Le test
-     * `ApiRoutesThrottleTest` refuse une route API sans throttle.
+     * `ApiRoutesThrottleTest` refuse une route API sans limiteur déclaré et
+     * vérifie que le limiteur nommé existe.
      */
     private function configureRateLimiting(): void
     {
         RateLimiter::for('public-reads', function (Request $request) {
             if (SsrServiceKey::matches($request)) {
-                // Plafond anti-abus, pas un budget produit : une clé fuie ne
-                // doit pas ouvrir un débit illimité sur les lectures.
-                return Limit::perMinute(
-                    max(1, (int) config('services.ssr.per_minute', 6000)),
-                )->by('ssr');
+                $limits = [
+                    // Plafond anti-abus, pas un budget produit : une clé fuie
+                    // ne doit pas ouvrir un débit illimité sur les lectures.
+                    Limit::perMinute(
+                        max(1, (int) config('services.ssr.per_minute', 6000)),
+                    )->by('ssr-global'),
+                ];
+
+                $clientIp = SsrServiceKey::clientIp($request);
+
+                if ($clientIp !== null) {
+                    // Une IP visiteuse ne peut pas épuiser le budget des
+                    // autres visiteurs ; le plafond global reste partagé.
+                    $limits[] = Limit::perMinute(
+                        max(1, (int) config('services.ssr.per_client_per_minute', 300)),
+                    )->by('ssr-client:'.$clientIp);
+                }
+
+                return $limits;
             }
 
             return Limit::perMinute(300)->by($request->ip());
         });
 
-        RateLimiter::for('public-writes', function (Request $request) {
+        RateLimiter::for('public-clicks', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
+        });
+
+        RateLimiter::for('magic-link-writes', function (Request $request) {
+            $restaurant = $request->route('restaurant');
+            $key = is_string($restaurant) && $restaurant !== ''
+                ? 'magic-link:'.$restaurant
+                : $request->ip();
+
+            return Limit::perMinute(60)->by($key);
+        });
+
+        RateLimiter::for('sanctum-csrf', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
         });
 
         RateLimiter::for('auth', function (Request $request) {

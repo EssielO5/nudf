@@ -37,7 +37,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Proxies de confiance (ticket #55) : sans liste explicite, l'IP
         // d'audit serait celle du proxy de déploiement. Vide par défaut.
-        $trustedProxies = TrustedProxies::fromString((string) env('TRUSTED_PROXIES', ''));
+        // En production, une valeur vide est refusée : elle rendrait tous les
+        // quotas par IP globaux. `direct` déclare explicitement l'absence de
+        // proxy (API exposée directement).
+        $trustedProxiesValue = (string) env('TRUSTED_PROXIES', '');
+
+        if (env('APP_ENV') === 'production' && ! TrustedProxies::isConfigured($trustedProxiesValue)) {
+            throw new RuntimeException(
+                'TRUSTED_PROXIES doit lister le proxy de déploiement ou valoir "direct" en production.',
+            );
+        }
+
+        $trustedProxies = TrustedProxies::fromString($trustedProxiesValue);
 
         if ($trustedProxies !== []) {
             $middleware->trustProxies(at: $trustedProxies);
@@ -72,11 +83,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // de même (cf. ADR-007a §Authentification SPA).
         // ─────────────────────────────────────────────────────────────
         // Throttle API (#54, OWASP A07) : chaque route porte explicitement
-        // `throttle:public-reads` (300 req/min), `throttle:public-writes`
-        // (60 req/min), `throttle:auth` (10 req/min) ou `throttle:api`
-        // (60 req/min authentifié). `throttleApi()` n'est plus appelé, car il
-        // imposait 60 à toutes les lectures, y compris le rendu SSR.
-        // `ApiRoutesThrottleTest` refuse une route API sans limiteur.
+        // `throttle:public-reads` (300 req/min), `throttle:public-clicks` (60),
+        // un limiteur `magic-link-writes` après signature, `sanctum-csrf` (10)
+        // ou `throttle:auth` (10) et `throttle:api` (60 authentifié).
+        // `throttleApi()` n'est plus appelé, car il imposait 60 à toutes les
+        // lectures, y compris le rendu SSR. `ApiRoutesThrottleTest` refuse une
+        // route API sans limiteur nommé et vérifie qu'il existe.
         // ─────────────────────────────────────────────────────────────
 
         // Cache HTTP (#54) : `no-store, private` par défaut, `public` pour les

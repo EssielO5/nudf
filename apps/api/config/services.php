@@ -40,12 +40,16 @@ return [
     | contournement du quota public ; une valeur de moins de 32 caractères est
     | traitée comme vide (cf. App\RateLimiting\SsrServiceKey). La même valeur
     | est posée côté web dans `API_SERVICE_KEY`, jamais préfixée
-    | NEXT_PUBLIC_. `per_minute` est un plafond anti-abus, pas un budget
-    | produit : il reste très au-dessus d'un rendu SSR légitime.
+    | NEXT_PUBLIC_. `per_minute` est un plafond global anti-abus, pas un
+    | budget produit ; `per_client_per_minute` borne chaque visiteur dont
+    | l'IP est transmise par Next. `allowed_ips` restreint facultativement la
+    | source de la clé (IP ou CIDR du serveur Next).
     */
     'ssr' => [
         'key' => env('SSR_SERVICE_KEY'),
         'per_minute' => 6000,
+        'per_client_per_minute' => 300,
+        'allowed_ips' => env('SSR_ALLOWED_IPS'),
     ],
 
 ];

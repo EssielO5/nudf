@@ -49,11 +49,24 @@ final class TrustedProxies
             $prefix = (int) $matches[2];
             $maxPrefix = str_contains($matches[1], ':') ? 128 : 32;
 
-            if ($prefix <= $maxPrefix) {
+            // Un /0 ferait confiance à tout client : X-Forwarded-For devient
+            // falsifiable et les quotas par IP perdent tout sens.
+            if ($prefix > 0 && $prefix <= $maxPrefix) {
                 $proxies[] = $entry;
             }
         }
 
         return $proxies;
+    }
+
+    /**
+     * Une configuration de production doit soit lister un proxy, soit dire
+     * explicitement `direct` quand l'API est exposée sans proxy.
+     */
+    public static function isConfigured(?string $value): bool
+    {
+        $value = trim((string) $value);
+
+        return $value !== '' && (strtolower($value) === 'direct' || self::fromString($value) !== []);
     }
 }

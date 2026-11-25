@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\RateLimiting\RateLimitCounter;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Tests\Concerns\ExhaustsPublicReadQuota;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
@@ -74,7 +76,36 @@ class RestaurantRateLimitTest extends TestCase
             ->assertHeader('X-RateLimit-Remaining', '0')
             ->assertHeader('Retry-After');
 
-        $this->assertSame(1, RateLimitCounter::count('public-writes'));
+        $this->assertSame(1, RateLimitCounter::count('public-clicks'));
+
+        // Le clic public et les écritures du lien magique ont des budgets
+        // distincts : épuiser le clic ne bloque pas une vérification signée.
+        $verifyUrl = URL::signedRoute('api.v1.r.verify', [
+            'restaurant' => 'le-palais-beninois',
+        ], now()->addDay());
+
+        $this->postJson($verifyUrl)->assertOk();
+    }
+
+    /**
+     * Un formulaire cross-site ne doit pas pouvoir gonfler les clics ni
+     * consommer un budget d'écriture : le contrat public est JSON.
+     */
+    public function test_form_encoded_click_is_rejected_before_analytics(): void
+    {
+        $before = (int) DB::table('restaurants')
+            ->where('slug', 'le-palais-beninois')
+            ->value('clicks_count');
+
+        $this->post('/api/v1/restaurants/le-palais-beninois/click', [
+            'target' => 'phone',
+        ])->assertStatus(415);
+
+        $after = (int) DB::table('restaurants')
+            ->where('slug', 'le-palais-beninois')
+            ->value('clicks_count');
+
+        $this->assertSame($before, $after);
     }
 
     /**

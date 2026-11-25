@@ -34,9 +34,17 @@ class ApiCacheControlTest extends TestCase
 
     public function test_public_list_is_publicly_cacheable(): void
     {
-        $this->getJson('/api/v1/restaurants?per_page=1')
+        $response = $this->getJson('/api/v1/restaurants?per_page=1');
+
+        $response
             ->assertOk()
             ->assertHeader('Cache-Control', ApiCacheControl::PUBLIC_CACHE);
+
+        $vary = (string) $response->headers->get('Vary');
+
+        $this->assertStringContainsString('Cookie', $vary);
+        $this->assertStringContainsString('Authorization', $vary);
+        $this->assertStringContainsString('Origin', $vary);
     }
 
     public function test_public_menu_is_publicly_cacheable(): void

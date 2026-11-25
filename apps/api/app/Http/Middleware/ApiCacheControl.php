@@ -21,7 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  * (`lat`, `lng`, `radius`, jamais persistée par ADR-002) ou le filtre de
  * fraîcheur `fresh=1` n'est jamais publique : coordonnées, session et
  * fraîcheur ne doivent pas entrer dans un cache partagé. Même règle si sa
- * route est dans la liste.
+ * route est dans la liste. Les réponses publiques reçoivent en plus
+ * `Vary: Cookie, Authorization` pour que la décision d'origine ne soit pas
+ * contournée par un cache partagé.
  */
 final class ApiCacheControl
 {
@@ -56,6 +58,21 @@ final class ApiCacheControl
             'Cache-Control',
             $cacheable ? self::PUBLIC_CACHE : self::PRIVATE_CACHE,
         );
+
+        if ($cacheable) {
+            // Sans ces dimensions, un cache partagé resservirait la réponse
+            // anonyme à une requête portant cookie ou Authorization sans
+            // rappeler l'API : la décision d'origine serait contournée.
+            $vary = $response->getVary();
+
+            foreach (['Cookie', 'Authorization'] as $header) {
+                if (! in_array($header, $vary, true)) {
+                    $vary[] = $header;
+                }
+            }
+
+            $response->headers->set('Vary', implode(', ', $vary));
+        }
 
         return $response;
     }

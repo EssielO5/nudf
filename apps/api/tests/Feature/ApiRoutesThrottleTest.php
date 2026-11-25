@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\RateLimiting\ThrottleMiddleware;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -21,17 +22,27 @@ class ApiRoutesThrottleTest extends TestCase
     public function test_every_api_route_declares_a_rate_limiter(): void
     {
         $missing = [];
+        $undefined = [];
 
         foreach (Route::getRoutes() as $route) {
             if (! str_starts_with($route->uri(), 'api/')) {
                 continue;
             }
 
-            if (! ThrottleMiddleware::isDeclared($route)) {
+            $limiter = ThrottleMiddleware::limiterName($route);
+
+            if ($limiter === 'unknown') {
                 $missing[] = $route->uri();
+
+                continue;
+            }
+
+            if (RateLimiter::limiter($limiter) === null) {
+                $undefined[] = $route->uri().' ('.$limiter.')';
             }
         }
 
         $this->assertSame([], $missing);
+        $this->assertSame([], $undefined);
     }
 }

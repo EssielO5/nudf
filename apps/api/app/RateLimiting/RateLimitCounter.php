@@ -50,6 +50,6 @@ final class RateLimitCounter
 
     private static function limiterName(Request $request): string
     {
-        return ThrottleMiddleware::limiterName($request->route());
+        return ThrottleMiddleware::limiterName($request->route(), $request);
     }
 }

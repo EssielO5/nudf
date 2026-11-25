@@ -26,6 +26,8 @@ class SsrThrottleTest extends TestCase
 
     private const HEADER = 'X-NuDF-SSR-Key';
 
+    private const CLIENT_IP_HEADER = 'X-NuDF-Client-IP';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -56,6 +58,86 @@ class SsrThrottleTest extends TestCase
 
         $this->getJson('/api/v1/restaurants?per_page=1')
             ->assertStatus(429);
+    }
+
+    /**
+     * Le SSR est protégé par deux budgets : un par visiteur (IP transmise par
+     * Next, seulement quand la clé est valide) et un plafond global anti-abus.
+     * Une IP ne doit pas pouvoir consommer le budget d'une autre.
+     */
+    public function test_service_key_is_isolated_per_visitor_ip(): void
+    {
+        config()->set('services.ssr.per_client_per_minute', 2);
+        config()->set('services.ssr.per_minute', 10);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->getJson('/api/v1/restaurants?per_page=1', [
+                self::HEADER => self::KEY,
+                self::CLIENT_IP_HEADER => '203.0.113.10',
+            ])
+                ->assertOk()
+                ->assertHeader('X-RateLimit-Limit', '2');
+        }
+
+        $this->getJson('/api/v1/restaurants?per_page=1', [
+            self::HEADER => self::KEY,
+            self::CLIENT_IP_HEADER => '203.0.113.10',
+        ])->assertStatus(429);
+
+        $this->getJson('/api/v1/restaurants?per_page=1', [
+            self::HEADER => self::KEY,
+            self::CLIENT_IP_HEADER => '203.0.113.11',
+        ])
+            ->assertOk()
+            ->assertHeader('X-RateLimit-Limit', '2');
+    }
+
+    /**
+     * Le plafond global reste partagé : il borne une clé valide ou plusieurs
+     * IP visiteuses, sans remplacer la limite par visiteur.
+     */
+    public function test_service_key_global_ceiling_is_shared_across_visitors(): void
+    {
+        config()->set('services.ssr.per_minute', 3);
+        config()->set('services.ssr.per_client_per_minute', 300);
+
+        foreach (['203.0.113.10', '203.0.113.11', '203.0.113.12'] as $ip) {
+            $this->getJson('/api/v1/restaurants?per_page=1', [
+                self::HEADER => self::KEY,
+                self::CLIENT_IP_HEADER => $ip,
+            ])->assertOk();
+        }
+
+        $this->getJson('/api/v1/restaurants?per_page=1', [
+            self::HEADER => self::KEY,
+            self::CLIENT_IP_HEADER => '203.0.113.13',
+        ])->assertStatus(429);
+    }
+
+    /**
+     * Une liste d'IP source optionnelle empêche une clé volée d'être utilisée
+     * depuis n'importe où. Vide = compatible avec le développement local.
+     */
+    public function test_service_key_is_refused_from_an_ip_outside_the_allowed_list(): void
+    {
+        config()->set('services.ssr.allowed_ips', '203.0.113.10');
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7']);
+        $this->exhaustPublicReadQuota();
+
+        $this->getJson('/api/v1/restaurants?per_page=1', [
+            self::HEADER => self::KEY,
+        ])->assertStatus(429);
+    }
+
+    public function test_service_key_is_accepted_from_an_allowed_ip(): void
+    {
+        config()->set('services.ssr.allowed_ips', '203.0.113.10');
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
+        $this->exhaustPublicReadQuota();
+
+        $this->getJson('/api/v1/restaurants?per_page=1', [
+            self::HEADER => self::KEY,
+        ])->assertOk();
     }
 
     /**

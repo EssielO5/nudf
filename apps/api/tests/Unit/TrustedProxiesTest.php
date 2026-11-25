@@ -31,4 +31,23 @@ class TrustedProxiesTest extends TestCase
             TrustedProxies::fromString('192.168.1.1, invalid, 999.0.0.0/8, 10.0.0.0/33, 2001:db8::/129'),
         );
     }
+
+    /**
+     * Un /0 ferait confiance à tout le monde et rendrait X-Forwarded-For
+     * falsifiable : les quotas par IP seraient contournables.
+     */
+    public function test_unbounded_cidrs_are_rejected(): void
+    {
+        $this->assertSame([], TrustedProxies::fromString('0.0.0.0/0, ::/0'));
+    }
+
+    public function test_production_configuration_requires_a_proxy_or_an_explicit_direct_mode(): void
+    {
+        $this->assertFalse(TrustedProxies::isConfigured(''));
+        $this->assertFalse(TrustedProxies::isConfigured(' , '));
+        $this->assertFalse(TrustedProxies::isConfigured('0.0.0.0/0'));
+        $this->assertTrue(TrustedProxies::isConfigured('direct'));
+        $this->assertTrue(TrustedProxies::isConfigured('127.0.0.1'));
+        $this->assertTrue(TrustedProxies::isConfigured('10.0.0.0/8'));
+    }
 }
