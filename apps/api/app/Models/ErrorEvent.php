@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Model;
  * Erreur du journal local (ticket #56, ADR-021).
  *
  * Lecture seule : l'écriture passe par `ErrorRecorder` puis
- * `WriteErrorEvent`, et la purge `errors:prune` par le query builder. Un futur
- * écran admin lira ce modèle ; aucune écriture applicative n'est permise.
+ * `WriteErrorEvent`, et la purge `errors:prune` par le query builder. L'écran
+ * admin de l'issue #58 lira ce modèle ; aucune écriture applicative n'est
+ * permise.
  */
 class ErrorEvent extends Model
 {

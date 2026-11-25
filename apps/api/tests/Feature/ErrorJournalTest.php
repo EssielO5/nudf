@@ -7,14 +7,17 @@ namespace Tests\Feature;
 use App\Console\Commands\PruneErrorsCommand;
 use App\Jobs\WriteErrorEvent;
 use App\Models\User;
+use App\Observability\ErrorRecorder;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\RecordsNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +25,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
@@ -59,6 +64,14 @@ class ErrorJournalTest extends TestCase
 
         Route::middleware('api')->get('/api/v1/__test/custom-response', function (): never {
             throw new HttpResponseException(response()->json(['ok' => true], 418));
+        });
+
+        Route::middleware('api')->get('/api/v1/__test/custom-500', function (): never {
+            throw new HttpResponseException(response()->json(['ok' => false], 500));
+        });
+
+        Route::middleware(['api', 'throttle:1,1'])->get('/api/v1/__test/throttled', function () {
+            return response()->json(['ok' => true]);
         });
     }
 
@@ -166,6 +179,7 @@ class ErrorJournalTest extends TestCase
         $response->assertJsonPath('error.code', 'INTERNAL_ERROR');
         $response->assertJsonPath('error.message', 'Erreur interne. Réessayez.');
         $this->assertStringNotContainsString('internal SQL detail', (string) $response->getContent());
+        $this->assertSame(1, $this->eventCount());
     }
 
     public function test_custom_http_response_is_not_replaced_by_the_generic_500(): void
@@ -307,6 +321,8 @@ class ErrorJournalTest extends TestCase
 
     public function test_job_can_insert_a_batch_of_errors_in_one_query(): void
     {
+        config(['errors.sample_seconds' => 0]);
+
         $queries = [];
 
         DB::listen(function (QueryExecuted $query) use (&$queries): void {
@@ -471,6 +487,192 @@ class ErrorJournalTest extends TestCase
         }
 
         $this->getJson('/api/v1/error-events')->assertNotFound();
+    }
+
+    public function test_custom_http_500_keeps_its_response_without_journaling_it(): void
+    {
+        $this->getJson('/api/v1/__test/custom-500')
+            ->assertStatus(500)
+            ->assertJson(['ok' => false]);
+
+        // `HttpResponseException` est une réponse construite, rendue par le
+        // routeur avant le handler : ce n'est pas une erreur non gérée.
+        $this->assertSame(0, $this->eventCount());
+    }
+
+    public function test_expected_auth_validation_and_throttle_errors_are_not_journaled(): void
+    {
+        $this->getJson('/api/v1/restaurant/dashboard/stats')->assertUnauthorized();
+        $this->assertSame(0, $this->eventCount());
+
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/restaurant/dashboard/stats')->assertForbidden();
+        $this->assertSame(0, $this->eventCount());
+
+        $this->getJson('/api/v1/restaurants?lat=abc')->assertStatus(422);
+        $this->assertSame(0, $this->eventCount());
+
+        $this->getJson('/api/v1/__test/throttled')->assertOk();
+        $this->getJson('/api/v1/__test/throttled')->assertStatus(429);
+        $this->assertSame(0, $this->eventCount());
+    }
+
+    public function test_geolocation_is_not_stored_in_the_journal(): void
+    {
+        $this->postJson(self::PROBE.'?lat=6.3654&lng=2.4183&location=Cotonou', [
+            'message' => 'geo failure',
+            'lat' => 6.3654,
+            'lng' => 2.4183,
+            'location' => 'Cotonou',
+        ])->assertStatus(500);
+
+        $event = $this->latestEvent();
+        $payload = (string) $event->request."\n".(string) $event->url;
+
+        foreach (['6.3654', '2.4183', 'Cotonou'] as $needle) {
+            $this->assertStringNotContainsString($needle, $payload);
+        }
+
+        $context = $this->requestContext($event);
+
+        foreach (['lat', 'lng', 'location'] as $key) {
+            $this->assertSame('[REDACTED]', $context['query'][$key]);
+            $this->assertSame('[REDACTED]', $context['body'][$key]);
+        }
+    }
+
+    public function test_free_text_pii_is_not_stored_in_the_journal(): void
+    {
+        $this->postJson(self::PROBE, [
+            'message' => 'address=1 rue privee name=Jane Doe firstname=Jane lastname=Doe '
+                .'password=correct horse battery staple phone=0197000000',
+        ])->assertStatus(500);
+
+        $event = $this->latestEvent();
+        $payload = implode("\n", [
+            (string) $event->message,
+            (string) $event->trace,
+            (string) $event->request,
+            (string) $event->url,
+        ]);
+
+        foreach ([
+            'rue privee',
+            'Jane Doe',
+            'Doe',
+            'firstname=Jane',
+            'correct horse',
+            'battery staple',
+            '0197000000',
+        ] as $secret) {
+            $this->assertStringNotContainsString($secret, $payload, "PII encore présente : {$secret}");
+        }
+    }
+
+    public function test_large_request_body_is_truncated_without_dropping_the_event(): void
+    {
+        config(['errors.max_context_bytes' => 128]);
+
+        $this->postJson(self::PROBE, [
+            'message' => 'large body',
+            'payload' => str_repeat('a', 1024),
+        ])->assertStatus(500);
+
+        $event = $this->latestEvent();
+        $context = $this->requestContext($event);
+
+        $this->assertSame('large body', $event->message);
+        $this->assertTrue($context['body']['_truncated']);
+        $this->assertGreaterThan(128, $context['body']['_bytes']);
+    }
+
+    public function test_error_log_channel_is_rotated_and_bounded(): void
+    {
+        $channel = config('logging.channels.errors');
+
+        $this->assertSame('daily', $channel['driver']);
+        $this->assertLessThanOrEqual(90, $channel['days']);
+    }
+
+    public function test_records_not_found_and_similar_404_exceptions_are_not_journaled(): void
+    {
+        report(new RecordsNotFoundException('missing'));
+        report(new BackedEnumCaseNotFoundException('Foo', 'bar'));
+        report(new SuspiciousOperationException('suspicious'));
+
+        $this->assertSame(0, $this->eventCount());
+    }
+
+    public function test_short_metadata_fields_are_sanitized_by_the_job(): void
+    {
+        $row = $this->batchRow(str_repeat('a', 64), 'short fields');
+        $row['level'] = 'password=super-secret';
+        $row['type'] = 'token=abc';
+        $row['exception'] = 'email=jane@example.test';
+        $row['request_id'] = 'secret=abc';
+        $row['fingerprint'] = 'lat=6.3654';
+
+        (new WriteErrorEvent([$row]))->handle();
+
+        $event = $this->latestEvent();
+
+        $this->assertSame('error', $event->level);
+        $this->assertStringNotContainsString('super-secret', $event->level);
+        $this->assertStringNotContainsString('abc', $event->type);
+        $this->assertStringNotContainsString('jane@example.test', $event->exception);
+        $this->assertStringNotContainsString('abc', (string) $event->request_id);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $event->fingerprint);
+        $this->assertStringNotContainsString('6.3654', $event->fingerprint);
+    }
+
+    public function test_journal_database_failure_is_not_logged_raw(): void
+    {
+        Log::spy();
+
+        $exception = new QueryException(
+            'pgsql',
+            'insert into error_events (message) values (?)',
+            ['secret=should-not-leak'],
+            new \PDOException('duplicate'),
+        );
+
+        $result = (new ErrorRecorder)->record($exception);
+
+        $this->assertFalse($result);
+        $this->assertSame(0, $this->eventCount());
+        Log::shouldNotHaveReceived('log');
+    }
+
+    public function test_recursion_guard_suppresses_raw_logging(): void
+    {
+        Log::spy();
+
+        $recorder = new ErrorRecorder;
+        $property = new \ReflectionProperty(ErrorRecorder::class, 'recording');
+        $property->setAccessible(true);
+        $property->setValue(null, true);
+
+        try {
+            $this->assertFalse($recorder->record(new RuntimeException('password=recursion-secret')));
+        } finally {
+            $property->setValue(null, false);
+        }
+
+        $this->assertSame(0, $this->eventCount());
+        Log::shouldNotHaveReceived('log');
+    }
+
+    public function test_http_500_with_debug_enabled_remains_generic(): void
+    {
+        config(['app.debug' => true]);
+
+        $response = $this->getJson('/api/v1/__test/http-failure');
+
+        $response->assertStatus(500);
+        $response->assertJsonPath('error.code', 'INTERNAL_ERROR');
+        $response->assertJsonPath('error.message', 'Erreur interne. Réessayez.');
+        $this->assertStringNotContainsString('internal SQL detail', (string) $response->getContent());
+        $this->assertSame(1, $this->eventCount());
     }
 
     private function repeatedFailure(): RuntimeException

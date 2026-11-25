@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Purge du journal d'erreurs (ticket #56, ADR-021).
@@ -53,11 +54,16 @@ class PruneErrorsCommand extends Command
             $deleted += DB::table('error_events')->whereIn('id', $batch->all())->delete();
         } while ($batch->count() === self::BATCH_SIZE);
 
-        Log::info('errors.prune', [
-            'days' => $days,
-            'cutoff' => $cutoff->toDateTimeString(),
-            'deleted' => $deleted,
-        ]);
+        try {
+            Log::channel('errors')->info('errors.prune', [
+                'days' => $days,
+                'cutoff' => $cutoff->toDateTimeString(),
+                'deleted' => $deleted,
+            ]);
+        } catch (Throwable) {
+            // La purge est faite ; un canal de log indisponible ne doit pas
+            // faire échouer la commande.
+        }
 
         $this->info(sprintf(
             '%d erreur(s) supprimée(s) avant %s.',

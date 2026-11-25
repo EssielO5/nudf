@@ -10,10 +10,13 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\RecordsNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -21,8 +24,9 @@ use Throwable;
  * Point d'écriture du journal d'erreurs (ticket #56, ADR-021).
  *
  * Le handler d'exceptions appelle `record()` pour chaque exception non gérée.
- * Le contexte est préparé et expurgé dans la requête, puis un job est mis en
- * file : la réponse ne paie ni l'insertion ni le stockage. Les erreurs
+ * Le contexte est préparé, borné et expurgé dans la requête, puis un job est
+ * mis en file : la réponse ne paie pas l'insertion en base. Le corps est
+ * plafonné et le parcours du contexte a un budget global. Les erreurs
  * attendues (validation, authentification, 4xx HTTP) ne sont pas journalisées.
  */
 final class ErrorRecorder
@@ -41,8 +45,18 @@ final class ErrorRecorder
      */
     public function record(Throwable $exception): ?bool
     {
-        if (self::$recording) {
-            return null;
+        // Une erreur pendant l'écriture du journal ne doit ni relancer une
+        // écriture, ni laisser le logger brut recopier des bindings ou un
+        // message potentiellement sensible.
+        if (self::$recording || $this->isJournalDatabaseFailure($exception)) {
+            return false;
+        }
+
+        // Les 4xx sortis de la liste `dontReport` pour voir les 5xx ne doivent
+        // pas retomber dans le logger brut : ils sont attendus et silencieux.
+        if ($exception instanceof HttpExceptionInterface
+            && $exception->getStatusCode() < 500) {
+            return false;
         }
 
         $row = null;
@@ -58,9 +72,10 @@ final class ErrorRecorder
 
             // Le logger par défaut écrirait le message et la trace bruts, donc
             // d'éventuels secrets. On le remplace par une entrée expurgée et
-            // compacte ; la trace complète reste dans `error_events`.
+            // compacte ; la trace complète reste dans `error_events`. Le canal
+            // dédié `errors` est conservé 90 jours, comme la table.
             try {
-                Log::log($row['level'], 'errors.unhandled', [
+                Log::channel('errors')->log($row['level'], 'errors.unhandled', [
                     'type' => $row['type'],
                     'exception' => $row['exception'],
                     'message' => $row['message'],
@@ -81,7 +96,7 @@ final class ErrorRecorder
             // reçoit les données déjà expurgées. L'exception d'origine ne
             // remplace jamais la réponse HTTP.
             try {
-                Log::critical('errors.dispatch_failed', array_filter([
+                Log::channel('errors')->critical('errors.dispatch_failed', array_filter([
                     'exception' => $failure::class,
                     'type' => $row['type'] ?? null,
                     'message' => $row['message'] ?? null,
@@ -102,6 +117,9 @@ final class ErrorRecorder
 
     private function shouldRecord(Throwable $exception): bool
     {
+        // Une `HttpResponseException` est une réponse déjà construite : elle
+        // est rendue par le routeur avant le handler et n'est pas journalisée,
+        // même en 5xx. Un 5xx explicite passe par `abort()` et `HttpException`.
         if ($exception instanceof HttpResponseException) {
             return false;
         }
@@ -109,7 +127,10 @@ final class ErrorRecorder
         if ($exception instanceof ValidationException
             || $exception instanceof AuthenticationException
             || $exception instanceof AuthorizationException
-            || $exception instanceof ModelNotFoundException) {
+            || $exception instanceof ModelNotFoundException
+            || $exception instanceof RecordsNotFoundException
+            || $exception instanceof BackedEnumCaseNotFoundException
+            || $exception instanceof SuspiciousOperationException) {
             return false;
         }
 
@@ -117,14 +138,19 @@ final class ErrorRecorder
             return $exception->getStatusCode() >= 500;
         }
 
-        // Une erreur SQL sur le journal lui-même ne doit pas créer une boucle
-        // de dispatch (base indisponible, colonne refusée, etc.).
-        if ($exception instanceof QueryException
-            && str_contains(strtolower($exception->getSql()), 'error_events')) {
-            return false;
-        }
-
         return true;
+    }
+
+    /**
+     * Une erreur SQL sur le journal lui-même ne doit pas créer de boucle de
+     * dispatch. Elle est absorbée sans logger brut : le message d'une
+     * `QueryException` interpole ses bindings, donc le contexte de la ligne
+     * qui vient d'échouer.
+     */
+    private function isJournalDatabaseFailure(Throwable $exception): bool
+    {
+        return $exception instanceof QueryException
+            && str_contains(strtolower($exception->getSql()), 'error_events');
     }
 
     /**
@@ -200,7 +226,10 @@ final class ErrorRecorder
     {
         try {
             return ErrorSanitizer::encode(
-                ErrorSanitizer::requestContext($request),
+                ErrorSanitizer::requestContext(
+                    $request,
+                    (int) config('errors.max_context_bytes', 65536),
+                ),
                 (int) config('errors.max_payload_bytes', 8192),
             );
         } catch (Throwable) {

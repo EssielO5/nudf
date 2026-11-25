@@ -73,6 +73,17 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Journal d'erreurs (ticket #56) : copie fichier du journal, bornée à
+        // la même rétention que `error_events` (90 jours, ADR-021). Sans ce
+        // canal dédié, la trace expurgée tomberait dans `single`, sans purge.
+        'errors' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/errors.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => min(90, max(1, (int) env('LOG_ERROR_DAYS', 90))),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

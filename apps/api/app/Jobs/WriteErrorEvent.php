@@ -50,10 +50,14 @@ final class WriteErrorEvent implements ShouldQueue
 
             DB::table('error_events')->insert($rows);
         } catch (Throwable $exception) {
-            Log::critical('errors.write_failed', [
-                'events' => count($this->rows),
-                'exception' => $exception::class,
-            ]);
+            try {
+                Log::channel('errors')->critical('errors.write_failed', [
+                    'events' => count($this->rows),
+                    'exception' => $exception::class,
+                ]);
+            } catch (Throwable) {
+                // Le canal de secours ne doit pas faire échouer le job.
+            }
         }
     }
 

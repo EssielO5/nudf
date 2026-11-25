@@ -22,6 +22,7 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
@@ -266,6 +267,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // aucun secret ni PII non masquée n'atteint le fichier de log. Le
         // service absorbe ses propres échecs : une panne du journal ne doit
         // jamais empêcher la réponse d'erreur de partir.
+        //
+        // `HttpException` est ignorée par défaut par Laravel, y compris pour un
+        // 500. On la sort de la liste pour que le journal voie les 5xx ;
+        // `ErrorRecorder` supprime les 4xx sans les logger. Une
+        // `HttpResponseException` est une réponse déjà construite, pas une
+        // erreur non gérée : `Route::run()` la rend avant le handler.
+        $exceptions->stopIgnoring(HttpException::class);
+
         $exceptions->report(function (Throwable $e): ?bool {
             return app(ErrorRecorder::class)->record($e);
         });

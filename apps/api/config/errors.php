@@ -47,4 +47,17 @@ return [
 
     'max_payload_bytes' => 8192,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Plafond du corps de requête lu pour le contexte
+    |--------------------------------------------------------------------------
+    |
+    | Au-delà de cette taille, seul un marqueur de troncature est conservé
+    | pour le corps ; le chemin, la route et la query restent disponibles.
+    | Le but est de ne pas parcourir un corps géant sur le chemin d'erreur.
+    |
+    */
+
+    'max_context_bytes' => 65536,
+
 ];

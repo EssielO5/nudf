@@ -33,9 +33,22 @@ final class ErrorSanitizer
     public const REDACTED = '[REDACTED]';
 
     /**
-     * Clés dont la valeur n'est jamais journalisée (secrets et PII).
+     * Clés longues dont la valeur n'est jamais journalisée (secrets et PII).
      */
-    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature|phone|email|address|otp|name)/i';
+    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature|phone|email|address|otp|name|latitude|longitude|location|geolocation|coordinates|mobile|telephone|whatsapp|passport|birth|dob|security[_-]?code|account[_-]?number)/i';
+
+    /**
+     * Clés courtes expurgées avec des frontières : `lat`, `pin` ou `pan` en
+     * sous-chaîne expurgeraient `template`, `shipping` ou `company`.
+     */
+    private const SENSITIVE_SHORT_KEY_PATTERN = '/(^|[_-])(lat|lng|geo|position|pin|pan|nin|ifu|rccm|tel)([_-]|$)/i';
+
+    /**
+     * Libellés reconnus dans un texte libre (`password=...`, `address: ...`).
+     * Le nettoyage capture plusieurs mots pour ne pas laisser le nom de
+     * famille, l'adresse ou le mot de passe après le premier espace.
+     */
+    private const PII_LABEL_PATTERN = 'password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|session|cookie|signature|card|card[_-]?number|credit[_-]?card|cvv|cvc|iban|otp|pin|name|first[\s_-]?name|last[\s_-]?name|full[\s_-]?name|user[\s_-]?name|sur[\s_-]?name|given[\s_-]?name|middle[\s_-]?name|nick[\s_-]?name|address|email|email[_-]?address|phone|mobile|tel|telephone|whatsapp|location|geolocation|lat|lng|latitude|longitude|coordinates|geo|position|passport|birth|birth[_-]?date|birthday|dob|security[_-]?code|account[_-]?number|pan|nin|ifu|rccm';
 
     /**
      * Profondeur maximale d'un tableau de contexte.
@@ -46,6 +59,13 @@ final class ErrorSanitizer
      * Nombre maximal d'entrées par niveau de contexte.
      */
     private const MAX_ITEMS = 100;
+
+    /**
+     * Nombre maximal de nœuds parcourus pour un contexte, tous niveaux
+     * confondus. Sans ce budget, un corps imbriqué ferait payer la
+     * sanitisation sur le chemin d'erreur.
+     */
+    private const MAX_NODES = 500;
 
     /**
      * Longueur maximale d'une valeur de contexte.
@@ -161,9 +181,11 @@ final class ErrorSanitizer
      * @param  array<array-key, mixed>  $payload
      * @return array<array-key, mixed>
      */
-    public static function payload(array $payload, int $depth = 0): array
+    public static function payload(array $payload, int $depth = 0, ?PayloadBudget $budget = null): array
     {
-        if ($depth > self::MAX_DEPTH) {
+        $budget ??= new PayloadBudget(self::MAX_NODES);
+
+        if ($depth > self::MAX_DEPTH || $budget->exhausted()) {
             return ['_truncated' => true];
         }
 
@@ -171,7 +193,7 @@ final class ErrorSanitizer
         $count = 0;
 
         foreach ($payload as $key => $value) {
-            if ($count >= self::MAX_ITEMS) {
+            if ($count >= self::MAX_ITEMS || ! $budget->consume()) {
                 $sanitized['_truncated'] = true;
 
                 break;
@@ -179,14 +201,14 @@ final class ErrorSanitizer
 
             $count++;
 
-            if (is_string($key) && preg_match(self::SENSITIVE_KEY_PATTERN, $key) === 1) {
+            if (is_string($key) && self::isSensitiveKey($key)) {
                 $sanitized[$key] = self::REDACTED;
 
                 continue;
             }
 
             if (is_array($value)) {
-                $sanitized[$key] = self::payload($value, $depth + 1);
+                $sanitized[$key] = self::payload($value, $depth + 1, $budget);
 
                 continue;
             }
@@ -213,6 +235,12 @@ final class ErrorSanitizer
         }
 
         return $sanitized;
+    }
+
+    private static function isSensitiveKey(string $key): bool
+    {
+        return preg_match(self::SENSITIVE_KEY_PATTERN, $key) === 1
+            || preg_match(self::SENSITIVE_SHORT_KEY_PATTERN, $key) === 1;
     }
 
     /**
@@ -279,9 +307,20 @@ final class ErrorSanitizer
         $trace = is_string($row['trace'] ?? null) ? $row['trace'] : null;
         $file = is_string($row['file'] ?? null) ? $row['file'] : null;
 
-        $row['level'] = self::shortString($row['level'] ?? null, 20) ?? 'error';
-        $row['type'] = self::shortString($row['type'] ?? null, 120) ?? 'Throwable';
-        $row['exception'] = self::shortString($row['exception'] ?? null, 255) ?? $row['type'];
+        $level = self::text(
+            is_string($row['level'] ?? null) ? $row['level'] : null,
+            20,
+        );
+
+        $row['level'] = in_array($level, ['warning', 'error', 'critical'], true) ? $level : 'error';
+        $row['type'] = self::text(
+            is_string($row['type'] ?? null) ? $row['type'] : null,
+            120,
+        ) ?? 'Throwable';
+        $row['exception'] = self::text(
+            is_string($row['exception'] ?? null) ? $row['exception'] : null,
+            255,
+        ) ?? $row['type'];
         $row['message'] = self::text($message, $maxMessageChars) ?? '';
         $row['file'] = self::file($file, 500);
         $row['line'] = max(0, (int) ($row['line'] ?? 0));
@@ -291,9 +330,15 @@ final class ErrorSanitizer
             ? (int) $row['user_id']
             : null;
         $row['url'] = self::text(is_string($row['url'] ?? null) ? $row['url'] : null, 1000);
-        $row['request_id'] = self::shortString($row['request_id'] ?? null, 64);
-        $row['fingerprint'] = self::shortString($row['fingerprint'] ?? null, 64)
-            ?? hash('sha256', $row['type'].'|'.$row['file'].'|'.$row['line']);
+        $row['request_id'] = self::text(
+            is_string($row['request_id'] ?? null) ? $row['request_id'] : null,
+            64,
+        );
+
+        // L'empreinte est toujours recalculée à partir des champs déjà
+        // assainis : un dispatch direct ne peut pas y glisser un secret de
+        // 64 caractères hexadécimaux qui passerait pour un hash.
+        $row['fingerprint'] = hash('sha256', $row['type'].'|'.$row['file'].'|'.$row['line']);
 
         $now = now()->toDateTimeString();
         $occurredAt = $row['occurred_at'] ?? $now;
@@ -307,15 +352,26 @@ final class ErrorSanitizer
     /**
      * Contexte HTTP borné : méthode, chemin, route, requête et corps.
      *
+     * Le corps n'est lu et parcouru que sous `$maxBodyBytes` (0 = sans
+     * plafond). Au-delà, un marqueur de troncature remplace le corps : le
+     * chemin, la route et la query restent disponibles pour le diagnostic.
+     *
      * @return array<string, mixed>
      */
-    public static function requestContext(Request $request): array
+    public static function requestContext(Request $request, int $maxBodyBytes = 0): array
     {
         $route = $request->route();
 
         $body = [];
+        $contentLength = (int) $request->server('CONTENT_LENGTH', 0);
 
-        if ($request->isJson()) {
+        if ($contentLength <= 0) {
+            $contentLength = strlen($request->getContent());
+        }
+
+        if ($maxBodyBytes > 0 && $contentLength > $maxBodyBytes) {
+            $body = ['_truncated' => true, '_bytes' => $contentLength];
+        } elseif ($request->isJson()) {
             try {
                 $body = $request->json()->all();
             } catch (Throwable) {
@@ -330,7 +386,9 @@ final class ErrorSanitizer
             'path' => '/'.ltrim($request->path(), '/'),
             'route' => $route instanceof Route ? $route->getName() : null,
             'query' => self::payload($request->query->all()),
-            'body' => self::payload($body),
+            'body' => $maxBodyBytes > 0 && $contentLength > $maxBodyBytes
+                ? $body
+                : self::payload($body),
         ];
     }
 
@@ -367,14 +425,29 @@ final class ErrorSanitizer
             $value,
         ) ?? $value;
 
+        // Coordonnées GPS nues, par exemple `6.3654,2.4183`. Le motif passe
+        // avant les libellés pour qu'une valeur `coordinates=...` soit
+        // entièrement couverte, pas seulement sa première partie.
+        $value = preg_replace(
+            '/(?<![\d.])(-?\d{1,3}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})(?![\d.])/',
+            self::REDACTED,
+            $value,
+        ) ?? $value;
+
         $value = preg_replace(
             '/\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+\/]+=*/i',
             '$1 '.self::REDACTED,
             $value,
         ) ?? $value;
 
+        // Libellés PII et secrets : la valeur va jusqu'au prochain délimiteur
+        // dur ou à la fin de la ligne, pour couvrir `name=Jane Doe`,
+        // `address=1 rue privee` ou un mot de passe contenant des espaces.
+        // Une ligne qui enchaîne plusieurs libellés est sur-expurgée : c'est
+        // volontaire, le motif reste linéaire et ne peut pas être ralenti par
+        // une trace longue.
         $value = preg_replace(
-            '/\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|signature|card[_-]?number|cvv|cvc|iban|otp|pin|name)\b\s*[=:]\s*([^\s,;&]+)/i',
+            '/\b('.self::PII_LABEL_PATTERN.')\b\s*[=:]\s*([^,;&\n]*)/i',
             '$1='.self::REDACTED,
             $value,
         ) ?? $value;
@@ -393,22 +466,11 @@ final class ErrorSanitizer
 
         $value = preg_replace('/\+\d[\d\s().-]{7,}\d/', self::REDACTED, $value) ?? $value;
 
+        // Numéros locaux béninois (10 chiffres commençant par 01 à 09), quand
+        // un message ne porte pas de libellé `phone` ou `mobile`.
+        $value = preg_replace('/\b0[1-9]\d{8}\b/', self::REDACTED, $value) ?? $value;
+
         return $value;
-    }
-
-    private static function shortString(mixed $value, int $maxChars): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $value = self::validText(trim($value));
-
-        if ($value === '') {
-            return null;
-        }
-
-        return mb_substr($value, 0, $maxChars);
     }
 
     /**
