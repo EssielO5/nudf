@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\Auth\ForgotPasswordRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Timebox;
 use Throwable;
 
 /**
@@ -20,23 +21,34 @@ use Throwable;
  */
 final class ForgotPasswordController extends Controller
 {
+    /**
+     * Fenêtre de réponse uniforme. Le broker Laravel a déjà un Timebox de
+     * 200 ms, mais le chemin connu ajoute le jeton, l'audit et la mise en
+     * file de l'email. Une fenêtre plus large couvre ce travail et empêche
+     * de distinguer un compte existant par la latence.
+     */
+    private const RESPONSE_TIME_MICROSECONDS = 1_000_000;
+
     public function __invoke(ForgotPasswordRequest $request, AuditRecorder $audit): JsonResponse
     {
-        $email = (string) $request->validated('email');
-        $user = User::where('email', $email)->first();
+        return (new Timebox)->call(static function () use ($request, $audit): JsonResponse {
+            $email = (string) $request->validated('email');
+            $user = User::whereRaw('lower(email) = ?', [$email])->first();
 
-        if ($user !== null) {
-            $audit->authPasswordResetRequested($user);
-
-            // Un échec SMTP ne change pas la réponse, qui reste identique
-            // pour ne pas révéler l'existence du compte.
+            // Le broker porte aussi son propre Timebox : il doit être appelé
+            // pour tout email, connu ou non. Pour un compte historique en
+            // casse mixte, on lui passe la valeur réellement stockée.
             try {
-                Password::sendResetLink(['email' => $email]);
+                Password::sendResetLink(['email' => $user?->email ?? $email]);
             } catch (Throwable $exception) {
                 report($exception);
             }
-        }
 
-        return response()->json(['ok' => true]);
+            if ($user !== null) {
+                $audit->authPasswordResetRequested($user);
+            }
+
+            return response()->json(['ok' => true]);
+        }, self::RESPONSE_TIME_MICROSECONDS);
     }
 }

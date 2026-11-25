@@ -39,7 +39,9 @@ final class LoginController extends Controller
         $identifier = $data['identifier'];
         $field = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false ? 'email' : 'phone';
 
-        $user = User::where($field, $identifier)->first();
+        $user = $field === 'email'
+            ? User::whereRaw('lower(email) = ?', [$identifier])->first()
+            : User::where('phone', $identifier)->first();
         $passwordHash = $user?->password ?? self::DUMMY_PASSWORD_HASH;
         $passwordMatches = Hash::check($data['password'], $passwordHash);
 

@@ -31,7 +31,7 @@ final class RegisterController extends Controller
     {
         $data = $request->validated();
 
-        if (User::where('email', $data['email'])->exists()) {
+        if (User::whereRaw('lower(email) = ?', [$data['email']])->exists()) {
             $this->abortEmailAlreadyUsed();
         }
 
@@ -99,7 +99,8 @@ final class RegisterController extends Controller
     {
         $message = $exception->getMessage();
 
-        if (str_contains($message, 'users_email_unique')) {
+        if (str_contains($message, 'users_email_unique')
+            || str_contains($message, 'users_email_lower_unique')) {
             $this->abortEmailAlreadyUsed();
         }
 

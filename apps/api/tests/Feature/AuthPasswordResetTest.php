@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Jobs\WriteAuditEvent;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -95,6 +96,23 @@ class AuthPasswordResetTest extends TestCase
         $unknownResponse->assertOk()->assertJsonPath('ok', true);
         $this->assertSame($knownResponse->json(), $unknownResponse->json());
         Notification::assertSentTimes(ResetPasswordNotification::class, 1);
+    }
+
+    public function test_forgot_password_calls_the_broker_for_an_unknown_email(): void
+    {
+        $email = 'inconnu-'.Str::uuid().'@example.test';
+
+        // Le broker est le point qui porte le Timebox anti-oracle : il doit
+        // être appelé même quand l'email est inconnu, et ne rien envoyer.
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->with(['email' => $email])
+            ->andReturn(PasswordBroker::INVALID_USER);
+
+        $this->fromFrontend()
+            ->postJson('/api/v1/auth/forgot-password', ['email' => $email])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
     }
 
     public function test_forgot_password_validates_the_email(): void
@@ -220,6 +238,33 @@ class AuthPasswordResetTest extends TestCase
         $this->assertTrue(Hash::check(self::OLD_PASSWORD, $user->refresh()->password));
     }
 
+    public function test_reset_password_is_rate_limited_after_ten_requests(): void
+    {
+        $user = $this->restaurateur();
+
+        $payload = [
+            'token' => 'jeton-invalide',
+            'email' => $user->email,
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ];
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->fromFrontend()
+                ->postJson('/api/v1/auth/reset-password', $payload)
+                ->assertStatus(400);
+        }
+
+        $this->fromFrontend()
+            ->postJson('/api/v1/auth/reset-password', $payload)
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('X-RateLimit-Limit', '10')
+            ->assertHeader('Retry-After');
+
+        $this->assertTrue(Hash::check(self::OLD_PASSWORD, $user->refresh()->password));
+    }
+
     public function test_reset_token_cannot_be_reused(): void
     {
         $user = $this->restaurateur();
@@ -293,6 +338,10 @@ class AuthPasswordResetTest extends TestCase
                     continue;
                 }
 
+                // Demande anonyme : le compte est le sujet, jamais l'acteur.
+                $this->assertSame('system', $row['actor_type']);
+                $this->assertSame('user', $row['subject_type']);
+                $this->assertSame($user->id, $row['subject_id']);
                 $this->assertStringNotContainsString($user->email, json_encode($row, JSON_THROW_ON_ERROR));
 
                 return true;

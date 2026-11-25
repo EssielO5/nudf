@@ -27,8 +27,17 @@ final class ResetPasswordController extends Controller
 
     public function __invoke(ResetPasswordRequest $request, AuditRecorder $audit): JsonResponse
     {
+        $credentials = $request->only('email', 'token', 'password', 'password_confirmation');
+        $email = (string) $credentials['email'];
+        $target = User::whereRaw('lower(email) = ?', [$email])->first();
+
+        // Le broker Laravel compare l'email au caractère près : un compte
+        // historique en casse mixte doit lui être présenté sous sa forme
+        // stockée, sinon un jeton valide serait refusé.
+        $credentials['email'] = $target?->email ?? $email;
+
         $status = Password::reset(
-            $request->only('email', 'token', 'password', 'password_confirmation'),
+            $credentials,
             static function (User $user, string $password) use ($audit): void {
                 $user->forceFill(['password' => $password])->save();
 

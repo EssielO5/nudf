@@ -10,6 +10,7 @@ use App\Observers\OrderAuditObserver;
 use App\Observers\OrderObserver;
 use App\Observers\RestaurantAuditObserver;
 use App\RateLimiting\SsrServiceKey;
+use App\Support\DeploymentGuards;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->guardDeploymentConfiguration();
+
         $this->guardSecureSessionCookie();
 
         $this->configureRateLimiting();
@@ -43,6 +46,40 @@ class AppServiceProvider extends ServiceProvider
         // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
         // observé au niveau modèle, sans dépendre d'un endpoint particulier.
         Order::observe(OrderObserver::class);
+    }
+
+    /**
+     * Refuse un mailer qui écrirait les jetons dans les logs et une URL
+     * publique en HTTP hors local/testing (revue sécurité #59).
+     *
+     * Les emails de vérification et de réinitialisation portent un secret
+     * porteur. Un déploiement staging/production avec `MAIL_MAILER=log` ou
+     * une URL `http://` le transmettrait en clair, dans un fichier ou sur le
+     * réseau. Les valeurs locales restent libres pour le développement.
+     */
+    private function guardDeploymentConfiguration(): void
+    {
+        $environment = (string) $this->app->environment();
+
+        $mailer = config('mail.default');
+        DeploymentGuards::assertSecureMailTransport(
+            $environment,
+            is_string($mailer) ? $mailer : null,
+        );
+
+        $appUrl = config('app.url');
+        DeploymentGuards::assertHttpsUrl(
+            $environment,
+            'APP_URL',
+            is_string($appUrl) ? $appUrl : null,
+        );
+
+        $frontendUrl = config('app.frontend_url');
+        DeploymentGuards::assertHttpsUrl(
+            $environment,
+            'FRONTEND_URL',
+            is_string($frontendUrl) ? $frontendUrl : null,
+        );
     }
 
     /**

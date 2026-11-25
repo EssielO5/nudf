@@ -318,6 +318,38 @@ class AuthLoginTest extends TestCase
         $this->assertContains('auth_login_succeeded', $types);
     }
 
+    public function test_failed_login_on_a_known_account_is_audited_with_the_system_actor(): void
+    {
+        Queue::fake();
+
+        $user = $this->restaurateur();
+
+        $this->fromFrontend()
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => $user->email,
+                'password' => 'mauvais-mot-de-passe',
+            ])
+            ->assertUnauthorized();
+
+        Queue::assertPushed(WriteAuditEvent::class, function (WriteAuditEvent $job) use ($user): bool {
+            foreach ($job->rows as $row) {
+                if ($row['type'] !== 'auth_login_failed') {
+                    continue;
+                }
+
+                // L'échec est anonyme : le compte connu reste le sujet, il
+                // n'est jamais l'acteur de la tentative.
+                $this->assertSame('system', $row['actor_type']);
+                $this->assertSame('user', $row['subject_type']);
+                $this->assertSame($user->id, $row['subject_id']);
+
+                return true;
+            }
+
+            return false;
+        });
+    }
+
     public function test_login_response_is_never_publicly_cacheable(): void
     {
         $user = $this->restaurateur();

@@ -71,6 +71,15 @@ class ApplicationDatabaseIndexTest extends TestCase
         $this->assertStringContainsString('WHERE (phone IS NOT NULL)', $indexes['users_phone_unique']);
     }
 
+    public function test_users_email_has_a_case_insensitive_unique_index(): void
+    {
+        $indexes = $this->indexDefinitions();
+
+        $this->assertArrayHasKey('users_email_lower_unique', $indexes);
+        $this->assertStringContainsString('UNIQUE INDEX', $indexes['users_email_lower_unique']);
+        $this->assertStringContainsString('lower', $indexes['users_email_lower_unique']);
+    }
+
     public function test_every_application_foreign_key_has_a_leading_btree_index(): void
     {
         $foreignKeys = DB::select(<<<'SQL'

@@ -182,7 +182,9 @@ final class AuditRecorder
             AuditEventType::AuthLoginFailed,
             $user,
             after: ['method' => $method],
-            actor: $user === null ? AuditActor::system() : AuditActor::user($user),
+            // Une tentative échouée n'est jamais authentifiée : le compte
+            // connu reste le sujet, pas l'acteur de l'action.
+            actor: AuditActor::system(),
         );
     }
 
@@ -200,7 +202,8 @@ final class AuditRecorder
         $this->record(
             AuditEventType::AuthPasswordResetRequested,
             $user,
-            actor: AuditActor::user($user),
+            // Demande anonyme : seule la connaissance de l'email est requise.
+            actor: AuditActor::system(),
         );
     }
 
