@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
         $this->guardDemoSeed();
 
         $this->call([
+            RoleSeeder::class,
             UserSeeder::class,
             RestaurantSeeder::class,
             PaymentSeeder::class,

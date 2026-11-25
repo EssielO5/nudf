@@ -15,6 +15,51 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Comptes restaurateur, inscription et connexion (#59)
+
+### Ajouté
+- Inscription restaurateur (`POST /api/v1/auth/register`) avec nom, email,
+  téléphone et mot de passe ; le rôle est toujours `restaurant`, aucune
+  inscription admin publique.
+- Vérification d'email par URL signée temporaire, page web de vérification,
+  renvoi limité et blocage de l'espace restaurateur tant que l'email n'est pas
+  confirmé (`AUTH_EMAIL_NOT_VERIFIED`).
+- Connexion par email ou téléphone avec le même mot de passe, déconnexion qui
+  invalide la session et révoque le token courant, profil `GET /auth/me`.
+- Réinitialisation par email signé : demande neutre (aucune énumération de
+  compte), jeton aléatoire à usage unique haché en base, révocation de tous
+  les tokens et sessions.
+- Pages web `/fr/auth/login`, `/register`, `/forgot-password`,
+  `/reset-password`, `/verify-email` et `/restaurateur`, responsive et
+  accessibles au clavier ; aucune indexation ni cache PWA.
+- ADR-026 : `users.role` reste le rôle primaire, Spatie Permission en est le
+  miroir pour les permissions fines.
+- Index unique partiel `users_phone_unique` sur `users.phone` quand il n'est
+  pas nul.
+- Route admin `GET /api/v1/admin/dashboard/health`, protégée par le rôle
+  `admin`, pour prouver le contrôle serveur des rôles.
+- Commande `roles:sync` pour aligner les comptes existants sur Spatie au
+  déploiement (idempotente).
+- Journal d'audit : inscription, connexions réussies et échouées,
+  déconnexion, demande et exécution de réinitialisation, vérification email.
+
+### Sécurité
+- Mots de passe argon2id, jamais renvoyés ni journalisés ; politique de 10
+  caractères minimum sans complexité imposée (ADR-007a).
+- Sessions Sanctum régénérées à la connexion, CSRF sur les routes stateful,
+  cookies `SameSite=Lax` et `Secure` hors local/testing (boot refusé si
+  désactivé en staging/production), quota `auth` de 10 requêtes par minute.
+- Messages identiques pour compte inconnu et mauvais mot de passe ; un hash
+  factice constant garde un seul `Hash::check` sur les deux chemins.
+- Demandes de réinitialisation neutres ; la notification part en file pour
+  que le SMTP ne constitue pas un oracle temporel.
+- Tests négatifs 401, 403, 409, 422 et 429, jeton de vérification invalide ou
+  expiré, session volée rejetée après déconnexion.
+- Aucun email, téléphone, mot de passe, jeton ou lien signé dans le journal
+  d'audit.
+
+---
+
 ## [Non publié] : Revue sécurité du journal d'erreurs (#56)
 
 ### Corrigé

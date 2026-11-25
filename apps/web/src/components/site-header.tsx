@@ -46,6 +46,12 @@ export async function SiteHeader({
             {t("preuve")}
           </Link>
           <Link
+            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
+            href={`/${locale}/auth/login`}
+          >
+            {t("login")}
+          </Link>
+          <Link
             href={`/${locale}/restaurants`}
             prefetch={true}
             className="inline-flex min-h-11 items-center bg-secondary px-4 text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
@@ -53,13 +59,21 @@ export async function SiteHeader({
             {t("cta")}
           </Link>
         </nav>
-        <Link
-          href={`/${locale}/restaurants`}
-          prefetch={true}
-          className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground md:hidden"
-        >
-          {t("cta")}
-        </Link>
+        <div className="flex items-center gap-3 md:hidden">
+          <Link
+            href={`/${locale}/auth/login`}
+            className="inline-flex min-h-11 items-center text-xs font-bold text-foreground underline-offset-4 hover:underline"
+          >
+            {t("login")}
+          </Link>
+          <Link
+            href={`/${locale}/restaurants`}
+            prefetch={true}
+            className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground"
+          >
+            {t("cta")}
+          </Link>
+        </div>
       </div>
     </header>
   );

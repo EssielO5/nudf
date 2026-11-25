@@ -24,4 +24,13 @@ enum AuditEventType: string
     // Réservé au lot abonnement : le hook sera branché avec le modèle.
     case SubscriptionChanged = 'subscription_changed';
     case AdminAction = 'admin_action';
+    // Comptes et sessions (ticket #59) : aucune valeur d'email, de téléphone
+    // ni de mot de passe n'entre dans le payload.
+    case AuthRegistered = 'auth_registered';
+    case AuthLoginSucceeded = 'auth_login_succeeded';
+    case AuthLoginFailed = 'auth_login_failed';
+    case AuthLogout = 'auth_logout';
+    case AuthPasswordResetRequested = 'auth_password_reset_requested';
+    case AuthPasswordReset = 'auth_password_reset';
+    case AuthEmailVerified = 'auth_email_verified';
 }

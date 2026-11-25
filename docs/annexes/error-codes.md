@@ -30,6 +30,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 |---|---|---|---|
 | `AUTH_INVALID_CREDENTIALS` | 401 | Identifiants incorrects. | Login |
 | `AUTH_EMAIL_NOT_VERIFIED` | 403 | Adresse e-mail non vérifiée. | Endpoints protégés |
+| `AUTH_EMAIL_VERIFICATION_INVALID` | 403 | Lien de vérification invalide ou expiré. | Vérification email signée (ticket #59) |
 | `AUTH_TOKEN_INVALID` | 401 | Token d'authentification invalide ou expiré. | |
 | `AUTH_TOKEN_MISSING` | 401 | Token d'authentification manquant. | |
 | `AUTH_EMAIL_ALREADY_USED` | 409 | Cette adresse e-mail est déjà utilisée. | Register |
@@ -230,5 +231,10 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 - **i18n** : la table `message` ci-dessus est la valeur par défaut FR. Le champ `details.locale` indique la langue de la réponse (`fr` par défaut, `en` si header `Accept-Language: en`).
 - **Tests** : un test Feature par code d'erreur doit exister (`tests/Feature/Errors/*.php`).
+- **Validation d'authentification** : les formulaires d'inscription, de connexion
+  et de réinitialisation renvoient `VALIDATION_FAILED` avec `details.<champ>`
+  pour toutes les erreurs de champ. Les codes `AUTH_PASSWORD_TOO_WEAK` et
+  `AUTH_PASSWORD_MISMATCH` restent catalogués pour un usage explicite futur ;
+  aucun endpoint ne les renvoie aujourd'hui.
 - **Journal d'erreurs** : toute exception non gérée (`5xx`) écrit un événement expurgé dans `error_events` (ADR-021) et la réponse reste générique ; `4xx`, validation et authentification ne sont pas journalisés.
 - **Évolution** : un nouveau code = ajout à cette annexe + commit avec le code en clair. Pas de code « non documenté ».

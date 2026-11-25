@@ -28,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->guardSecureSessionCookie();
+
         $this->configureRateLimiting();
 
         // Journal d'audit métier (ticket #55) : commandes, paiements,
@@ -41,6 +43,22 @@ class AppServiceProvider extends ServiceProvider
         // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
         // observé au niveau modèle, sans dépendre d'un endpoint particulier.
         Order::observe(OrderObserver::class);
+    }
+
+    /**
+     * Interdit un cookie de session non Secure hors local/testing (ADR-007a).
+     *
+     * La valeur par défaut de `config/session.php` est déjà vraie hors
+     * local/testing ; ce garde-fou refuse une surcharge explicite à false en
+     * staging ou production, où l'API est servie en HTTPS.
+     */
+    private function guardSecureSessionCookie(): void
+    {
+        if ($this->app->environment(['production', 'staging']) && config('session.secure') !== true) {
+            throw new \RuntimeException(
+                'SESSION_SECURE_COOKIE doit valoir true hors local/testing (HTTPS obligatoire).',
+            );
+        }
     }
 
     /**

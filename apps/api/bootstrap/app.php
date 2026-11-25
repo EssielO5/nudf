@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\ApiCacheControl;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\RequireVerifiedEmail;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ThrottleSanctumCsrf;
 use App\Http\TrustedProxies;
@@ -123,6 +124,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
+            'verified' => RequireVerifiedEmail::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -196,8 +198,13 @@ return Application::configure(basePath: dirname(__DIR__))
             $status = $e->getStatusCode();
 
             if ($e instanceof InvalidSignatureException) {
-                $code = 'AUTH_MAGIC_LINK_INVALID';
-                $message = 'Lien invalide ou expiré.';
+                if ($request->is('api/v1/auth/email/verify/*')) {
+                    $code = 'AUTH_EMAIL_VERIFICATION_INVALID';
+                    $message = 'Lien de vérification invalide ou expiré.';
+                } else {
+                    $code = 'AUTH_MAGIC_LINK_INVALID';
+                    $message = 'Lien invalide ou expiré.';
+                }
             } elseif ($status >= 500) {
                 // Un 500 explicite ne doit pas exposer son message interne
                 // (SQL, chemin, détail d'infrastructure) au client.

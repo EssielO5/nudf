@@ -71,6 +71,19 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |
+| `auth_registered` | Inscription restaurateur | `user` | `role` |
+| `auth_login_succeeded` | Connexion réussie | `user` | `method` (`email` ou `phone`), `role` |
+| `auth_login_failed` | Échec de connexion | `user` si connu, sinon aucun | `method` uniquement |
+| `auth_logout` | Déconnexion | `user` | aucun |
+| `auth_password_reset_requested` | Demande de réinitialisation | `user` | aucun |
+| `auth_password_reset` | Mot de passe réinitialisé | `user` | aucun |
+| `auth_email_verified` | Email vérifié | `user` | aucun |
+
+Les événements d'authentification ne contiennent jamais l'email, le
+téléphone, le mot de passe, le jeton de réinitialisation ni le lien signé. Le
+type d'identifiant (`email` ou `phone`) suffit au support ; la valeur reste
+hors du journal (PII). Les échecs de connexion sur un compte inconnu sont
+enregistrés avec l'acteur `system`, sans identifiant.
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à

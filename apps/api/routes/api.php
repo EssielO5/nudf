@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
+use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
+use App\Http\Controllers\Api\V1\Auth\LoginController;
+use App\Http\Controllers\Api\V1\Auth\LogoutController;
+use App\Http\Controllers\Api\V1\Auth\MeController;
+use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
+use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
+use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
@@ -37,20 +46,80 @@ Route::prefix('v1')->group(function (): void {
         ->name('api.v1.restaurants.click');
 });
 
+// Comptes et sessions (ticket #59, ADR-018 et ADR-026).
+// Stateful explicite : la connexion et l'inscription ouvrent une session
+// Sanctum pour le SPA Next. Les écritures publiques et le lien magique
+// restent, eux, stateless (#52). Quota `auth` : 10 req/min/IP (ADR-007a).
+Route::prefix('v1/auth')
+    ->middleware([EnsureFrontendRequestsAreStateful::class])
+    ->group(function (): void {
+        Route::post('register', RegisterController::class)
+            ->middleware('throttle:auth')
+            ->name('api.v1.auth.register');
+        Route::post('login', LoginController::class)
+            ->middleware('throttle:auth')
+            ->name('api.v1.auth.login');
+        Route::post('forgot-password', ForgotPasswordController::class)
+            ->middleware('throttle:auth')
+            ->name('api.v1.auth.forgot-password');
+        Route::post('reset-password', ResetPasswordController::class)
+            ->middleware('throttle:auth')
+            ->name('api.v1.auth.reset-password');
+
+        // Lien signé temporaire envoyé par email : la signature et le hash de
+        // l'email sont revérifiés, sans exiger une session sur l'appareil qui
+        // ouvre la boîte. Un navigateur est redirigé vers la page web.
+        Route::get('email/verify/{id}/{hash}', VerifyEmailController::class)
+            ->whereNumber('id')
+            ->where('hash', '[0-9a-f]{40}')
+            ->middleware(['signed', 'throttle:auth'])
+            ->name('api.v1.auth.email.verify');
+
+        Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+            Route::get('me', MeController::class)
+                ->name('api.v1.auth.me');
+            Route::post('logout', LogoutController::class)
+                ->name('api.v1.auth.logout');
+        });
+
+        Route::post('email/resend', ResendVerificationController::class)
+            ->middleware(['auth:sanctum', 'throttle:auth'])
+            ->name('api.v1.auth.email.resend');
+    });
+
 // Statistiques privées du restaurateur (ticket #48, contrat ADR-005 §4).
 // Lecture seule ; l'isolation entre restaurants est vérifiée par Policy.
 // Stateful explicite : seules les routes authentifiées créent une session.
-// Quota #54 : 60 req/min par utilisateur (le rate limit par compte viendra
-// avec les comptes du lot 3).
+// Rôle `restaurant` et email vérifié (ticket #59) : un client, un admin ou
+// un compte non vérifié n'entre jamais dans l'espace restaurateur.
+// Quota #54 : 60 req/min par utilisateur.
 Route::prefix('v1/restaurant')
     ->middleware([
         EnsureFrontendRequestsAreStateful::class,
         'auth:sanctum',
+        'verified',
+        'role:restaurant',
         'throttle:api',
     ])
     ->group(function (): void {
         Route::get('dashboard/stats', RestaurantStatsController::class)
             ->name('api.v1.restaurant.stats');
+    });
+
+// Back-office admin (ticket #59). Première route réellement réservée au rôle
+// `admin`, pour prouver que le rôle est appliqué côté serveur. Le reste du
+// back-office arrive avec les lots suivants.
+Route::prefix('v1/admin')
+    ->middleware([
+        EnsureFrontendRequestsAreStateful::class,
+        'auth:sanctum',
+        'verified',
+        'role:admin',
+        'throttle:api',
+    ])
+    ->group(function (): void {
+        Route::get('dashboard/health', AdminHealthController::class)
+            ->name('api.v1.admin.health');
     });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

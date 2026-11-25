@@ -41,4 +41,21 @@ describe("PWA : lien magique hors cache", () => {
     );
     expect(pattern.test("https://nudf.test/fr/restaurants")).toBe(false);
   });
+
+  it("déclare une règle NetworkOnly pour les écrans de session (#59)", () => {
+    const patterns = pwaRuntimeCaching
+      .filter((entry) => entry.handler === "NetworkOnly")
+      .map((entry) => entry.urlPattern)
+      .filter((pattern) => pattern instanceof RegExp);
+
+    const authPattern = patterns.find(
+      (pattern) =>
+        pattern.test("https://nudf.test/fr/auth/login") &&
+        pattern.test("https://nudf.test/en/auth/register"),
+    );
+
+    expect(authPattern).toBeDefined();
+    expect(authPattern?.test("https://nudf.test/fr/restaurateur")).toBe(true);
+    expect(authPattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
+  });
 });

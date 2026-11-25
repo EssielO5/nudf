@@ -39,16 +39,28 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ## 1. Auth
 
+Routes stateful Sanctum (`EnsureFrontendRequestsAreStateful`) : connexion et
+inscription ouvrent une session web et déposent les cookies de session. Un
+client sans session (futur mobile) peut demander `device_name` et reçoit un
+token révocable à la place. Quota `auth` : 10 req/min par IP (ADR-007a).
+
 | Méthode | Path | Auth | Corps / Query | Réponse 2xx |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone?, password, password_confirmation, role: client\|restaurant }` | `{ user, token }` (201) |
-| POST | `/api/v1/auth/login` | 🔓 | `{ email, password, device_name? }` | `{ user, token }` (200) |
-| POST | `/api/v1/auth/logout` | 👤 | - | `{ ok: true }` (200) ; révoque le token courant |
-| POST | `/api/v1/auth/forgot-password` | 🔓 | `{ email }` | `{ ok: true }` (200) ; envoie lien |
-| POST | `/api/v1/auth/reset-password` | 🔓 | `{ token, email, password, password_confirmation }` | `{ ok: true }` (200) |
-| POST | `/api/v1/auth/email/verify/{id}/{hash}` | 👤 | - | `{ ok: true }` (200) |
-| POST | `/api/v1/auth/email/resend` | 👤 | - | `{ ok: true }` (200) ; rate limited |
-| GET  | `/api/v1/auth/me` | 👤 | - | `{ user }` (200) |
+| POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone, password, password_confirmation, role?: restaurant, device_name? }` | `{ user }` ou `{ user, token }` (201) ; rôle toujours `restaurant` ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED` |
+| POST | `/api/v1/auth/login` | 🔓 | `{ identifier, password, device_name? }` ; `identifier` = email ou téléphone | `{ user }` ou `{ user, token }` (200) ; 401 `AUTH_INVALID_CREDENTIALS` identique pour un compte inconnu et un mauvais mot de passe |
+| POST | `/api/v1/auth/logout` | 👤 | - | `{ ok: true }` (200) ; invalide la session et révoque le token courant |
+| GET  | `/api/v1/auth/me` | 👤 | - | `{ user }` (200) ; 401 `AUTH_UNAUTHENTICATED` |
+| POST | `/api/v1/auth/forgot-password` | 🔓 | `{ email }` | `{ ok: true }` (200) ; réponse identique pour un email connu ou inconnu |
+| POST | `/api/v1/auth/reset-password` | 🔓 | `{ token, email, password, password_confirmation }` | `{ ok: true }` (200) ; 400 `AUTH_RESET_TOKEN_INVALID` ; révoque tokens et sessions |
+| GET  | `/api/v1/auth/email/verify/{id}/{hash}` | 🔓 (URL signée temporaire) | `?expires=&signature=` | `{ ok: true }` si `Accept: application/json`, sinon 302 vers `{FRONTEND_URL}/{FRONTEND_LOCALE}/auth/verify-email?status=verified` ; 403 `AUTH_EMAIL_VERIFICATION_INVALID` |
+| POST | `/api/v1/auth/email/resend` | 👤 | - | `{ ok: true }` (200) ; sans effet si l'email est déjà vérifié ; quota `auth` |
+
+L'objet `user` expose `id`, `name`, `email`, `phone`, `role`,
+`email_verified`, `email_verified_at` et `created_at`. Il ne contient jamais
+de mot de passe, de hash, de jeton de session ni de secret.
+
+L'onboarding restaurateur est bloqué tant que `email_verified` est faux :
+toute route de `/api/v1/restaurant/*` répond 403 `AUTH_EMAIL_NOT_VERIFIED`.
 
 ---
 
@@ -285,7 +297,7 @@ commandes, chiffre d'affaires).
 | Méthode | Path | Auth | Réponse |
 |---|---|---|---|
 | GET | `/api/v1/admin/dashboard/stats` | 🛡️ | `{ users_count, restaurants_count, orders_count, revenue, ... }` |
-| GET | `/api/v1/admin/dashboard/health` | 🛡️ | `{ api: ok, db: ok, redis: ok, pusher: ok|warning, fedapay: ok|warning }` |
+| GET | `/api/v1/admin/dashboard/health` | 🛡️ | `{ api: ok, db: ok }` ; Redis, Pusher et FedaPay seront ajoutés avec le back-office complet |
 
 ### Audit
 

@@ -21,7 +21,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
-| `auth` | 10 req/min par IP | authentification future | `/api/v1/auth/*` (lot 3) |
+| `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
 | `api` | 60 req/min par utilisateur authentifié | lecture privée | `GET /api/v1/restaurant/dashboard/stats` |
 | `public-reads` avec clé SSR | 300 req/min par visiteur (IP transmise par Next) + 6000 req/min global | lectures SSR de confiance | mêmes lectures publiques, sans consommer le quota public de 300 |
 
@@ -61,9 +61,15 @@ Cache-Control: no-store, private
 
 `Retry-After` est en secondes et `X-RateLimit-Reset` est l'horodatage Unix de
 la fin de la fenêtre. Le format d'erreur reste celui d'ADR-005
-(`docs/annexes/error-codes.md`). Quand les routes `/auth/*` seront livrées,
-elles pourront renvoyer `AUTH_LOGIN_RATE_LIMITED` au lieu du code générique,
-comme déjà prévu par l'annexe des codes d'erreur.
+(`docs/annexes/error-codes.md`). Les cinq écritures d'identifiants
+(inscription, connexion, mot de passe oublié, réinitialisation,
+vérification/renvoi) portent `auth` (10/min). `GET /auth/me` et
+`POST /auth/logout` sont des routes de session, pas des tentatives
+d'authentification : elles restent sous `api` (60/min) pour que le rendu SSR
+et la navigation ne se bloquent pas après dix pages. Les routes `/auth/*`
+renvoient le code générique `RATE_LIMITED` (429), partagé par tous les
+limiteurs. `AUTH_LOGIN_RATE_LIMITED` reste catalogué pour un futur message
+spécifique à la connexion ; aucun endpoint ne doit rester sans plafond.
 
 Les en-têtes ne sont pas exposés aux scripts navigateur (`exposed_headers`
 CORS vide) : aucun composant client ne les utilise aujourd'hui.

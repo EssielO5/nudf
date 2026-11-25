@@ -62,6 +62,15 @@ class ApplicationDatabaseIndexTest extends TestCase
         }
     }
 
+    public function test_users_phone_has_a_partial_unique_index(): void
+    {
+        $indexes = $this->indexDefinitions();
+
+        $this->assertArrayHasKey('users_phone_unique', $indexes);
+        $this->assertStringContainsString('UNIQUE INDEX', $indexes['users_phone_unique']);
+        $this->assertStringContainsString('WHERE (phone IS NOT NULL)', $indexes['users_phone_unique']);
+    }
+
     public function test_every_application_foreign_key_has_a_leading_btree_index(): void
     {
         $foreignKeys = DB::select(<<<'SQL'

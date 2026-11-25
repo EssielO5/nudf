@@ -167,9 +167,14 @@ return [
     | to the server if the browser has a HTTPS connection. This will keep
     | the cookie from being sent to you when it can't be done securely.
     |
+    | Par défaut, Secure est actif hors local/testing (ADR-007a §3) : un
+    | environnement staging/production est servi en HTTPS. Une valeur
+    | explicite SESSION_SECURE_COOKIE prime, et le boot vérifie qu'elle reste
+    | vraie hors local/testing.
+    |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
 
     /*
     |--------------------------------------------------------------------------

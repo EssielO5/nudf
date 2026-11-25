@@ -151,6 +151,78 @@ final class AuditRecorder
     }
 
     /**
+     * Hooks d'authentification (ticket #59).
+     *
+     * `method` vaut `email` ou `phone` : le type d'identifiant suffit au
+     * support, la valeur elle-même reste hors du journal (PII).
+     */
+    public function authRegistered(User $user): void
+    {
+        $this->record(
+            AuditEventType::AuthRegistered,
+            $user,
+            after: ['role' => (string) $user->role],
+            actor: AuditActor::user($user),
+        );
+    }
+
+    public function authLoginSucceeded(User $user, string $method): void
+    {
+        $this->record(
+            AuditEventType::AuthLoginSucceeded,
+            $user,
+            after: ['method' => $method, 'role' => (string) $user->role],
+            actor: AuditActor::user($user),
+        );
+    }
+
+    public function authLoginFailed(?User $user, string $method): void
+    {
+        $this->record(
+            AuditEventType::AuthLoginFailed,
+            $user,
+            after: ['method' => $method],
+            actor: $user === null ? AuditActor::system() : AuditActor::user($user),
+        );
+    }
+
+    public function authLogout(User $user): void
+    {
+        $this->record(
+            AuditEventType::AuthLogout,
+            $user,
+            actor: AuditActor::user($user),
+        );
+    }
+
+    public function authPasswordResetRequested(User $user): void
+    {
+        $this->record(
+            AuditEventType::AuthPasswordResetRequested,
+            $user,
+            actor: AuditActor::user($user),
+        );
+    }
+
+    public function authPasswordReset(User $user): void
+    {
+        $this->record(
+            AuditEventType::AuthPasswordReset,
+            $user,
+            actor: AuditActor::user($user),
+        );
+    }
+
+    public function authEmailVerified(User $user): void
+    {
+        $this->record(
+            AuditEventType::AuthEmailVerified,
+            $user,
+            actor: AuditActor::user($user),
+        );
+    }
+
+    /**
      * Hook prêt pour les actions admin (validation, suspension, remboursement).
      *
      * @param  array<string, mixed>  $before

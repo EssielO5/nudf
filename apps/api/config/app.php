@@ -56,6 +56,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Frontend (SPA Next.js)
+    |--------------------------------------------------------------------------
+    |
+    | Base des liens envoyés par email (vérification, réinitialisation) et
+    | locale par défaut de ces pages. Les liens pointent toujours vers le web,
+    | jamais directement vers l'API JSON (ticket #59).
+    |
+    */
+
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
+    'frontend_locale' => env('FRONTEND_LOCALE', 'fr'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

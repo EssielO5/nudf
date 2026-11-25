@@ -14,4 +14,11 @@ export const pwaRuntimeCaching = [
     urlPattern: /^\w+:\/\/[^/]+\/(?:fr|en)\/r\//,
     handler: "NetworkOnly",
   },
+  {
+    // Écrans de session (ticket #59) : formulaires, cookies et jetons ne
+    // doivent jamais être resservis par le service worker.
+    urlPattern:
+      /^\w+:\/\/[^/]+\/(?:fr|en)\/(?:auth|restaurateur)(?:\/|$)/,
+    handler: "NetworkOnly",
+  },
 ];

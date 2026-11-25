@@ -11,6 +11,11 @@ Marché pilote : Cotonou.
 > et mini-stats. État vert du tag : PHPUnit 65/65, E2E 42/42 (1 ignoré),
 > Vitest 49/49, Lighthouse mobile ≥ 90.
 >
+> **Comptes restaurateur livrés sur `russ_playground` (2026-11-25)** :
+> inscription, vérification d'email, connexion par email ou téléphone,
+> déconnexion, réinitialisation par jeton signé, rôles serveur et ADR-026.
+> Toujours sans déploiement ni merge vers `main`.
+>
 > **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
 > comptes client et restaurateur, le back-office, le panier, la commande, le
 > paiement FedaPay et le modèle d'abonnement. **Aucun déploiement n'est

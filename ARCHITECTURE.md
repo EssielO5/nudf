@@ -141,6 +141,7 @@ le restaurateur ne lit que ses propres agrégats via
 - [ADR-023 - Événements d'analyse et agrégats quotidiens](./DECISIONS/ADR-023-analytics-evenements-agregats.md) *(Accepté)*
 - [ADR-024 - Rétention des événements d'analyse](./DECISIONS/ADR-024-retention-analytics.md) *(Accepté)*
 - [ADR-025 - Variantes visuelles du catalogue](./DECISIONS/ADR-025-supersede-004-variantes-visuelles.md) *(Accepté)*
+- [ADR-026 - Rôle primaire et permissions Spatie](./DECISIONS/ADR-026-role-primaire-permissions-spatie.md) *(Accepté)*
 
 ---
 
