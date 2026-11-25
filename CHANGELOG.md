@@ -870,6 +870,8 @@ Aucun déploiement n'est engagé.
 - Spec `docs/specs/mvp-transactionnel.md`, publiée en issue #45.
 - Découpage du lot 1 en tickets #46 à #51, avec dépendances natives.
 - Découpage du lot 2 en tickets #52 à #56, avec dépendances natives.
+- Découpage du lot 3 en tickets #59 à #64, avec dépendances natives.
+- Gestion des commandes restaurant déplacée au lot 4 avec le cycle de commande client.
 - Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
 
 ### Modifié

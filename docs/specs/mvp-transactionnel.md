@@ -361,10 +361,18 @@ contrôleurs, les Form Requests, les Policies, les transitions, la base et les
    - #55, journal d'audit métier.
    - #56, journal d'erreurs.
 3. **Lot 3, restaurateur** : comptes, inscription, validation admin, fiche,
-   horaires, photos, catégories, plats, disponibilité, vérification, commandes,
+   horaires, photos, catégories, plats, disponibilité, vérification,
    statistiques.
+   - #59, inscription et connexion restaurateur.
+   - #60, onboarding restaurateur et validation admin.
+   - #61, profil et horaires du restaurant.
+   - #62, menu complet du restaurateur.
+   - #63, photos du restaurant et des plats.
+   - #64, tableau de bord et statistiques.
+   La gestion des commandes restaurant est livrée avec le lot 4, car elle
+   dépend de la création de commande côté client.
 4. **Lot 4, client** : comptes, panier, checkout, retrait, livraison restaurant,
-   suivi, historique, annulation, animations.
+   suivi, historique, annulation, animations, gestion des commandes restaurant.
 5. **Lot 5, paiement et abonnement** : FedaPay sandbox, cash, webhooks,
    remboursements, plans, abonnement gratuit, future facturation.
 6. **Lot 6, déploiement** : preview, production, domaine, sauvegardes,
