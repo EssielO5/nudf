@@ -46,12 +46,12 @@ token révocable à la place. Quota `auth` : 10 req/min par IP (ADR-007a).
 
 | Méthode | Path | Auth | Corps / Query | Réponse 2xx |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone, password, password_confirmation, role?: restaurant, device_name? }` | `{ user }` ou `{ user, token }` (201) ; rôle toujours `restaurant` ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED` |
-| POST | `/api/v1/auth/login` | 🔓 | `{ identifier, password, device_name? }` ; `identifier` = email ou téléphone | `{ user }` ou `{ user, token }` (200) ; 401 `AUTH_INVALID_CREDENTIALS` identique pour un compte inconnu et un mauvais mot de passe |
+| POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone, password, password_confirmation, role?: restaurant, device_name? }` | `{ user }` ou `{ user, token }` (201) ; rôle toujours `restaurant` ; email comparé sans tenir compte de la casse après normalisation ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED` |
+| POST | `/api/v1/auth/login` | 🔓 | `{ identifier, password, device_name? }` ; `identifier` = email ou téléphone | `{ user }` ou `{ user, token }` (200) ; 401 `AUTH_INVALID_CREDENTIALS` identique pour un compte inconnu et un mauvais mot de passe ; email comparé sans tenir compte de la casse |
 | POST | `/api/v1/auth/logout` | 👤 | - | `{ ok: true }` (200) ; invalide la session et révoque le token courant |
 | GET  | `/api/v1/auth/me` | 👤 | - | `{ user }` (200) ; 401 `AUTH_UNAUTHENTICATED` |
-| POST | `/api/v1/auth/forgot-password` | 🔓 | `{ email }` | `{ ok: true }` (200) ; réponse identique pour un email connu ou inconnu |
-| POST | `/api/v1/auth/reset-password` | 🔓 | `{ token, email, password, password_confirmation }` | `{ ok: true }` (200) ; 400 `AUTH_RESET_TOKEN_INVALID` ; révoque tokens et sessions |
+| POST | `/api/v1/auth/forgot-password` | 🔓 | `{ email }` | `{ ok: true }` (200) ; broker appelé pour tout email, connu ou inconnu, afin de ne pas créer d'oracle temporel |
+| POST | `/api/v1/auth/reset-password` | 🔓 | `{ token, email, password, password_confirmation }` | `{ ok: true }` (200) ; 400 `AUTH_RESET_TOKEN_INVALID` ; email comparé sans tenir compte de la casse ; révoque tokens et sessions |
 | GET  | `/api/v1/auth/email/verify/{id}/{hash}` | 🔓 (URL signée temporaire) | `?expires=&signature=` | `{ ok: true }` si `Accept: application/json`, sinon 302 vers `{FRONTEND_URL}/{FRONTEND_LOCALE}/auth/verify-email?status=verified` ; 403 `AUTH_EMAIL_VERIFICATION_INVALID` |
 | POST | `/api/v1/auth/email/resend` | 👤 | - | `{ ok: true }` (200) ; sans effet si l'email est déjà vérifié ; quota `auth` |
 

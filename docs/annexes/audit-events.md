@@ -82,8 +82,10 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 Les événements d'authentification ne contiennent jamais l'email, le
 téléphone, le mot de passe, le jeton de réinitialisation ni le lien signé. Le
 type d'identifiant (`email` ou `phone`) suffit au support ; la valeur reste
-hors du journal (PII). Les échecs de connexion sur un compte inconnu sont
-enregistrés avec l'acteur `system`, sans identifiant.
+hors du journal (PII). Un échec de connexion et une demande de
+réinitialisation sont des actions anonymes : ils sont enregistrés avec
+l'acteur `system`, le compte connu restant le sujet. Un compte inconnu n'a
+aucun sujet.
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à

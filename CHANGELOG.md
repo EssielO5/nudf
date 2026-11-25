@@ -15,6 +15,33 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité de l'authentification (#59)
+
+### Corrigé
+- `POST /api/v1/auth/forgot-password` appelle désormais le broker pour tout
+  email, connu ou inconnu, dans une fenêtre de réponse uniforme de 1 seconde :
+  le chemin connu ne se distingue plus par sa latence (oracle temporel).
+- Les échecs de connexion et les demandes de réinitialisation, anonymes, sont
+  audités avec l'acteur `system` et le compte comme sujet, jamais comme acteur.
+- Le boot refuse `MAIL_MAILER=log` ou `array` et une URL `APP_URL` ou
+  `FRONTEND_URL` non HTTPS en staging/production : un jeton ne peut plus
+  partir dans un fichier de log ou en clair par configuration.
+- Les emails et téléphones historiques sont normalisés par migration
+  (`UserIdentifierNormalizer`) et un index unique sur `lower(email)` protège
+  les variantes de casse ; connexion, inscription et réinitialisation
+  recherchent l'email sans tenir compte de la casse.
+- Le test 429 manquant sur `POST /auth/reset-password` couvre désormais le
+  limiteur de cette route.
+
+### Sécurité
+- Garde-fous `DeploymentGuards` testés en unité : mailer réel et URLs HTTPS
+  exigés hors local/testing.
+- Le suivi des risques différés (OTP téléphone, 2FA admin, runbook de
+  déploiement, énumération à l'inscription, jetons dans l'URL, E2E et
+  alerting) est consigné dans #65.
+
+---
+
 ## [Non publié] : Comptes restaurateur, inscription et connexion (#59)
 
 ### Ajouté
