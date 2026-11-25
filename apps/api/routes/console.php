@@ -29,3 +29,7 @@ Schedule::command('audit:prune')->dailyAt('03:30')->withoutOverlapping();
 // La purge est limitée à WriteAuditEvent : les échecs de paiement ou de
 // remboursement ne doivent pas disparaître avec elle.
 Schedule::command('audit:prune-failed')->dailyAt('03:45')->withoutOverlapping();
+
+// Purge du journal d'erreurs au-delà de 90 jours (ADR-021, ticket #56).
+// Idempotente et sans chevauchement : une seconde exécution ne supprime rien.
+Schedule::command('errors:prune')->dailyAt('04:00')->withoutOverlapping();

@@ -7,11 +7,13 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ThrottleSanctumCsrf;
 use App\Http\TrustedProxies;
+use App\Observability\ErrorRecorder;
 use App\RateLimiting\RateLimitCounter;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Validation\ValidationException;
@@ -195,6 +197,13 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($e instanceof InvalidSignatureException) {
                 $code = 'AUTH_MAGIC_LINK_INVALID';
                 $message = 'Lien invalide ou expiré.';
+            } elseif ($status >= 500) {
+                // Un 500 explicite ne doit pas exposer son message interne
+                // (SQL, chemin, détail d'infrastructure) au client.
+                $code = $status === 503 ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR';
+                $message = $status === 503
+                    ? 'Service temporairement indisponible.'
+                    : 'Erreur interne. Réessayez.';
             } else {
                 $code = match ($status) {
                     403 => 'AUTH_FORBIDDEN',
@@ -216,6 +225,49 @@ return Application::configure(basePath: dirname(__DIR__))
                     'details' => [],
                 ],
             ], $status, $e->getHeaders());
+        });
+
+        // Fallback des exceptions non gérées (ticket #56) : la réponse reste
+        // générique même avec APP_DEBUG=true. Aucun message, fichier, ligne ni
+        // trace de l'exception ne sort vers le client. L'API est pure JSON :
+        // une exception non HTTP reçoit aussi ce format hors préfixe `api/`.
+        // Les 4xx, la validation, l'authentification et les réponses portées
+        // par une HttpResponseException gardent leur rendu framework.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($e instanceof HttpResponseException
+                || $e instanceof ValidationException
+                || $e instanceof AuthenticationException) {
+                return null;
+            }
+
+            $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+
+            if ($status < 500) {
+                return null;
+            }
+
+            $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
+
+            return response()->json([
+                'error' => [
+                    'code' => $status === 503 ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR',
+                    'message' => $status === 503
+                        ? 'Service temporairement indisponible.'
+                        : 'Erreur interne. Réessayez.',
+                    'details' => [],
+                ],
+            ], $status, $headers);
+        });
+
+        // Journal d'erreurs (ticket #56, ADR-021) : chaque exception non gérée
+        // est préparée et expurgée ici, puis mise en file. Enregistré en
+        // dernier pour que les autres rapports éventuels s'exécutent avant.
+        // `false` remplace le logger brut de Laravel par une entrée expurgée :
+        // aucun secret ni PII non masquée n'atteint le fichier de log. Le
+        // service absorbe ses propres échecs : une panne du journal ne doit
+        // jamais empêcher la réponse d'erreur de partir.
+        $exceptions->report(function (Throwable $e): ?bool {
+            return app(ErrorRecorder::class)->record($e);
         });
     })
     ->create();
