@@ -60,7 +60,14 @@ test("restaurateur soumet, admin approuve, visiteur voit la fiche", async ({
   const restaurantName = `Chez E2E ${token}`;
   const city = `Ville E2E ${token}`;
   const cuisine = `Cuisine E2E ${token}`;
-  const description = `Menu de test ${token} <script>alert("xss")</script>`;
+  const description = `Menu de test ${token} <img src=x onerror="alert('xss-desc')">`;
+  const reason = `Refus de test ${token} <img src=x onerror="alert('xss-reason')">`;
+
+  let dialogs = 0;
+  page.on("dialog", async (dialog) => {
+    dialogs += 1;
+    await dialog.dismiss();
+  });
 
   // 1. Inscription et vérification de l'email.
   await page.goto("/fr/auth/register");
@@ -127,15 +134,65 @@ test("restaurateur soumet, admin approuve, visiteur voit la fiche", async ({
   await expect(card).toBeVisible();
   await expect(card).toContainText(city);
   await expect(card).toContainText(email);
+  await expect(card.getByText(description, { exact: true })).toBeVisible();
+  expect(dialogs).toBe(0);
 
-  // 4. Approbation admin.
+  // 4. Refus motivé, visible par l'admin puis par le restaurateur.
+  await card.getByRole("button", { name: "Refuser" }).click();
+  await page.getByLabel("Motif du refus").fill(reason);
+  const [rejectResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        /\/api\/v1\/admin\/restaurants\/\d+\/reject$/.test(response.url()) &&
+        response.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: "Confirmer le refus" }).click(),
+  ]);
+  expect(rejectResponse.status()).toBe(200);
+
+  await page.getByRole("button", { name: "Tous" }).click();
+  const rejectedCard = page
+    .getByTestId("admin-restaurant")
+    .filter({ hasText: restaurantName });
+  await expect(rejectedCard.getByText(reason)).toBeVisible();
+  expect(dialogs).toBe(0);
+
+  // 5. Le restaurateur voit le motif, rendu en texte.
+  await page.goto("/fr/restaurateur");
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/auth\/login/);
+  await page.getByLabel("Email ou téléphone").fill(email);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/restaurateur/);
+
+  const rejectedPanel = page.getByTestId("onboarding-status");
+  await expect(rejectedPanel).toHaveAttribute("data-status", "rejected");
+  await expect(rejectedPanel.getByText(reason, { exact: true })).toBeVisible();
+  expect(dialogs).toBe(0);
+
+  // 6. Retour admin : une fiche refusée reste approuvable (ADR-027).
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/auth\/login/);
+  await page.getByLabel("Email ou téléphone").fill(ADMIN_EMAIL);
+  await page.getByLabel("Mot de passe").fill("password");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/restaurateur/);
+  await page.getByRole("link", { name: "Ouvrir l'espace admin" }).click();
+  await expect(page).toHaveURL(/\/fr\/admin\/restaurants/);
+
+  await page.getByRole("button", { name: "Tous" }).click();
+  await expect(rejectedCard).toBeVisible();
+  await expect(rejectedCard.getByText(reason)).toBeVisible();
+
+  // 7. Approbation admin.
   const [approveResponse] = await Promise.all([
     page.waitForResponse(
       (response) =>
         /\/api\/v1\/admin\/restaurants\/\d+\/approve$/.test(response.url()) &&
         response.request().method() === "POST",
     ),
-    card.getByRole("button", { name: "Approuver" }).click(),
+    rejectedCard.getByRole("button", { name: "Approuver" }).click(),
   ]);
   expect(approveResponse.status()).toBe(200);
 
@@ -143,17 +200,13 @@ test("restaurateur soumet, admin approuve, visiteur voit la fiche", async ({
     page.getByText(`Fiche publiée : ${restaurantName}.`, { exact: true }),
   ).toBeVisible();
 
-  const publicLink = page.getByRole("link", { name: "Voir la fiche publique" });
+  const publicLink = page
+    .getByRole("status")
+    .getByRole("link", { name: "Voir la fiche publique" });
   const publicPath = await publicLink.getAttribute("href");
   expect(publicPath).toMatch(/^\/fr\/restaurants\/[a-z0-9-]+$/);
 
-  // 5. Visiteur : la fiche est publique, la description est rendue en texte.
-  let dialogs = 0;
-  page.on("dialog", async (dialog) => {
-    dialogs += 1;
-    await dialog.dismiss();
-  });
-
+  // 8. Visiteur : la fiche est publique, la description est rendue en texte.
   const response = await page.goto(publicPath ?? "");
   expect(response?.status()).toBe(200);
   await expect(

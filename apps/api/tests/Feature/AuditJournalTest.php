@@ -613,10 +613,10 @@ class AuditJournalTest extends TestCase
 
     public function test_restaurant_changes_are_audited_with_before_and_after(): void
     {
-        $this->restaurant->update([
+        $this->restaurant->forceFill([
             'name' => 'Nom audite',
             'is_active' => false,
-        ]);
+        ])->save();
 
         $event = $this->latestEvent('restaurant_updated');
 

@@ -312,7 +312,9 @@ Il n'expose jamais l'identifiant du compte admin qui a tranché.
 
 L'objet `adminRestaurant` reprend les champs de `onboardingRestaurant`, ajoute
 `is_verified`, `is_demo` et `owner` (`{ id, name, email, phone }`). Le
-téléphone et l'email du responsable servent à vérifier une demande ; ils ne
+téléphone et l'email du responsable servent à vérifier une demande ; ils sont
+renvoyés pour une fiche `pending`, `rejected` ou `suspended`, et remis à
+`null` pour une fiche `approved` afin de limiter les PII dans la liste. Ils ne
 sont jamais recopiés dans le journal d'audit.
 
 ### Restaurants (compléments à venir)

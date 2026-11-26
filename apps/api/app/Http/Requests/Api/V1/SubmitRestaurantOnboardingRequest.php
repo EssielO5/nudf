@@ -63,9 +63,14 @@ class SubmitRestaurantOnboardingRequest extends FormRequest
             // que silencieusement ignorée.
             'owner_id' => ['prohibited'],
             'slug' => ['prohibited'],
-            'onboarding_status' => ['prohibited'],
+            'country' => ['prohibited'],
             'is_active' => ['prohibited'],
             'is_verified' => ['prohibited'],
+            'is_demo' => ['prohibited'],
+            'onboarding_status' => ['prohibited'],
+            'onboarding_reason' => ['prohibited'],
+            'onboarding_reviewed_at' => ['prohibited'],
+            'onboarding_reviewed_by' => ['prohibited'],
         ];
     }
 
@@ -99,9 +104,14 @@ class SubmitRestaurantOnboardingRequest extends FormRequest
             'lng.required_with' => 'La latitude et la longitude vont ensemble.',
             'owner_id.prohibited' => 'Le propriétaire est déterminé par le serveur.',
             'slug.prohibited' => 'Le slug est déterminé par le serveur.',
-            'onboarding_status.prohibited' => 'Le statut est déterminé par le serveur.',
+            'country.prohibited' => 'Le pays est déterminé par le serveur.',
             'is_active.prohibited' => 'L\'état de publication est déterminé par le serveur.',
             'is_verified.prohibited' => 'La vérification est déterminée par le serveur.',
+            'is_demo.prohibited' => 'Le statut de démonstration est déterminé par le serveur.',
+            'onboarding_status.prohibited' => 'Le statut est déterminé par le serveur.',
+            'onboarding_reason.prohibited' => 'Le motif est déterminé par le serveur.',
+            'onboarding_reviewed_at.prohibited' => 'La date de décision est déterminée par le serveur.',
+            'onboarding_reviewed_by.prohibited' => 'Le décideur est déterminé par le serveur.',
         ];
     }
 }

@@ -188,7 +188,7 @@ class RestaurantStatsEndpointTest extends TestCase
 
     public function test_inactive_restaurant_stats_are_not_exposed(): void
     {
-        $this->restaurant->update(['is_active' => false]);
+        $this->restaurant->forceFill(['is_active' => false])->save();
 
         Sanctum::actingAs($this->owner);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\RestaurantOnboardingStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,7 +12,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Fiche restaurant vue par un admin (ticket #60).
  *
  * Ajoute le propriétaire pour que l'admin puisse vérifier une demande et le
- * joindre. Aucune donnée de paiement ni de session n'entre ici.
+ * joindre. Le contact du responsable n'est renvoyé que tant que la fiche est
+ * à traiter : une fiche approuvée n'expose plus ces PII dans la liste. Aucune
+ * donnée de paiement ni de session n'entre ici.
  */
 final class AdminRestaurantResource extends JsonResource
 {
@@ -43,9 +46,19 @@ final class AdminRestaurantResource extends JsonResource
             'owner' => $this->whenLoaded('owner', fn (): ?array => $this->owner === null ? null : [
                 'id' => $this->owner->id,
                 'name' => $this->owner->name,
-                'email' => $this->owner->email,
-                'phone' => $this->owner->phone,
+                'email' => $this->ownerContactVisible() ? $this->owner->email : null,
+                'phone' => $this->ownerContactVisible() ? $this->owner->phone : null,
             ]),
         ];
+    }
+
+    /**
+     * Le contact du responsable sert à vérifier une demande. Une fois la
+     * fiche approuvée, la liste admin n'en a plus besoin : les coordonnées
+     * publiques du restaurant restent, elles, disponibles.
+     */
+    private function ownerContactVisible(): bool
+    {
+        return $this->onboarding_status !== RestaurantOnboardingStatus::Approved;
     }
 }

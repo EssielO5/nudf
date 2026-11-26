@@ -2,11 +2,24 @@
 
 namespace Database\Factories;
 
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class RestaurantFactory extends Factory
 {
+    /**
+     * La factory contourne volontairement `$fillable` : les tests doivent
+     * pouvoir poser les champs serveur (propriétaire, slug, statut, flags)
+     * sans rouvrir le mass assignment de l'API.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function newModel(array $attributes = [])
+    {
+        return (new Restaurant)->forceFill($attributes);
+    }
+
     public function definition(): array
     {
         return [
@@ -35,8 +48,8 @@ class RestaurantFactory extends Factory
             'is_verified' => fake()->boolean(80),
             'is_active' => true,
             'onboarding_status' => 'approved',
-            'rating_average' => fake()->randomFloat(2, 0, 5),
-            'rating_count' => fake()->numberBetween(0, 100),
+            // Les notes publiques viennent du seed de démonstration ou d'un
+            // test explicite ; la factory ne doit pas inventer une note.
         ];
     }
 }

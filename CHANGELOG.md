@@ -15,6 +15,29 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité de l'onboarding (#60)
+
+### Corrigé
+- Les champs serveur (`owner_id`, `slug`, `country`, `is_active`,
+  `is_verified`, `is_demo`, `onboarding_*`) ne sont plus mass-assignables :
+  ils sont hors de `$fillable`, refusés par `prohibited` dans la requête de
+  soumission, et posés par `forceFill()` ou affectation directe.
+- Le contact du responsable est masqué (`null`) pour les fiches `approved`
+  dans la liste admin ; il reste disponible pour les demandes à traiter.
+- Une collision de slug concurrente est retentée au lieu de renvoyer 500.
+- Tests négatifs ajoutés : champs serveur interdits, configuration CSRF
+  stateful de la soumission et des décisions admin, XSS du motif et de la
+  description dans le back-office et l'espace restaurateur.
+
+### Sécurité
+- La revue ne relève plus de risque de mass assignment latent sur la fiche
+  restaurant ; le prochain endpoint d'édition (#61) ne peut plus hériter d'un
+  `$fillable` qui accepte `owner_id`, `slug` ou `onboarding_status`.
+- Le suivi des points différés (audit des lectures admin, invalidation du
+  cache, historique des motifs) est dans #66.
+
+---
+
 ## [Non publié] : Onboarding restaurateur et validation admin (#60)
 
 ### Ajouté

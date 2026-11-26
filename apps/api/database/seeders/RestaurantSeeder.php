@@ -122,6 +122,9 @@ class RestaurantSeeder extends Seeder
             $restaurant = Restaurant::withTrashed()->firstOrNew(['slug' => $data['slug']]);
             $restaurant->forceFill([
                 'owner_id' => $owner->id,
+                // `slug` n'est plus mass-assignable : la recherche le pose,
+                // mais la création doit le forcer explicitement.
+                'slug' => $data['slug'],
                 'name' => $data['name'],
                 'description' => $data['description'],
                 'phone' => $this->demoPhone($index),

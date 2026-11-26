@@ -17,10 +17,16 @@ class Restaurant extends Model
     /** @use HasFactory<RestaurantFactory> */
     use HasFactory, SoftDeletes;
 
+    /**
+     * Champs métier modifiables par un formulaire.
+     *
+     * Les champs de propriété, de publication, de vérification et
+     * d'onboarding restent hors du mass assignment : le contrôleur, le
+     * seeder et la factory les posent explicitement par `forceFill()` ou par
+     * affectation directe (ADR-027, revue sécurité #60).
+     */
     protected $fillable = [
-        'owner_id',
         'name',
-        'slug',
         'description',
         'phone',
         'email',
@@ -32,13 +38,6 @@ class Restaurant extends Model
         'cover_image',
         'logo',
         'opening_hours',
-        'is_verified',
-        'is_active',
-        'is_demo',
-        'onboarding_status',
-        'onboarding_reason',
-        'onboarding_reviewed_at',
-        'onboarding_reviewed_by',
     ];
 
     protected function casts(): array

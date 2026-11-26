@@ -7,8 +7,11 @@ namespace Tests\Feature;
 use App\Models\AuditEvent;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CleansAnalyticsFixtures;
 use Tests\Concerns\SeedsTestDatabase;
@@ -105,6 +108,30 @@ class RestaurantOnboardingTest extends TestCase
         $this->assertStringNotContainsString((string) $restaurant->phone, $rawAudit);
         $this->assertStringNotContainsString((string) $restaurant->email, $rawAudit);
         $this->assertStringNotContainsString((string) $restaurant->address, $rawAudit);
+    }
+
+    public function test_submission_suffixes_a_slug_already_taken(): void
+    {
+        $this->createRestaurant('approved', [
+            'name' => 'Chez Doublon',
+            'slug' => 'chez-doublon',
+        ]);
+
+        $secondOwner = $this->trackUser(User::factory()->create([
+            'role' => 'restaurant',
+        ]));
+
+        Sanctum::actingAs($secondOwner);
+
+        $response = $this->postJson('/api/v1/restaurant/onboarding', $this->onboardingPayload([
+            'name' => 'Chez Doublon',
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('restaurant.slug', 'chez-doublon-2');
+
+        $restaurant = Restaurant::where('slug', 'chez-doublon-2')->firstOrFail();
+        $this->restaurantIds[] = $restaurant->id;
+        $this->trackAnalyticsRestaurant($restaurant);
     }
 
     public function test_pending_restaurant_is_invisible_on_public_pages(): void
@@ -235,6 +262,83 @@ class RestaurantOnboardingTest extends TestCase
             ]);
     }
 
+    public function test_submission_rejects_server_managed_fields(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/restaurant/onboarding', $this->onboardingPayload([
+            'owner_id' => $this->admin->id,
+            'slug' => 'slug-forge',
+            'country' => 'FR',
+            'is_active' => false,
+            'is_verified' => true,
+            'is_demo' => true,
+            'onboarding_status' => 'approved',
+            'onboarding_reason' => 'Motif forgé.',
+            'onboarding_reviewed_at' => now()->toIso8601String(),
+            'onboarding_reviewed_by' => $this->admin->id,
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure([
+                'error' => [
+                    'details' => [
+                        'owner_id',
+                        'slug',
+                        'country',
+                        'is_active',
+                        'is_verified',
+                        'is_demo',
+                        'onboarding_status',
+                        'onboarding_reason',
+                        'onboarding_reviewed_at',
+                        'onboarding_reviewed_by',
+                    ],
+                ],
+            ]);
+
+        $this->assertSame(0, Restaurant::where('slug', 'slug-forge')->count());
+        $this->assertSame(0, Restaurant::where('owner_id', $this->owner->id)->count());
+    }
+
+    /**
+     * `VerifyCsrfToken` est volontairement inactif pendant PHPUnit
+     * (`runningUnitTests()`), donc un 419 réel ne peut pas être testé ici. On
+     * vérifie la configuration qui l'active : groupe stateful et absence
+     * d'exception CSRF. Le 419 a été vérifié manuellement sur l'API locale
+     * avec un `Origin` frontend et sans `X-XSRF-TOKEN`.
+     */
+    public function test_onboarding_and_admin_writes_are_csrf_protected(): void
+    {
+        $names = [
+            'api.v1.restaurant.onboarding.store',
+            'api.v1.admin.restaurants.approve',
+            'api.v1.admin.restaurants.reject',
+            'api.v1.admin.restaurants.suspend',
+        ];
+
+        $excluded = app(ValidateCsrfToken::class)->getExcludedPaths();
+
+        foreach ($names as $name) {
+            $route = Route::getRoutes()->getByName($name);
+
+            $this->assertNotNull($route, "Route absente : {$name}.");
+
+            $this->assertContains(
+                EnsureFrontendRequestsAreStateful::class,
+                $route->gatherMiddleware(),
+                "La route {$name} doit rester stateful pour que le CSRF s'applique.",
+            );
+
+            $this->assertFalse(
+                collect($excluded)->contains(
+                    static fn (string $except): bool => Str::is($except, $route->uri()),
+                ),
+                "La route {$name} ne doit pas être exemptée de CSRF.",
+            );
+        }
+    }
+
     public function test_admin_lists_pending_restaurants_with_owner_information(): void
     {
         $pending = $this->createRestaurant('pending');
@@ -254,6 +358,21 @@ class RestaurantOnboardingTest extends TestCase
             ->assertJsonPath('data.0.cuisine_type', $pending->cuisine_type);
 
         $this->assertNotSame($approved->id, $response->json('data.0.id'));
+    }
+
+    public function test_admin_list_hides_owner_contact_for_approved_restaurants(): void
+    {
+        $approved = $this->createRestaurant('approved');
+
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/admin/restaurants?onboarding_status=approved&city='.urlencode((string) $approved->city))
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $approved->id)
+            ->assertJsonPath('data.0.owner.id', $this->owner->id)
+            ->assertJsonPath('data.0.owner.name', $this->owner->name)
+            ->assertJsonPath('data.0.owner.email', null)
+            ->assertJsonPath('data.0.owner.phone', null);
     }
 
     public function test_admin_approves_and_restaurant_becomes_public(): void
