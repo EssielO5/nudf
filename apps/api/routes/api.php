@@ -12,7 +12,10 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\RestaurantCategoryController;
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\RestaurantDishController;
+use App\Http\Controllers\Api\V1\RestaurantMenuController;
 use App\Http\Controllers\Api\V1\RestaurantOnboardingController;
 use App\Http\Controllers\Api\V1\RestaurantProfileController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
@@ -121,6 +124,47 @@ Route::prefix('v1/restaurant')
             ->name('api.v1.restaurant.profile.show');
         Route::put('profile', [RestaurantProfileController::class, 'update'])
             ->name('api.v1.restaurant.profile.update');
+
+        // Menu complet (ticket #62) : même invariant, aucune route ne porte
+        // d'identifiant de restaurant. `order` est déclaré avant `{category}`
+        // pour ne jamais être capturé comme un identifiant.
+        Route::get('categories', [RestaurantCategoryController::class, 'index'])
+            ->name('api.v1.restaurant.categories.index');
+        Route::post('categories', [RestaurantCategoryController::class, 'store'])
+            ->name('api.v1.restaurant.categories.store');
+        Route::put('categories/order', [RestaurantCategoryController::class, 'reorder'])
+            ->name('api.v1.restaurant.categories.reorder');
+        Route::get('categories/{category}', [RestaurantCategoryController::class, 'show'])
+            ->whereNumber('category')
+            ->name('api.v1.restaurant.categories.show');
+        Route::put('categories/{category}', [RestaurantCategoryController::class, 'update'])
+            ->whereNumber('category')
+            ->name('api.v1.restaurant.categories.update');
+        Route::delete('categories/{category}', [RestaurantCategoryController::class, 'destroy'])
+            ->whereNumber('category')
+            ->name('api.v1.restaurant.categories.destroy');
+
+        Route::get('dishes', [RestaurantDishController::class, 'index'])
+            ->name('api.v1.restaurant.dishes.index');
+        Route::post('dishes', [RestaurantDishController::class, 'store'])
+            ->name('api.v1.restaurant.dishes.store');
+        Route::get('dishes/{dish}', [RestaurantDishController::class, 'show'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.show');
+        Route::put('dishes/{dish}', [RestaurantDishController::class, 'update'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.update');
+        Route::patch('dishes/{dish}/availability', [RestaurantDishController::class, 'availability'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.availability');
+        Route::delete('dishes/{dish}', [RestaurantDishController::class, 'destroy'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.destroy');
+
+        Route::get('menu', [RestaurantMenuController::class, 'show'])
+            ->name('api.v1.restaurant.menu.show');
+        Route::post('menu/verify', [RestaurantMenuController::class, 'verify'])
+            ->name('api.v1.restaurant.menu.verify');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle

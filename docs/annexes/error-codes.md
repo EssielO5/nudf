@@ -77,7 +77,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `DISH_NOT_FOUND` | 404 | Plat introuvable. | |
 | `DISH_UNAVAILABLE` | 409 | Ce plat n'est plus disponible. | `is_available = false` |
 | `DISH_PRICE_INVALID` | 422 | Prix invalide. | Doit être ≥ 0 |
-| `DISH_ALLERGEN_INVALID` | 422 | Code allergène inconnu. | Liste standardisée |
+| `DISH_ALLERGEN_INVALID` | 422 | Code allergène inconnu. | Liste standardisée ; les écritures du menu (#62) renvoient `VALIDATION_FAILED` avec `details.allergens.<index>` |
 | `DISH_NOT_OWNED_BY_RESTAURANT` | 422 | Ce plat n'appartient pas à ce restaurant. | |
 
 ---
@@ -87,8 +87,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
 | `CATEGORY_NOT_FOUND` | 404 | Catégorie introuvable. | |
-| `CATEGORY_DUPLICATE_NAME` | 409 | Une catégorie porte déjà ce nom dans ce restaurant. | UNIQUE (restaurant_id, name) |
-| `CATEGORY_HAS_DISHES` | 409 | Cette catégorie contient encore des plats. | Suppression refusée |
+| `CATEGORY_DUPLICATE_NAME` | 409 | Une catégorie porte déjà ce nom dans ce restaurant. | UNIQUE (restaurant_id, name) ; inclut les catégories supprimées logiquement (#62) |
+| `CATEGORY_HAS_DISHES` | 409 | Cette catégorie contient encore des plats. | Suppression refusée tant qu'un plat actif y reste (#62) |
 
 ---
 

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 interface MenuDishListProps {
   dishes: Dish[];
   unavailableLabel: string;
+  allergensLabel: string;
 }
 
 /**
@@ -15,6 +16,7 @@ interface MenuDishListProps {
 export function MenuDishList({
   dishes,
   unavailableLabel,
+  allergensLabel,
 }: MenuDishListProps): React.JSX.Element {
   return (
     <ul className="flex flex-col border-t border-border">
@@ -22,6 +24,9 @@ export function MenuDishList({
         const details = [
           dish.is_available ? null : unavailableLabel,
           dish.ingredients.join(", "),
+          dish.allergens.length === 0
+            ? null
+            : `${allergensLabel} : ${dish.allergens.join(", ")}`,
           dish.preparation_time !== null
             ? `${dish.preparation_time} min`
             : null,

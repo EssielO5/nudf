@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import type {
+  RestaurantMenuResponse,
   RestaurantOnboarding,
   RestaurantProfile,
 } from "@nudf/shared-types";
@@ -10,9 +11,11 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { getSessionUser } from "@/lib/auth-server";
+import { getMyMenu } from "@/lib/menu-server";
 import { getMyOnboarding } from "@/lib/onboarding-server";
 import { getMyProfile } from "@/lib/profile-server";
 import { authMetadata } from "../auth/auth-metadata";
+import { MenuManager } from "./menu-manager";
 import { OnboardingForm } from "./onboarding-form";
 import { OnboardingStatus } from "./onboarding-status";
 import { ProfileForm } from "./profile-form";
@@ -61,12 +64,13 @@ export default async function RestaurateurPage({
 
   let onboarding: RestaurantOnboarding | null = null;
   let profile: RestaurantProfile | null = null;
+  let menu: RestaurantMenuResponse | null = null;
 
   if (user.role === "restaurant" && user.email_verified) {
     onboarding = await getMyOnboarding();
 
     if (onboarding !== null) {
-      profile = await getMyProfile();
+      [profile, menu] = await Promise.all([getMyProfile(), getMyMenu()]);
     }
   }
 
@@ -158,6 +162,12 @@ export default async function RestaurateurPage({
                     <div className="mt-4">
                       <ProfileForm restaurant={profile} />
                     </div>
+                  </section>
+                )}
+
+                {menu === null ? null : (
+                  <section className="border-t border-border pt-6">
+                    <MenuManager locale={locale} menu={menu} />
                   </section>
                 )}
               </div>

@@ -67,6 +67,23 @@ class Restaurant extends Model
     }
 
     /**
+     * Jours entiers depuis la dernière vérification du menu (ADR-010).
+     * `null` quand le menu n'a jamais été vérifié.
+     */
+    public function freshnessDays(): ?int
+    {
+        if ($this->menu_updated_at === null) {
+            return null;
+        }
+
+        return (int) abs(
+            now()->startOfDay()->diffInDays(
+                (clone $this->menu_updated_at)->startOfDay(),
+            ),
+        );
+    }
+
+    /**
      * Applique une décision admin sur la fiche (ticket #60).
      *
      * Le contrôle de transition et la sauvegarde restent au contrôleur ; ce

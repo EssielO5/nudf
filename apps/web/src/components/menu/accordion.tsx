@@ -46,6 +46,7 @@ export function AccordionMenu({
                 <MenuDishList
                   dishes={dishes}
                   unavailableLabel={t("unavailable")}
+                  allergensLabel={t("allergens_label")}
                 />
               </div>
             </details>

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Concerns\AbortsWithErrorCode;
+use App\Http\Controllers\Concerns\ResolvesOwnedRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\UpdateRestaurantProfileRequest;
 use App\Http\Resources\RestaurantProfileResource;
@@ -13,7 +13,6 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Fiche et horaires du restaurateur connecté (ticket #61).
@@ -31,7 +30,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class RestaurantProfileController extends Controller
 {
-    use AbortsWithErrorCode;
+    use ResolvesOwnedRestaurant;
 
     /**
      * @var list<string>
@@ -52,7 +51,7 @@ final class RestaurantProfileController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $restaurant = $this->ownedRestaurant($user, 'viewProfile');
+        $restaurant = $this->resolveOwnedRestaurantFor($user, 'viewProfile', Restaurant::class);
 
         return response()->json([
             'restaurant' => new RestaurantProfileResource($restaurant),
@@ -63,7 +62,7 @@ final class RestaurantProfileController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $restaurant = $this->ownedRestaurant($user, 'updateProfile');
+        $restaurant = $this->resolveOwnedRestaurantFor($user, 'updateProfile', Restaurant::class);
 
         $data = Arr::only($request->validated(), self::EDITABLE_FIELDS);
 
@@ -74,20 +73,5 @@ final class RestaurantProfileController extends Controller
         return response()->json([
             'restaurant' => new RestaurantProfileResource($restaurant->fresh()),
         ]);
-    }
-
-    private function ownedRestaurant(User $user, string $ability): Restaurant
-    {
-        $restaurant = $user->restaurants()->orderBy('id')->first();
-
-        if ($restaurant === null) {
-            $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
-        }
-
-        if (! Gate::forUser($user)->allows($ability, $restaurant)) {
-            $this->abortForbidden();
-        }
-
-        return $restaurant;
     }
 }

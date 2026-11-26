@@ -288,6 +288,134 @@ export const MenuResponseSchema = z.object({
 export type MenuResponse = z.infer<typeof MenuResponseSchema>;
 
 /**
+ * Menu privé du restaurateur connecté (ticket #62).
+ *
+ * Même forme que le menu public, avec les plats indisponibles, les plats sans
+ * catégorie et l'identifiant de catégorie nécessaire à l'éditeur. La fraîcheur
+ * est celle du serveur : le web ne la recalcule pas.
+ */
+export const RestaurantDishSchema = DishSchema.extend({
+  category_id: z.number().nullable(),
+});
+export type RestaurantDish = z.infer<typeof RestaurantDishSchema>;
+
+export const RestaurantMenuCategorySchema = z.object({
+  category: CategorySchema.nullable(),
+  dishes: z.array(RestaurantDishSchema),
+});
+export type RestaurantMenuCategory = z.infer<
+  typeof RestaurantMenuCategorySchema
+>;
+
+export const RestaurantMenuResponseSchema = z.object({
+  restaurant: z.object({
+    id: z.number(),
+    name: z.string(),
+    slug: z.string(),
+  }),
+  menu_updated_at: z.string().nullable(),
+  freshness_days: z.number().nullable(),
+  categories: z.array(RestaurantMenuCategorySchema),
+});
+export type RestaurantMenuResponse = z.infer<
+  typeof RestaurantMenuResponseSchema
+>;
+
+export const RestaurantMenuVerifyResponseSchema = z.object({
+  menu_updated_at: z.string().nullable(),
+  freshness_days: z.number().nullable(),
+});
+export type RestaurantMenuVerifyResponse = z.infer<
+  typeof RestaurantMenuVerifyResponseSchema
+>;
+
+export const CategoryResponseSchema = z.object({
+  category: CategorySchema,
+});
+export type CategoryResponse = z.infer<typeof CategoryResponseSchema>;
+
+export const CategoryListResponseSchema = z.object({
+  data: z.array(CategorySchema),
+});
+export type CategoryListResponse = z.infer<typeof CategoryListResponseSchema>;
+
+export const DishResponseSchema = z.object({
+  dish: RestaurantDishSchema,
+});
+export type DishResponse = z.infer<typeof DishResponseSchema>;
+
+/**
+ * Charge utile d'écriture d'une catégorie (ticket #62).
+ * Le formulaire valide avant l'API ; le serveur reste l'autorité.
+ */
+export const MenuCategoryPayloadSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(2000).nullable(),
+  })
+  .strict();
+export type MenuCategoryPayload = z.infer<typeof MenuCategoryPayloadSchema>;
+
+const MenuTagSchema = z.string().trim().min(1).max(80);
+
+/**
+ * Codes d'allergènes acceptés (ADR-004 §4). La liste est alignée sur
+ * `App\Support\Allergens` côté API : un libellé libre est refusé avant l'envoi.
+ */
+export const ALLERGEN_CODES = [
+  "arachide",
+  "crustacé",
+  "fruits à coque",
+  "gluten",
+  "lactose",
+  "mollusque",
+  "poisson",
+  "sésame",
+  "soja",
+  "œuf",
+] as const;
+
+export const AllergenCodeSchema = z.enum(ALLERGEN_CODES);
+export type AllergenCode = z.infer<typeof AllergenCodeSchema>;
+
+/**
+ * Charge utile d'écriture d'un plat (ticket #62). Le prix est en centimes
+ * XOF, comme la base et le contrat public (ADR-004).
+ */
+export const MenuDishPayloadSchema = z
+  .object({
+    category_id: z.number().int().positive(),
+    name: z.string().trim().min(2).max(180),
+    description: z.string().trim().max(2000).nullable(),
+    price: z.number().int().min(1).max(100_000_000),
+    ingredients: z.array(MenuTagSchema).max(30),
+    allergens: z.array(AllergenCodeSchema).max(15),
+    is_available: z.boolean(),
+    is_featured: z.boolean(),
+    preparation_time: z.number().int().min(1).max(240).nullable(),
+  })
+  .strict();
+export type MenuDishPayload = z.infer<typeof MenuDishPayloadSchema>;
+
+export const MenuDishAvailabilityPayloadSchema = z
+  .object({
+    is_available: z.boolean(),
+  })
+  .strict();
+export type MenuDishAvailabilityPayload = z.infer<
+  typeof MenuDishAvailabilityPayloadSchema
+>;
+
+export const MenuCategoryOrderPayloadSchema = z
+  .object({
+    ids: z.array(z.number().int().positive()).min(1),
+  })
+  .strict();
+export type MenuCategoryOrderPayload = z.infer<
+  typeof MenuCategoryOrderPayloadSchema
+>;
+
+/**
  * Écran restaurateur (lien magique signé, ADR-010). La route de lecture renvoie
  * le menu complet et les URLs d'action signées ; `category` vaut `null` pour le
  * bucket final des plats sans catégorie existante.

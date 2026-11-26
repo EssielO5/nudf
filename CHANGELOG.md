@@ -15,6 +15,51 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Menu complet du restaurateur (#62)
+
+### Ajouté
+- CRUD authentifié des catégories et des plats
+  (`/api/v1/restaurant/categories` et `/api/v1/restaurant/dishes`) : création,
+  modification, suppression logique, réordonnancement complet des catégories
+  et bascule explicite de disponibilité.
+- `GET /api/v1/restaurant/menu` : menu privé complet, plats indisponibles et
+  sans catégorie inclus, avec `menu_updated_at` et `freshness_days`.
+- `POST /api/v1/restaurant/menu/verify` : vérification du menu du jour par le
+  restaurateur connecté ; le badge public passe à « Vérifié aujourd'hui ».
+- Éditeur web « Gérer votre menu » dans l'espace restaurateur : catégories
+  (ajout, renommage, ordre, suppression), plats (ajout, modification, prix en
+  FCFA converti en centimes, ingrédients, allergènes, disponibilité, mise en
+  avant) et confirmation du menu. Les allergènes sont aussi affichés sur le
+  menu public.
+- Contrats Zod partagés du menu privé, des charges utiles et des réponses
+  d'écriture.
+- Tests Feature : catégories, ordre, suppression refusée si des plats restent,
+  noms en double même supprimés, plats, prix négatif, allergènes, disponibilité,
+  isolation entre restaurants, vérification du menu, audit, CSRF, 401/403/404/
+  422/429.
+- Test E2E : connexion, création et renommage d'une catégorie, ajout,
+  modification, bascule et suppression d'un plat, réordonnancement, suppression
+  de la catégorie vide, vérification publique et XSS rendu en texte.
+
+### Sécurité
+- Policies `CategoryPolicy` et `DishPolicy` (propriétaire uniquement), plus
+  `viewMenu` et `verifyMenu` sur `RestaurantPolicy`, vérifiées directement par
+  test (`Gate::allows`) en plus des middlewares `role:restaurant`, `verified`,
+  `throttle:api` et du CSRF stateful.
+- Aucun identifiant de restaurant dans les URL : catégorie ou plat d'un autre
+  restaurant répond 404, jamais 403, pour ne pas révéler son existence.
+- Champs serveur (`restaurant_id`, identifiants, dates, `deleted_at`) refusés
+  par `prohibited`. Prix entier strictement positif et borné, catégorie
+  obligatoire pour qu'un plat reste visible publiquement, listes d'ingrédients
+  et d'allergènes bornées, allergènes limités aux codes standardisés d'ADR-004
+  §4, menu plafonné à 50 catégories et 500 plats, champ `image` interdit
+  jusqu'à l'upload contrôlé du ticket #63. Test E2E 419 sur une écriture sans
+  jeton CSRF.
+- Audit avant/après de chaque création, modification, suppression,
+  disponibilité et vérification, avec l'acteur connecté.
+
+---
+
 ## [Non publié] : Fiche et horaires du restaurant (#61)
 
 ### Ajouté

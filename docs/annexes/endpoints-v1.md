@@ -225,26 +225,44 @@ Il n'expose jamais l'identifiant du compte admin qui a tranché.
 | GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | - | `{ order, items, client }` |
 | PATCH | `/api/v1/restaurant/orders/{id}/status` | 🏪 | `{ status: confirmed\|preparing\|ready\|delivered\|cancelled }` | `{ order }` ; transition valide uniquement |
 
-### Catégories (CRUD)
+### Menu privé, catégories et plats (implémenté #62)
 
-| Méthode | Path | Auth | Corps | Réponse |
+Toutes ces routes sont réservées au rôle `restaurant` vérifié et agissent sur
+la fiche du compte connecté : aucun identifiant de restaurant dans l'URL, donc
+aucun IDOR. Une catégorie ou un plat d'un autre restaurant répond 404
+(`CATEGORY_NOT_FOUND` ou `DISH_NOT_FOUND`). Chaque écriture est auditée
+(`category_created`, `category_updated`, `category_deleted`,
+`categories_reordered`, `dish_created`, `dish_updated`, `dish_deleted` et
+`dish_availability_toggled`).
+
+| Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
+| GET    | `/api/v1/restaurant/menu` | 🏪 | - | `{ restaurant: {id, name, slug}, menu_updated_at, freshness_days, categories: [ { category \| null, dishes: [dish] } ] }` ; toutes les catégories actives et tous les plats, y compris indisponibles et sans catégorie ; `dish.category_id` est exposé pour l'éditeur |
+| POST   | `/api/v1/restaurant/menu/verify` | 🏪 | - | `{ menu_updated_at, freshness_days: 0 }` ; pose `menu_updated_at = now()` et écrit `menu_verified` |
 | GET    | `/api/v1/restaurant/categories` | 🏪 | - | `{ data: [category] }` |
-| POST   | `/api/v1/restaurant/categories` | 🏪 | `{ name, description?, display_order? }` | `{ category }` (201) |
-| GET    | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ category }` |
-| PUT    | `/api/v1/restaurant/categories/{id}` | 🏪 | `{ name?, description?, display_order? }` | `{ category }` |
-| DELETE | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete |
-
-### Plats (CRUD)
-
-| Méthode | Path | Auth | Corps | Réponse |
-|---|---|---|---|---|
-| GET    | `/api/v1/restaurant/dishes` | 🏪 | `?category_id=&page=&per_page=` | `{ data: [dish], meta }` |
-| POST   | `/api/v1/restaurant/dishes` | 🏪 | `{ category_id, name, description?, price, ingredients?, allergens?, is_available?, is_featured?, preparation_time?, image? }` | `{ dish }` (201) |
-| GET    | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ dish }` |
-| PUT    | `/api/v1/restaurant/dishes/{id}` | 🏪 | (mêmes champs que POST, tous optionnels) | `{ dish }` |
+| POST   | `/api/v1/restaurant/categories` | 🏪 | `{ name, description?, display_order? }` | `{ category }` (201) ; `display_order` par défaut = fin de liste ; 409 `CATEGORY_DUPLICATE_NAME` si le nom existe déjà, même supprimé |
+| PUT    | `/api/v1/restaurant/categories/order` | 🏪 | `{ ids: [int, ...] }` | `{ data: [category] }` ; la liste doit contenir exactement les catégories actives, dans le nouvel ordre ; 422 `VALIDATION_FAILED` sinon |
+| GET    | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ category }` ; 404 `CATEGORY_NOT_FOUND` si hors resto |
+| PUT    | `/api/v1/restaurant/categories/{id}` | 🏪 | `{ name?, description?, display_order? }` | `{ category }` ; 404 `CATEGORY_NOT_FOUND` si hors resto, 409 `CATEGORY_DUPLICATE_NAME` si le nom existe déjà (même supprimé) |
+| DELETE | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete ; 409 `CATEGORY_HAS_DISHES` si la catégorie contient encore un plat actif |
+| GET    | `/api/v1/restaurant/dishes` | 🏪 | `?category_id=&page=&per_page=` | `{ data: [dish], meta }` ; `per_page` 1..100 (défaut 30) ; 404 `CATEGORY_NOT_FOUND` si le filtre vise une catégorie hors resto |
+| POST   | `/api/v1/restaurant/dishes` | 🏪 | `{ category_id, name, description?, price, ingredients?, allergens?, is_available?, is_featured?, preparation_time? }` | `{ dish }` (201) ; `price` en centimes, entier 1..100000000 ; `category_id` obligatoire, car un plat sans catégorie ne serait pas visible dans le menu public ; 404 `CATEGORY_NOT_FOUND` si la catégorie est hors resto ; `image` reste interdit jusqu'au ticket #63 |
+| GET    | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ dish }` ; `category_id` inclus |
+| PUT    | `/api/v1/restaurant/dishes/{id}` | 🏪 | mêmes champs que POST, tous optionnels, mais `category_id` ne peut pas redevenir `null` | `{ dish }` ; 404 `DISH_NOT_FOUND` si hors resto |
+| PATCH  | `/api/v1/restaurant/dishes/{id}/availability` | 🏪 | `{ is_available: bool }` | `{ dish }` ; valeur explicite, idempotente, auditée |
 | DELETE | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete |
-| POST   | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | `multipart/form-data` | `{ dish }` ; upload Cloudinary |
+| POST   | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | `multipart/form-data` | `{ dish }` ; upload Cloudinary, livré au ticket #63 |
+
+Les listes `ingredients` et `allergens` sont bornées (30 et 15 entrées), chaque
+libellé est court et sans doublon. Les allergènes sont limités aux codes
+standardisés d'ADR-004 §4 (`arachide`, `crustacé`, `fruits à coque`, `gluten`,
+`lactose`, `mollusque`, `poisson`, `sésame`, `soja`, `œuf`), normalisés en
+minuscules ; un code inconnu répond `VALIDATION_FAILED` avec
+`details.allergens.<index>`. Un menu est plafonné à 50 catégories et 500 plats
+par restaurant ; au-delà, la création répond 422 `VALIDATION_FAILED` avec
+`details.menu`. Le champ `image` reste interdit tant que le ticket #63 n'a pas
+livré l'upload contrôlé. Une charge utile hors contrat répond 422
+`VALIDATION_FAILED` avec `details.<champ>`.
 
 ### Avis
 

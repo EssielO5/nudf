@@ -61,8 +61,15 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 
 | Type | Déclencheur | `subject_type` | Payload |
 |---|---|---|---|
-| `menu_verified` | Vérification du menu du jour par lien magique | `restaurant` | `menu_updated_at` avant et après |
-| `dish_availability_toggled` | Bascule de disponibilité par lien magique | `dish` | `is_available` avant et après |
+| `menu_verified` | Vérification du menu du jour, par lien magique ou par le restaurateur connecté (#62) | `restaurant` | `menu_updated_at` avant et après |
+| `dish_availability_toggled` | Bascule de disponibilité, par lien magique ou par le restaurateur connecté (#62) | `dish` | `is_available` avant et après |
+| `category_created` | Création d'une catégorie par le restaurateur connecté (#62) | `category` | nom, description et ordre d'affichage |
+| `category_updated` | Renommage ou modification d'une catégorie (#62) | `category` | champs modifiés avant et après |
+| `category_deleted` | Suppression logique d'une catégorie vide (#62) | `category` | nom, description et ordre d'affichage avant suppression |
+| `categories_reordered` | Réordonnancement complet des catégories (#62) | `restaurant` | liste des identifiants avant et après |
+| `dish_created` | Création d'un plat par le restaurateur connecté (#62) | `dish` | catégorie, nom, description, prix, image, ingrédients, allergènes, disponibilité, mise en avant et temps de préparation |
+| `dish_updated` | Modification d'un plat (#62) | `dish` | champs modifiés avant et après |
+| `dish_deleted` | Suppression logique d'un plat (#62) | `dish` | champs métier du plat avant suppression |
 | `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant, dont la fiche et les horaires (#61) | `restaurant` | champs modifiés avant et après ; horaires en tableau, téléphone, email et adresse expurgés |
 | `restaurant_onboarding_submitted` | Soumission d'une fiche par son restaurateur (#60) | `restaurant` | `onboarding_status` (`pending`), nom, ville et cuisine ; contact expurgé |
 | `restaurant_onboarding_approved` | Approbation admin (#60) | `restaurant` | `onboarding_status` avant et après |

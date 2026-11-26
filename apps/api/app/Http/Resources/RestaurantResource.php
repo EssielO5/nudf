@@ -41,9 +41,7 @@ class RestaurantResource extends JsonResource
             'card_variant' => $this->card_variant->value,
             'menu_variant' => $this->menu_variant->value,
             'menu_updated_at' => $this->menu_updated_at?->toISOString(),
-            'freshness_days' => $this->menu_updated_at !== null
-                ? (int) abs(now()->startOfDay()->diffInDays((clone $this->menu_updated_at)->startOfDay()))
-                : null,
+            'freshness_days' => $this->freshnessDays(),
             $this->mergeWhen(isset($this->distance_m), [
                 'distance_m' => round((float) $this->distance_m, 1),
             ]),

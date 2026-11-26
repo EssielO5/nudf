@@ -15,6 +15,15 @@ enum AuditEventType: string
 {
     case MenuVerified = 'menu_verified';
     case DishAvailabilityToggled = 'dish_availability_toggled';
+    // Menu du restaurateur connecté (ticket #62) : une entrée par action
+    // métier, le réordonnancement garde l'ordre avant et après.
+    case CategoryCreated = 'category_created';
+    case CategoryUpdated = 'category_updated';
+    case CategoryDeleted = 'category_deleted';
+    case CategoriesReordered = 'categories_reordered';
+    case DishCreated = 'dish_created';
+    case DishUpdated = 'dish_updated';
+    case DishDeleted = 'dish_deleted';
     case RestaurantUpdated = 'restaurant_updated';
     // Onboarding restaurateur (ticket #60, ADR-027) : la soumission et chaque
     // décision admin ont leur propre type, jamais un `admin_action` générique.

@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Policies\Concerns\OwnsRestaurant;
 
 /**
  * Règles de lecture et d'écriture du restaurant (tickets #48, #60).
@@ -19,6 +20,8 @@ use App\Models\User;
  */
 final class RestaurantPolicy
 {
+    use OwnsRestaurant;
+
     public function viewStats(User $user, Restaurant $restaurant): bool
     {
         return $this->ownsRestaurant($user, $restaurant);
@@ -50,6 +53,22 @@ final class RestaurantPolicy
         return $this->ownsRestaurant($user, $restaurant);
     }
 
+    /**
+     * Lecture du menu privé (ticket #62).
+     */
+    public function viewMenu(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
+     * Vérification explicite du menu du jour (ticket #62, ADR-010).
+     */
+    public function verifyMenu(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
     public function viewAnyOnboarding(User $user): bool
     {
         return $user->hasRole('admin');
@@ -58,15 +77,5 @@ final class RestaurantPolicy
     public function reviewOnboarding(User $user, Restaurant $restaurant): bool
     {
         return $user->hasRole('admin');
-    }
-
-    /**
-     * Seul le restaurateur propriétaire agit sur sa fiche. Le rôle est lu dans
-     * le miroir Spatie pour rester aligné sur le middleware `role:restaurant`.
-     */
-    private function ownsRestaurant(User $user, Restaurant $restaurant): bool
-    {
-        return $user->hasRole('restaurant')
-            && (int) $restaurant->owner_id === (int) $user->id;
     }
 }

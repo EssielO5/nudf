@@ -31,9 +31,11 @@ describe("MenuDishList", () => {
           dish({
             name: '<script>alert("xss")</script>',
             description: '<img src=x onerror="window.__xss=1">',
+            allergens: ["gluten"],
           }),
         ],
         unavailableLabel: "Indisponible",
+        allergensLabel: "Allergènes",
       }),
     );
 
@@ -41,6 +43,7 @@ describe("MenuDishList", () => {
     expect(html).toContain(
       "&lt;img src=x onerror=&quot;window.__xss=1&quot;&gt;",
     );
+    expect(html).toContain("Allergènes : gluten");
     expect(html).not.toContain("<script>alert");
     expect(html).not.toContain("<img src=x");
   });
@@ -52,6 +55,7 @@ describe("MenuDishList", () => {
       createElement(MenuDishList, {
         dishes: [dish({ name: longWord })],
         unavailableLabel: "Indisponible",
+        allergensLabel: "Allergènes",
       }),
     );
 
