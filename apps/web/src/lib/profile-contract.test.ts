@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { RestaurantProfileResponseSchema } from "@nudf/shared-types";
+import {
+  OpeningHoursPayloadSchema,
+  RestaurantProfileResponseSchema,
+} from "@nudf/shared-types";
 
 /**
  * Contrat du profil restaurateur (ticket #61).
@@ -26,6 +29,7 @@ const profile = {
   },
   onboarding_status: "approved" as const,
   is_active: true,
+  is_public: true,
   updated_at: "2026-11-26T10:00:00+00:00",
 };
 
@@ -53,5 +57,73 @@ describe("contrat profil restaurant", () => {
         restaurant: { ...profile, onboarding_status: "validated" },
       }),
     ).toThrow();
+  });
+});
+
+const validHours = {
+  lundi: { open: "11:00", close: "23:00" },
+  mardi: { open: "11:00", close: "23:00" },
+  mercredi: { open: "11:00", close: "23:00" },
+  jeudi: { open: "11:00", close: "23:00" },
+  vendredi: { open: "18:00", close: "01:30" },
+  samedi: { open: "11:00", close: "23:00" },
+  dimanche: { open: null, close: null },
+};
+
+describe("charge utile des horaires", () => {
+  it("accepte une journée fermée et un service après minuit", () => {
+    expect(OpeningHoursPayloadSchema.safeParse(validHours).success).toBe(true);
+  });
+
+  it("refuse une heure vide ou mal formée", () => {
+    const result = OpeningHoursPayloadSchema.safeParse({
+      ...validHours,
+      lundi: { open: "", close: "23:00" },
+    });
+
+    expect(result.success).toBe(false);
+    if (result.success) {
+      return;
+    }
+    expect(result.error.issues[0]?.path).toEqual(["lundi", "open"]);
+  });
+
+  it("refuse une demi-plage", () => {
+    const result = OpeningHoursPayloadSchema.safeParse({
+      ...validHours,
+      mardi: { open: "11:00", close: null },
+    });
+
+    expect(result.success).toBe(false);
+    if (result.success) {
+      return;
+    }
+    expect(result.error.issues[0]?.path).toEqual(["mardi", "close"]);
+  });
+
+  it("refuse des bornes identiques", () => {
+    const result = OpeningHoursPayloadSchema.safeParse({
+      ...validHours,
+      mercredi: { open: "12:00", close: "12:00" },
+    });
+
+    expect(result.success).toBe(false);
+    if (result.success) {
+      return;
+    }
+    expect(result.error.issues[0]?.path).toEqual(["mercredi", "close"]);
+  });
+
+  it("refuse un jour manquant ou un jour inconnu", () => {
+    const sixDays: Partial<typeof validHours> = { ...validHours };
+    delete sixDays.dimanche;
+
+    expect(OpeningHoursPayloadSchema.safeParse(sixDays).success).toBe(false);
+    expect(
+      OpeningHoursPayloadSchema.safeParse({
+        ...validHours,
+        funday: { open: "10:00", close: "12:00" },
+      }).success,
+    ).toBe(false);
   });
 });

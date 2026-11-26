@@ -1,6 +1,7 @@
-import type { OpeningHours } from "@nudf/shared-types";
 import {
+  OpeningHoursPayloadSchema,
   RestaurantProfileResponseSchema,
+  type OpeningHoursPayload,
   type RestaurantProfileResponse,
 } from "@nudf/shared-types";
 import { sessionWrite } from "@/lib/session-client";
@@ -21,13 +22,20 @@ export interface ProfilePayload {
   city: string;
   cuisine_type: string;
   price_range: string | null;
-  opening_hours: OpeningHours;
+  opening_hours: OpeningHoursPayload;
 }
 
 export async function updateRestaurantProfile(
   payload: ProfilePayload,
 ): Promise<RestaurantProfileResponse> {
+  // Double barrière : le formulaire valide déjà, et l'écriture refuse une
+  // charge utile hors contrat avant de toucher le réseau (ADR-004 §4).
+  const openingHours = OpeningHoursPayloadSchema.parse(payload.opening_hours);
+
   return RestaurantProfileResponseSchema.parse(
-    await sessionWrite("/api/v1/restaurant/profile", "PUT", { ...payload }),
+    await sessionWrite("/api/v1/restaurant/profile", "PUT", {
+      ...payload,
+      opening_hours: openingHours,
+    }),
   );
 }

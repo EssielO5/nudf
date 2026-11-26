@@ -199,7 +199,9 @@
     "profile_saving": "Saving.",
     "profile_saved_public": "Page saved. The changes are visible on your public page.",
     "profile_saved_private": "Page saved. It stays publicly invisible until the Nùdutin team publishes it.",
-    "profile_error": "Saving failed. Check your connection and try again."
+    "profile_error": "Saving failed. Check your connection and try again.",
+    "profile_hours_error": "Fix the highlighted opening hours before saving.",
+    "profile_hours_invalid": "Enter a valid HH:MM time."
   },
   "Days": {
     "lundi": "Monday",

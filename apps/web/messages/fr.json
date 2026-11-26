@@ -199,7 +199,9 @@
     "profile_saving": "Enregistrement.",
     "profile_saved_public": "Fiche enregistrée. Les changements sont visibles sur votre fiche publique.",
     "profile_saved_private": "Fiche enregistrée. Elle reste invisible publiquement tant que l'équipe Nùdutin ne l'a pas publiée.",
-    "profile_error": "L'enregistrement a échoué. Vérifiez votre connexion puis réessayez."
+    "profile_error": "L'enregistrement a échoué. Vérifiez votre connexion puis réessayez.",
+    "profile_hours_error": "Corrigez les horaires signalés avant d'enregistrer.",
+    "profile_hours_invalid": "Saisissez une heure valide au format HH:MM."
   },
   "Days": {
     "lundi": "Lundi",

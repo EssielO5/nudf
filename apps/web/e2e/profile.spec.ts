@@ -16,19 +16,20 @@ const PASSWORD = "un-mot-de-passe-solide";
 let email = "";
 let slug = "";
 let restaurantName = "";
+let fixturePhone = "";
 
 test.beforeAll(() => {
   const token = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
   email = `e2e-profile-${token}@example.test`;
   slug = `chez-profil-${token}`;
   restaurantName = `Chez Profil ${token}`;
-  const phone = `+22901${String(Math.floor(Math.random() * 100_000_000)).padStart(8, "0")}`;
+  fixturePhone = `+22901${String(Math.floor(Math.random() * 100_000_000)).padStart(8, "0")}`;
 
   runApiTinker(
     `$user = new App\\Models\\User(); ` +
-      `$user->forceFill(['name' => 'Awa Profil E2E', 'email' => ${JSON.stringify(email)}, 'phone' => ${JSON.stringify(phone)}, 'password' => ${JSON.stringify(PASSWORD)}, 'role' => 'restaurant', 'email_verified_at' => now()])->save(); ` +
+      `$user->forceFill(['name' => 'Awa Profil E2E', 'email' => ${JSON.stringify(email)}, 'phone' => ${JSON.stringify(fixturePhone)}, 'password' => ${JSON.stringify(PASSWORD)}, 'role' => 'restaurant', 'email_verified_at' => now()])->save(); ` +
       `$restaurant = new App\\Models\\Restaurant(); ` +
-      `$restaurant->forceFill(['owner_id' => $user->id, 'name' => ${JSON.stringify(restaurantName)}, 'slug' => ${JSON.stringify(slug)}, 'description' => 'Fiche initiale.', 'phone' => ${JSON.stringify(phone)}, 'email' => ${JSON.stringify(email)}, 'address' => '1 rue Initiale', 'city' => 'Cotonou', 'country' => 'BJ', 'cuisine_type' => 'Béninoise', 'price_range' => '2', 'opening_hours' => ['lundi' => ['open' => '11:00', 'close' => '23:00'], 'mardi' => ['open' => '11:00', 'close' => '23:00'], 'mercredi' => ['open' => '11:00', 'close' => '23:00'], 'jeudi' => ['open' => '11:00', 'close' => '23:00'], 'vendredi' => ['open' => '11:00', 'close' => '23:00'], 'samedi' => ['open' => '11:00', 'close' => '23:00'], 'dimanche' => ['open' => '12:00', 'close' => '22:00']], 'is_verified' => true, 'is_active' => true, 'onboarding_status' => 'approved'])->save(); ` +
+      `$restaurant->forceFill(['owner_id' => $user->id, 'name' => ${JSON.stringify(restaurantName)}, 'slug' => ${JSON.stringify(slug)}, 'description' => 'Fiche initiale.', 'phone' => ${JSON.stringify(fixturePhone)}, 'email' => ${JSON.stringify(email)}, 'address' => '1 rue Initiale', 'city' => 'Cotonou', 'country' => 'BJ', 'cuisine_type' => 'Béninoise', 'price_range' => '2', 'opening_hours' => ['lundi' => ['open' => '11:00', 'close' => '23:00'], 'mardi' => ['open' => '11:00', 'close' => '23:00'], 'mercredi' => ['open' => '11:00', 'close' => '23:00'], 'jeudi' => ['open' => '11:00', 'close' => '23:00'], 'vendredi' => ['open' => '11:00', 'close' => '23:00'], 'samedi' => ['open' => '11:00', 'close' => '23:00'], 'dimanche' => ['open' => '12:00', 'close' => '22:00']], 'is_verified' => true, 'is_active' => true, 'onboarding_status' => 'approved'])->save(); ` +
       "echo 'profile fixture created';",
   );
 });
@@ -65,6 +66,11 @@ test("restaurateur modifie sa fiche et ses horaires, le public les voit", async 
   const address = "77 rue du Marché";
   const city = `Ville Profil ${token}`;
   const cuisine = `Cuisine Profil ${token}`;
+  const phoneDigits = String(
+    Math.floor(Math.random() * 100_000_000),
+  ).padStart(8, "0");
+  const newPhone = `+229 01 55 ${phoneDigits.slice(0, 2)} ${phoneDigits.slice(2, 4)} ${phoneDigits.slice(4, 6)}`;
+  const storedPhone = newPhone.replace(/[\s().-]+/g, "");
 
   let dialogs = 0;
   page.on("dialog", async (dialog) => {
@@ -92,6 +98,7 @@ test("restaurateur modifie sa fiche et ses horaires, le public les voit", async 
   await page.getByLabel("Adresse", { exact: true }).fill(address);
   await page.getByLabel("Ville", { exact: true }).fill(city);
   await page.getByLabel("Type de cuisine").fill(cuisine);
+  await page.getByLabel("Téléphone du restaurant").fill(newPhone);
   await page.getByLabel("Fourchette de prix").selectOption("3");
 
   await page.getByLabel("Ouverture lundi").fill("09:30");
@@ -138,6 +145,7 @@ test("restaurateur modifie sa fiche et ses horaires, le public les voit", async 
   await expect(
     page.getByText(`${address}, ${city}`, { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(storedPhone, { exact: true })).toBeVisible();
   await expect(page.getByText("09:30 - 21:00", { exact: true })).toBeVisible();
   await expect(page.getByText("18:00 - 01:30", { exact: true })).toBeVisible();
 

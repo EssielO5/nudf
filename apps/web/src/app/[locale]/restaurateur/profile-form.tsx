@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import type { RestaurantProfile } from "@nudf/shared-types";
+import {
+  OpeningHoursPayloadSchema,
+  type RestaurantProfile,
+} from "@nudf/shared-types";
 import { AuthField } from "@/components/auth/auth-field";
 import { Button } from "@/components/ui/button";
 import { authErrorMessage, fieldErrors } from "@/lib/auth-client";
@@ -68,8 +71,7 @@ export function ProfileForm({
   const [error, setError] = useState<string | null>(null);
   const [validation, setValidation] = useState<Record<string, string[]>>({});
 
-  const publiclyVisible =
-    restaurant.onboarding_status === "approved" && restaurant.is_active;
+  const publiclyVisible = restaurant.is_public;
 
   function change<K extends keyof ProfileFields>(
     key: K,
@@ -109,10 +111,32 @@ export function ProfileForm({
 
     const description = fields.description.trim();
     const email = fields.email.trim();
+    const parsedHours = OpeningHoursPayloadSchema.safeParse(
+      openingHoursPayload(hours),
+    );
+
+    setSaved(false);
+
+    if (!parsedHours.success) {
+      const next: Record<string, string[]> = {};
+
+      for (const issue of parsedHours.error.issues) {
+        const key =
+          issue.path.length === 0
+            ? "opening_hours"
+            : `opening_hours.${issue.path.join(".")}`;
+
+        (next[key] ??= []).push(t("profile_hours_invalid"));
+      }
+
+      setValidation(next);
+      setError(t("profile_hours_error"));
+
+      return;
+    }
 
     setPending(true);
     setError(null);
-    setSaved(false);
     setValidation({});
 
     try {
@@ -125,7 +149,7 @@ export function ProfileForm({
         city: fields.city.trim(),
         cuisine_type: fields.cuisine_type.trim(),
         price_range: fields.price_range === "" ? null : fields.price_range,
-        opening_hours: openingHoursPayload(hours),
+        opening_hours: parsedHours.data,
       });
 
       setFields(fieldsFrom(result.restaurant));
@@ -293,6 +317,10 @@ export function ProfileForm({
           name="price_range"
           value={fields.price_range}
           onChange={(event) => change("price_range", event.target.value)}
+          aria-invalid={validation.price_range === undefined ? undefined : true}
+          aria-describedby={
+            validation.price_range === undefined ? undefined : "profile-price-error"
+          }
           className="min-h-11 w-full border border-input bg-background px-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="">{t("onboarding_price_none")}</option>
@@ -302,7 +330,11 @@ export function ProfileForm({
           <option value="4">{t("onboarding_price_4")}</option>
         </select>
         {validation.price_range === undefined ? null : (
-          <p role="alert" className="mt-1 text-sm text-destructive">
+          <p
+            id="profile-price-error"
+            role="alert"
+            className="mt-1 text-sm text-destructive"
+          >
             {validation.price_range.join(" ")}
           </p>
         )}

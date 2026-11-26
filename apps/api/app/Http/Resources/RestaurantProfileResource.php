@@ -38,6 +38,9 @@ final class RestaurantProfileResource extends JsonResource
                 : $this->opening_hours,
             'onboarding_status' => $this->onboarding_status?->value ?? 'pending',
             'is_active' => (bool) $this->is_active,
+            // Source unique de la visibilité publique (ADR-027) : le web ne
+            // réimplémente pas la règle `approved` + `is_active`.
+            'is_public' => $this->isPubliclyVisible(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

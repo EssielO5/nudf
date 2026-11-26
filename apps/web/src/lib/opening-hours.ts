@@ -1,4 +1,7 @@
-import type { OpeningHours } from "@nudf/shared-types";
+import type {
+  OpeningHours,
+  OpeningHoursPayload,
+} from "@nudf/shared-types";
 
 /**
  * Horaires éditables du formulaire restaurateur (ticket #61).
@@ -53,8 +56,8 @@ export function editableHoursFrom(
 }
 
 /** Charge utile de `PUT /api/v1/restaurant/profile` pour `opening_hours`. */
-export function openingHoursPayload(hours: EditableHours): OpeningHours {
-  const payload: OpeningHours = {};
+export function openingHoursPayload(hours: EditableHours): OpeningHoursPayload {
+  const payload = {} as OpeningHoursPayload;
 
   for (const day of WEEK_DAYS) {
     const value = hours[day];

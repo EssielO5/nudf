@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -125,11 +126,36 @@ class RestaurantProfileTest extends TestCase
             ->assertOk()
             ->assertJsonPath('restaurant.name', 'Chez Awa Modifiée')
             ->assertJsonPath('restaurant.description', 'Nouvelle description <script>alert(1)</script>')
+            ->assertJsonPath('restaurant.phone', '+2290198765432')
+            ->assertJsonPath('restaurant.email', 'nouvelle@example.test')
             ->assertJsonPath('restaurant.address', '45 avenue de la Paix')
             ->assertJsonPath('restaurant.city', 'Porto-Novo')
             ->assertJsonPath('restaurant.cuisine_type', 'Béninoise')
             ->assertJsonPath('restaurant.price_range', '3')
             ->assertJsonPath('restaurant.opening_hours.lundi.open', '11:00');
+    }
+
+    public function test_pending_profile_can_be_edited_and_stays_private(): void
+    {
+        $restaurant = $this->createRestaurant(['onboarding_status' => 'pending']);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/profile')
+            ->assertOk()
+            ->assertJsonPath('restaurant.onboarding_status', 'pending')
+            ->assertJsonPath('restaurant.is_public', false);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'name' => 'Chez En Attente',
+        ])
+            ->assertOk()
+            ->assertJsonPath('restaurant.name', 'Chez En Attente')
+            ->assertJsonPath('restaurant.onboarding_status', 'pending')
+            ->assertJsonPath('restaurant.is_public', false);
+
+        $this->getJson('/api/v1/restaurants/'.$restaurant->slug)
+            ->assertNotFound();
     }
 
     public function test_hours_update_supports_closed_days_and_overnight_ranges(): void
@@ -309,7 +335,7 @@ class RestaurantProfileTest extends TestCase
 
         Sanctum::actingAs($this->owner);
 
-        $this->putJson('/api/v1/restaurant/profile', [
+        $response = $this->putJson('/api/v1/restaurant/profile', [
             'name' => 'x',
             'description' => str_repeat('a', 2001),
             'phone' => 'pas-un-numero',
@@ -339,6 +365,12 @@ class RestaurantProfileTest extends TestCase
             ]);
 
         $this->assertSame($restaurant->name, $restaurant->fresh()->name);
+
+        // Le refus ne laisse fuir ni SQL, ni pilote, ni détail interne.
+        $body = (string) $response->getContent();
+        $this->assertStringNotContainsStringIgnoringCase('SQLSTATE', $body);
+        $this->assertStringNotContainsStringIgnoringCase('pgsql', $body);
+        $this->assertStringNotContainsStringIgnoringCase('select ', $body);
     }
 
     public function test_profile_update_rejects_server_managed_fields(): void
@@ -391,8 +423,10 @@ class RestaurantProfileTest extends TestCase
 
         $this->assertSame($restaurant->name, $fresh->name);
         $this->assertSame($this->owner->id, (int) $fresh->owner_id);
+        $this->assertSame($restaurant->slug, $fresh->slug);
         $this->assertSame('approved', $fresh->onboarding_status->value);
-        $this->assertTrue((bool) $fresh->is_active);
+        $this->assertSame((bool) $restaurant->is_active, (bool) $fresh->is_active);
+        $this->assertSame((bool) $restaurant->is_verified, (bool) $fresh->is_verified);
     }
 
     public function test_restaurateur_cannot_modify_another_restaurant(): void
@@ -460,10 +494,39 @@ class RestaurantProfileTest extends TestCase
         $this->getJson('/api/v1/restaurant/profile')
             ->assertOk()
             ->assertJsonPath('restaurant.opening_hours.lundi.open', '11:00')
+            ->assertJsonPath('restaurant.is_public', true)
             ->assertJsonMissingPath('restaurant.owner_id')
             ->assertJsonMissingPath('restaurant.owner')
             ->assertJsonMissingPath('restaurant.onboarding_reviewed_by')
             ->assertJsonMissingPath('restaurant.location');
+    }
+
+    public function test_profile_policy_allows_only_the_owner(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $otherOwner = $this->trackUser(User::factory()->create([
+            'role' => 'restaurant',
+            'email' => 'profile-policy-'.Str::uuid().'@example.test',
+        ]));
+
+        $this->assertTrue(
+            Gate::forUser($this->owner)->allows('viewProfile', $restaurant),
+        );
+        $this->assertTrue(
+            Gate::forUser($this->owner)->allows('updateProfile', $restaurant),
+        );
+        $this->assertFalse(
+            Gate::forUser($otherOwner)->allows('viewProfile', $restaurant),
+        );
+        $this->assertFalse(
+            Gate::forUser($otherOwner)->allows('updateProfile', $restaurant),
+        );
+        $this->assertFalse(
+            Gate::forUser($this->admin)->allows('updateProfile', $restaurant),
+        );
+        $this->assertFalse(
+            Gate::forUser($this->client)->allows('updateProfile', $restaurant),
+        );
     }
 
     public function test_profile_routes_require_authentication(): void

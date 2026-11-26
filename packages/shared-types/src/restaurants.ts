@@ -14,6 +14,56 @@ export const OpeningHoursSchema = z.record(
 );
 export type OpeningHours = z.infer<typeof OpeningHoursSchema>;
 
+/**
+ * Charge utile d'écriture des horaires (ticket #61, ADR-004 §4).
+ *
+ * Le formulaire valide avant l'API : sept jours exacts, heures `HH:MM`,
+ * fermeture complète avec deux bornes nulles, et bornes identiques refusées.
+ * Le serveur reste l'autorité ; ce schéma évite un aller-retour inutile.
+ */
+const OpeningHoursTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure au format HH:MM.");
+
+const OpeningHoursDayPayloadSchema = z
+  .object({
+    open: OpeningHoursTimeSchema.nullable(),
+    close: OpeningHoursTimeSchema.nullable(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if ((value.open === null) !== (value.close === null)) {
+      context.addIssue({
+        code: "custom",
+        path: ["close"],
+        message: "Indiquez les deux heures, ou aucune pour une journée fermée.",
+      });
+
+      return;
+    }
+
+    if (value.open !== null && value.open === value.close) {
+      context.addIssue({
+        code: "custom",
+        path: ["close"],
+        message: "L'heure de fermeture doit être différente de l'ouverture.",
+      });
+    }
+  });
+
+export const OpeningHoursPayloadSchema = z
+  .object({
+    lundi: OpeningHoursDayPayloadSchema,
+    mardi: OpeningHoursDayPayloadSchema,
+    mercredi: OpeningHoursDayPayloadSchema,
+    jeudi: OpeningHoursDayPayloadSchema,
+    vendredi: OpeningHoursDayPayloadSchema,
+    samedi: OpeningHoursDayPayloadSchema,
+    dimanche: OpeningHoursDayPayloadSchema,
+  })
+  .strict();
+export type OpeningHoursPayload = z.infer<typeof OpeningHoursPayloadSchema>;
+
 /** Variante de fiche de la liste publique (#50). Liste fermée côté API. */
 export const RestaurantCardVariantSchema = z.enum([
   "standard",
@@ -161,6 +211,8 @@ export const RestaurantProfileSchema = z.object({
   opening_hours: OpeningHoursSchema,
   onboarding_status: RestaurantOnboardingStatusSchema,
   is_active: z.boolean(),
+  /** Visibilité publique calculée par le serveur (approved + actif). */
+  is_public: z.boolean(),
   updated_at: z.string().nullable(),
 });
 export type RestaurantProfile = z.infer<typeof RestaurantProfileSchema>;

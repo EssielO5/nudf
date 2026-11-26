@@ -238,9 +238,9 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'onboarding_reason.prohibited' => 'Le motif est déterminé par le serveur.',
             'onboarding_reviewed_at.prohibited' => 'La date de décision est déterminée par le serveur.',
             'onboarding_reviewed_by.prohibited' => 'Le décideur est déterminé par le serveur.',
-            'location.prohibited' => 'La localisation se modifie par un écran dédié.',
-            'lat.prohibited' => 'La localisation se modifie par un écran dédié.',
-            'lng.prohibited' => 'La localisation se modifie par un écran dédié.',
+            'location.prohibited' => 'La localisation n\'est pas modifiable depuis ce formulaire.',
+            'lat.prohibited' => 'La localisation n\'est pas modifiable depuis ce formulaire.',
+            'lng.prohibited' => 'La localisation n\'est pas modifiable depuis ce formulaire.',
             'created_at.prohibited' => 'La date de création est déterminée par le serveur.',
             'updated_at.prohibited' => 'La date de mise à jour est déterminée par le serveur.',
         ];
