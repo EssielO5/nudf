@@ -27,7 +27,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Validation applicative des horaires JSONB (ADR-004 §4) : sept jours exacts,
   format `HH:MM`, fermeture complète avec deux bornes nulles, service après
   minuit accepté, heures identiques ou demi-plage refusées avec
-  `details.opening_hours.<jour>`.
+  `details.opening_hours.<jour>`. Une seule plage par jour (ADR-004) : deux
+  services qui se chevauchent ne sont pas représentables, les bornes identiques
+  et les demi-plages sont donc refusées. Le formulaire applique le schéma Zod
+  partagé `OpeningHoursPayloadSchema` avant l'appel API.
+- `is_public` dans la fiche privée : la règle `approved` + actif reste calculée
+  par le serveur, le web ne la réimplémente pas.
 - Conversion web testée `opening-hours.ts` : une journée fermée conserve ses
   heures en mémoire pour être rouverte sans perte.
 - Tests Feature : fiche complète, horaires, jours fermés, isolation entre
@@ -41,8 +46,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   apparaît en objet JSON dans `before`/`after`, plus en chaîne brute.
 
 ### Sécurité
-- Policy `viewProfile` et `updateProfile` (propriétaire uniquement), routes
-  `role:restaurant` + `verified` + `throttle:api` et CSRF stateful.
+- Policy `viewProfile` et `updateProfile` (propriétaire uniquement), vérifiée
+  directement par test (`Gate::allows`) en plus des routes
+  `role:restaurant` + `verified` + `throttle:api` et du CSRF stateful.
 - Aucun identifiant de restaurant dans l'URL : pas d'IDOR. Les champs serveur
   (`owner_id`, `slug`, `country`, `is_active`, `onboarding_*`, `location`,
   `lat`, `lng`) sont refusés par `prohibited`.
@@ -51,7 +57,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Audit `restaurant_updated` avec avant/après ; téléphone, email et adresse
   restent expurgés par `AuditPayload` (ADR-021).
 - Tests négatifs 401, 403 (client, admin, email non vérifié), 404 et 422,
-  isolation entre restaurants, tentative de `restaurant_id` forgé.
+  isolation entre restaurants, tentative de `restaurant_id` forgé, refus 422
+  sans fuite SQL et sans modification des champs serveur.
+- Le formulaire valide les horaires avec `OpeningHoursPayloadSchema` avant
+  l'appel API ; `is_public` est calculé par le serveur pour que le web ne
+  réimplémente pas la règle de visibilité.
+- Revue sécurité : aucun point bloquant. Les heures restent auditées en objet
+  (valeurs castées), les PII de contact sont expurgées, et le rendu React
+  échappe la description (E2E XSS sans dialogue).
 
 ---
 

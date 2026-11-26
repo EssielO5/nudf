@@ -273,8 +273,9 @@ Il n'expose jamais l'identifiant du compte admin qui a tranché.
 
 L'objet `profileRestaurant` expose `id`, `name`, `slug`, `description`, `phone`,
 `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
-`opening_hours`, `onboarding_status`, `is_active` et `updated_at`. Il n'expose
-jamais `owner_id`, le réviseur admin ni la localisation.
+`opening_hours`, `onboarding_status`, `is_active`, `is_public` (calculé par le
+serveur : `approved` et actif) et `updated_at`. Il n'expose jamais `owner_id`,
+le réviseur admin ni la localisation.
 
 Le nom modifié ne change pas le slug : les liens publics déjà partagés restent
 valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,
@@ -288,8 +289,11 @@ valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,
 (`18:00` - `01:30`). Les heures identiques, une demi-plage, un jour manquant,
 un jour inconnu ou une clé supplémentaire renvoient 422 `VALIDATION_FAILED`
 avec `details.opening_hours.<jour>`. Le `PUT` partiel ne touche que les champs
-envoyés ; la page web envoie toujours la fiche et les sept jours pour ne rien
-perdre.
+envoyés, mais `opening_hours`, lorsqu'il est présent, doit porter les sept jours
+(une mise à jour d'un seul jour ne peut pas laisser les autres indéfinis). La
+page web envoie toujours la fiche et les sept jours pour ne rien perdre. Le
+formulaire valide les horaires avec le schéma Zod partagé avant l'appel API
+(ADR-004 §4), puis l'API revalide.
 
 Chaque `PUT` qui modifie un champ métier écrit un événement
 `restaurant_updated` avec l'avant et l'après ; le téléphone, l'email et
