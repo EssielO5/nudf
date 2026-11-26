@@ -187,7 +187,28 @@
     "status_reviewed": "Reviewed on {date}",
     "status_reason": "Reason given",
     "status_public_link": "See my public page",
-    "status_not_public": "Your page is not publicly visible right now."
+    "status_not_public": "Your page is not publicly visible right now.",
+    "profile_title": "Page and opening hours",
+    "profile_intro": "Edit the information shown on your public page and your opening hours.",
+    "profile_hours_title": "Opening hours",
+    "profile_hours_hint": "24-hour times. Tick \"Closed\" for a day without service. A service ending after midnight reads, for example, 18:00 - 01:30.",
+    "profile_day_closed": "Closed",
+    "profile_open": "Opening",
+    "profile_close": "Closing",
+    "profile_save": "Save the page",
+    "profile_saving": "Saving.",
+    "profile_saved_public": "Page saved. The changes are visible on your public page.",
+    "profile_saved_private": "Page saved. It stays publicly invisible until the Nùdutin team publishes it.",
+    "profile_error": "Saving failed. Check your connection and try again."
+  },
+  "Days": {
+    "lundi": "Monday",
+    "mardi": "Tuesday",
+    "mercredi": "Wednesday",
+    "jeudi": "Thursday",
+    "vendredi": "Friday",
+    "samedi": "Saturday",
+    "dimanche": "Sunday"
   },
   "Onboarding": {
     "status_pending": "Pending review",

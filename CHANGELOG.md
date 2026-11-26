@@ -15,6 +15,46 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Fiche et horaires du restaurant (#61)
+
+### Ajouté
+- Lecture et mise à jour de la fiche du restaurateur connecté
+  (`GET`/`PUT /api/v1/restaurant/profile`) : nom, description, téléphone,
+  email, adresse, ville, cuisine, fourchette de prix et horaires.
+- Formulaire web « Fiche et horaires » dans l'espace restaurateur : champs
+  préremplis, sept journées avec ouverture, fermeture et case « Fermé »,
+  erreurs par champ, message de confirmation et rechargement depuis l'API.
+- Validation applicative des horaires JSONB (ADR-004 §4) : sept jours exacts,
+  format `HH:MM`, fermeture complète avec deux bornes nulles, service après
+  minuit accepté, heures identiques ou demi-plage refusées avec
+  `details.opening_hours.<jour>`.
+- Conversion web testée `opening-hours.ts` : une journée fermée conserve ses
+  heures en mémoire pour être rouverte sans perte.
+- Tests Feature : fiche complète, horaires, jours fermés, isolation entre
+  restaurants, absence de fiche (404), audit avant/après, CSRF, 401/403/422.
+- Test E2E : connexion, modification de la fiche et des horaires, relecture
+  après rechargement, fiche publique à jour et description rendue en texte.
+- Contrat Zod partagé `RestaurantProfileSchema`.
+
+### Modifié
+- L'observateur d'audit restaurant écrit les valeurs castées : `opening_hours`
+  apparaît en objet JSON dans `before`/`after`, plus en chaîne brute.
+
+### Sécurité
+- Policy `viewProfile` et `updateProfile` (propriétaire uniquement), routes
+  `role:restaurant` + `verified` + `throttle:api` et CSRF stateful.
+- Aucun identifiant de restaurant dans l'URL : pas d'IDOR. Les champs serveur
+  (`owner_id`, `slug`, `country`, `is_active`, `onboarding_*`, `location`,
+  `lat`, `lng`) sont refusés par `prohibited`.
+- Le slug reste stable après un changement de nom ; la réponse privée
+  n'expose ni `owner_id`, ni le réviseur admin, ni la localisation.
+- Audit `restaurant_updated` avec avant/après ; téléphone, email et adresse
+  restent expurgés par `AuditPayload` (ADR-021).
+- Tests négatifs 401, 403 (client, admin, email non vérifié), 404 et 422,
+  isolation entre restaurants, tentative de `restaurant_id` forgé.
+
+---
+
 ## [Non publié] : Revue sécurité de l'onboarding (#60)
 
 ### Corrigé

@@ -2,15 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
-import type { RestaurantOnboarding } from "@nudf/shared-types";
+import type {
+  RestaurantOnboarding,
+  RestaurantProfile,
+} from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyOnboarding } from "@/lib/onboarding-server";
+import { getMyProfile } from "@/lib/profile-server";
 import { authMetadata } from "../auth/auth-metadata";
 import { OnboardingForm } from "./onboarding-form";
 import { OnboardingStatus } from "./onboarding-status";
+import { ProfileForm } from "./profile-form";
 
 interface RestaurateurPageProps {
   params: Promise<{ locale: string }>;
@@ -55,9 +60,14 @@ export default async function RestaurateurPage({
         : t("role_client");
 
   let onboarding: RestaurantOnboarding | null = null;
+  let profile: RestaurantProfile | null = null;
 
   if (user.role === "restaurant" && user.email_verified) {
     onboarding = await getMyOnboarding();
+
+    if (onboarding !== null) {
+      profile = await getMyProfile();
+    }
   }
 
   return (
@@ -120,15 +130,37 @@ export default async function RestaurateurPage({
                 </div>
               </section>
             ) : (
-              <section aria-labelledby="onboarding-status-title">
-                <h2
-                  id="onboarding-status-title"
-                  className="mb-3 font-display text-2xl font-bold text-foreground"
-                >
-                  {restaurantT("onboarding_title")}
-                </h2>
-                <OnboardingStatus locale={locale} restaurant={onboarding} />
-              </section>
+              <div className="flex flex-col gap-8">
+                <section aria-labelledby="onboarding-status-title">
+                  <h2
+                    id="onboarding-status-title"
+                    className="mb-3 font-display text-2xl font-bold text-foreground"
+                  >
+                    {restaurantT("onboarding_title")}
+                  </h2>
+                  <OnboardingStatus locale={locale} restaurant={onboarding} />
+                </section>
+
+                {profile === null ? null : (
+                  <section
+                    aria-labelledby="profile-form-title"
+                    className="border-t border-border pt-6"
+                  >
+                    <h2
+                      id="profile-form-title"
+                      className="font-display text-2xl font-bold text-foreground"
+                    >
+                      {restaurantT("profile_title")}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                      {restaurantT("profile_intro")}
+                    </p>
+                    <div className="mt-4">
+                      <ProfileForm restaurant={profile} />
+                    </div>
+                  </section>
+                )}
+              </div>
             )
           ) : null}
 

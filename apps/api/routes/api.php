@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantOnboardingController;
+use App\Http\Controllers\Api\V1\RestaurantProfileController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
 use App\Http\Middleware\RequireJson;
@@ -113,6 +114,13 @@ Route::prefix('v1/restaurant')
             ->name('api.v1.restaurant.onboarding.show');
         Route::post('onboarding', [RestaurantOnboardingController::class, 'store'])
             ->name('api.v1.restaurant.onboarding.store');
+
+        // Fiche et horaires (ticket #61) : même invariant, la cible est la
+        // fiche du compte. Lecture et écriture stateful, donc protégées CSRF.
+        Route::get('profile', [RestaurantProfileController::class, 'show'])
+            ->name('api.v1.restaurant.profile.show');
+        Route::put('profile', [RestaurantProfileController::class, 'update'])
+            ->name('api.v1.restaurant.profile.update');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle

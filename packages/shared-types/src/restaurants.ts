@@ -140,6 +140,38 @@ export type RestaurantOnboardingResponse = z.infer<
   typeof RestaurantOnboardingResponseSchema
 >;
 
+/**
+ * Fiche et horaires privés du restaurateur (ticket #61).
+ *
+ * Contrat de `GET` et `PUT /api/v1/restaurant/profile`. Il ne porte jamais le
+ * propriétaire, le réviseur admin ni la localisation.
+ */
+export const RestaurantProfileSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  country: z.string(),
+  cuisine_type: z.string().nullable(),
+  price_range: z.string().nullable(),
+  opening_hours: OpeningHoursSchema,
+  onboarding_status: RestaurantOnboardingStatusSchema,
+  is_active: z.boolean(),
+  updated_at: z.string().nullable(),
+});
+export type RestaurantProfile = z.infer<typeof RestaurantProfileSchema>;
+
+export const RestaurantProfileResponseSchema = z.object({
+  restaurant: RestaurantProfileSchema,
+});
+export type RestaurantProfileResponse = z.infer<
+  typeof RestaurantProfileResponseSchema
+>;
+
 /** Fiche vue par un admin : le propriétaire permet de vérifier la demande. */
 export const AdminRestaurantSchema = RestaurantOnboardingSchema.extend({
   is_verified: z.boolean(),

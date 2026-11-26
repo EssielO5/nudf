@@ -262,14 +262,38 @@ Il n'expose jamais l'identifiant du compte admin qui a tranché.
 | POST | `/api/v1/restaurant/conversations/{id}/messages` | 🏪 | `{ content }` | `{ message }` (201) ; broadcast Pusher |
 | POST | `/api/v1/restaurant/conversations/{id}/read` | 🏪 | - | `{ ok: true }` |
 
-### Profil
+### Profil (fiche et horaires implémentés #61)
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant }` |
-| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, opening_hours? }` | `{ restaurant }` |
+| GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant: profileRestaurant }` ; 404 `RESTAURANT_NOT_FOUND` si le compte n'a pas encore de fiche |
+| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, opening_hours? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une seule sauvegarde auditée |
 | POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data` | `{ restaurant }` |
 | POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data` | `{ restaurant }` |
+
+L'objet `profileRestaurant` expose `id`, `name`, `slug`, `description`, `phone`,
+`email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
+`opening_hours`, `onboarding_status`, `is_active` et `updated_at`. Il n'expose
+jamais `owner_id`, le réviseur admin ni la localisation.
+
+Le nom modifié ne change pas le slug : les liens publics déjà partagés restent
+valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,
+`is_verified`, `is_demo`, `location`, `lat` et `lng` sont refusés par
+`prohibited` (422 `VALIDATION_FAILED`).
+
+`opening_hours` suit ADR-004 §4 : exactement les sept clés `lundi` à
+`dimanche`, une seule plage par jour. Une journée ouverte vaut
+`{ "open": "HH:MM", "close": "HH:MM" }` ; une fermeture complète vaut
+`{ "open": null, "close": null }`. Une fermeture après minuit est valide
+(`18:00` - `01:30`). Les heures identiques, une demi-plage, un jour manquant,
+un jour inconnu ou une clé supplémentaire renvoient 422 `VALIDATION_FAILED`
+avec `details.opening_hours.<jour>`. Le `PUT` partiel ne touche que les champs
+envoyés ; la page web envoie toujours la fiche et les sept jours pour ne rien
+perdre.
+
+Chaque `PUT` qui modifie un champ métier écrit un événement
+`restaurant_updated` avec l'avant et l'après ; le téléphone, l'email et
+l'adresse restent expurgés par `AuditPayload` (ADR-021).
 
 ### Paiement
 

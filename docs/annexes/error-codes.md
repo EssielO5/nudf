@@ -66,7 +66,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `RESTAURANT_UNVERIFIED` | 403 | Ce restaurant n'a pas encore été vérifié. | `is_verified = false` (consultation publique OK, commande bloquée) |
 | `RESTAURANT_NOT_OWNER` | 403 | Vous n'êtes pas le restaurateur de ce restaurant. | |
 | `RESTAURANT_GEO_OUT_OF_RANGE` | 422 | Aucun restaurant à proximité pour ces coordonnées. | |
-| `RESTAURANT_OPENING_HOURS_INVALID` | 422 | Plages d'horaires invalides. | Format `opening_hours` (cf. ADR-004 §4) |
+| `RESTAURANT_OPENING_HOURS_INVALID` | 422 | Plages d'horaires invalides. | Format `opening_hours` (cf. ADR-004 §4) ; réservé aux traitements hors formulaire. La mise à jour du profil (#61) renvoie `VALIDATION_FAILED` avec `details.opening_hours.<jour>` |
 
 ---
 

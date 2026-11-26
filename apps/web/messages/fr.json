@@ -187,7 +187,28 @@
     "status_reviewed": "Traité le {date}",
     "status_reason": "Motif communiqué",
     "status_public_link": "Voir ma fiche publique",
-    "status_not_public": "Votre fiche n'est pas visible publiquement pour le moment."
+    "status_not_public": "Votre fiche n'est pas visible publiquement pour le moment.",
+    "profile_title": "Fiche et horaires",
+    "profile_intro": "Modifiez les informations visibles sur votre fiche publique et vos horaires d'ouverture.",
+    "profile_hours_title": "Horaires d'ouverture",
+    "profile_hours_hint": "Heures au format 24 h. Une journée sans service se coche « Fermé ». Un service qui finit après minuit s'écrit par exemple 18:00 - 01:30.",
+    "profile_day_closed": "Fermé",
+    "profile_open": "Ouverture",
+    "profile_close": "Fermeture",
+    "profile_save": "Enregistrer la fiche",
+    "profile_saving": "Enregistrement.",
+    "profile_saved_public": "Fiche enregistrée. Les changements sont visibles sur votre fiche publique.",
+    "profile_saved_private": "Fiche enregistrée. Elle reste invisible publiquement tant que l'équipe Nùdutin ne l'a pas publiée.",
+    "profile_error": "L'enregistrement a échoué. Vérifiez votre connexion puis réessayez."
+  },
+  "Days": {
+    "lundi": "Lundi",
+    "mardi": "Mardi",
+    "mercredi": "Mercredi",
+    "jeudi": "Jeudi",
+    "vendredi": "Vendredi",
+    "samedi": "Samedi",
+    "dimanche": "Dimanche"
   },
   "Onboarding": {
     "status_pending": "En attente de validation",

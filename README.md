@@ -15,8 +15,9 @@ Marché pilote : Cotonou.
 > inscription, vérification d'email, connexion par email ou téléphone,
 > déconnexion, réinitialisation par jeton signé, rôles serveur et ADR-026.
 > Onboarding et validation admin livrés (#60) : soumission en attente,
-> approbation, refus motivé et suspension, avec ADR-027. Toujours sans
-> déploiement ni merge vers `main`.
+> approbation, refus motivé et suspension, avec ADR-027. Fiche et horaires
+> modifiables par le restaurateur (#61), validation jour par jour et fiche
+> publique mise à jour. Toujours sans déploiement ni merge vers `main`.
 >
 > **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
 > comptes client et restaurateur, le back-office, le panier, la commande, le

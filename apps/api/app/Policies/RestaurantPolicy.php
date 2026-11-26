@@ -21,8 +21,7 @@ final class RestaurantPolicy
 {
     public function viewStats(User $user, Restaurant $restaurant): bool
     {
-        return $user->hasRole('restaurant')
-            && (int) $restaurant->owner_id === (int) $user->id;
+        return $this->ownsRestaurant($user, $restaurant);
     }
 
     public function submitOnboarding(User $user): bool
@@ -32,8 +31,23 @@ final class RestaurantPolicy
 
     public function viewOnboarding(User $user, Restaurant $restaurant): bool
     {
-        return $user->hasRole('restaurant')
-            && (int) $restaurant->owner_id === (int) $user->id;
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
+     * Lecture de la fiche privée et de ses horaires (ticket #61).
+     */
+    public function viewProfile(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
+     * Écriture de la fiche privée et de ses horaires (ticket #61).
+     */
+    public function updateProfile(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
     }
 
     public function viewAnyOnboarding(User $user): bool
@@ -44,5 +58,15 @@ final class RestaurantPolicy
     public function reviewOnboarding(User $user, Restaurant $restaurant): bool
     {
         return $user->hasRole('admin');
+    }
+
+    /**
+     * Seul le restaurateur propriétaire agit sur sa fiche. Le rôle est lu dans
+     * le miroir Spatie pour rester aligné sur le middleware `role:restaurant`.
+     */
+    private function ownsRestaurant(User $user, Restaurant $restaurant): bool
+    {
+        return $user->hasRole('restaurant')
+            && (int) $restaurant->owner_id === (int) $user->id;
     }
 }

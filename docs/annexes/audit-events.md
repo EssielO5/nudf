@@ -63,7 +63,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 |---|---|---|---|
 | `menu_verified` | Vérification du menu du jour par lien magique | `restaurant` | `menu_updated_at` avant et après |
 | `dish_availability_toggled` | Bascule de disponibilité par lien magique | `dish` | `is_available` avant et après |
-| `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant | `restaurant` | champs modifiés avant et après |
+| `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant, dont la fiche et les horaires (#61) | `restaurant` | champs modifiés avant et après ; horaires en tableau, téléphone, email et adresse expurgés |
 | `restaurant_onboarding_submitted` | Soumission d'une fiche par son restaurateur (#60) | `restaurant` | `onboarding_status` (`pending`), nom, ville et cuisine ; contact expurgé |
 | `restaurant_onboarding_approved` | Approbation admin (#60) | `restaurant` | `onboarding_status` avant et après |
 | `restaurant_onboarding_rejected` | Refus admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
@@ -96,6 +96,13 @@ l'email et l'adresse de la fiche sont expurgés par `AuditPayload`, et le texte
 libre du motif de refus ou de suspension n'est pas recopié dans le journal. Le
 payload garde `reason_present` et `reason_length` ; la valeur reste sur
 `restaurants.onboarding_reason`, visible par le restaurateur concerné.
+
+La fiche et les horaires (ticket #61) passent par l'observateur de modèle
+`RestaurantAuditObserver` : une sauvegarde produit un seul `restaurant_updated`
+avec les champs réellement modifiés. Les valeurs sont castées avant écriture,
+donc `opening_hours` apparaît en objet JSON et non en chaîne. Le nom, la ville,
+la cuisine, la fourchette de prix et les horaires restent lisibles dans le
+journal ; `phone`, `email` et `address` sont remplacés par `[REDACTED]`.
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à

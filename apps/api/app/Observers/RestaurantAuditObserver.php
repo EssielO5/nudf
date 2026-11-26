@@ -54,14 +54,15 @@ final class RestaurantAuditObserver
             return;
         }
 
-        $original = $restaurant->getOriginal();
-        $attributes = $restaurant->getAttributes();
         $before = [];
         $after = [];
 
         foreach (array_keys($dirty) as $field) {
-            $before[$field] = $original[$field] ?? null;
-            $after[$field] = $attributes[$field] ?? null;
+            // `getOriginal()` et `getAttribute()` appliquent les casts : les
+            // horaires arrivent en tableau dans le journal, pas en chaîne JSON
+            // (ticket #61). Les PII restent expurgées par `AuditPayload`.
+            $before[$field] = $restaurant->getOriginal($field);
+            $after[$field] = $restaurant->getAttribute($field);
         }
 
         $this->audit->record(

@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Fiche privée du restaurateur (ticket #61).
+ *
+ * Contrat de `GET/PUT /api/v1/restaurant/profile` : champs éditables,
+ * horaires et statut d'onboarding. Le propriétaire, le réviseur admin, la
+ * localisation et les drapeaux de démonstration restent hors de la réponse.
+ */
+final class RestaurantProfileResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'phone' => $this->phone,
+            'email' => $this->email,
+            'address' => $this->address,
+            'city' => $this->city,
+            'country' => $this->country,
+            'cuisine_type' => $this->cuisine_type,
+            'price_range' => $this->price_range,
+            'opening_hours' => $this->opening_hours === []
+                ? (object) []
+                : $this->opening_hours,
+            'onboarding_status' => $this->onboarding_status?->value ?? 'pending',
+            'is_active' => (bool) $this->is_active,
+            'updated_at' => $this->updated_at?->toIso8601String(),
+        ];
+    }
+}
