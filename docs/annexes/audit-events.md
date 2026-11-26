@@ -129,8 +129,9 @@ L'écriture passe par `WriteAuditEvent`, mis en file après le commit. Le worker
   donc traçable par le nom du champ et l'acteur, sans conserver la valeur
   personnelle. Les écrans admin futurs doivent exposer ces champs avec le
   même masquage.
-- Un payload dont la sérialisation dépasse `audit.max_payload_bytes` est
-  remplacé par `{"_truncated": true, "_bytes": ...}`.
+- Un payload dont la sérialisation dépasse `audit.max_payload_bytes`
+  (32768 par défaut, assez pour une description de fiche de 2000 caractères
+  non ASCII) est remplacé par `{"_truncated": true, "_bytes": ...}`.
 - Les événements de commande ne contiennent jamais le nom, le téléphone,
   l'adresse, les notes de livraison ni la référence de paiement du client.
 - L'adresse IP et le user agent sont conservés parce qu'ADR-021 les exige

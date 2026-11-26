@@ -62,9 +62,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Le formulaire valide les horaires avec `OpeningHoursPayloadSchema` avant
   l'appel API ; `is_public` est calculé par le serveur pour que le web ne
   réimplémente pas la règle de visibilité.
-- Revue sécurité : aucun point bloquant. Les heures restent auditées en objet
-  (valeurs castées), les PII de contact sont expurgées, et le rendu React
-  échappe la description (E2E XSS sans dialogue).
+- Revue sécurité : correctifs livrés après la revue. Les heures restent
+  auditées en objet (valeurs castées), les PII de contact sont expurgées, et
+  le rendu React échappe la description (E2E XSS sans dialogue).
+
+### Corrigé après revue sécurité
+- Dépendances Symfony mises à jour vers 7.4.24 (CVE-2026-133743,
+  CVE-2026-133751, CVE-2026-133755, CVE-2026-133746, CVE-2026-133754) ;
+  `pnpm check:security` de nouveau vert.
+- Audit des descriptions longues : budget porté à 32768 octets, Unicode non
+  échappé, test avec 2000 caractères non ASCII.
+- Tests négatifs 429 sur la fiche, 419 sur le `PUT` sans jeton CSRF, et 422
+  sur `location`, `created_at` et `updated_at`.
+- Suivi #68 : localisation, email public et re-modération à trancher.
 
 ---
 
