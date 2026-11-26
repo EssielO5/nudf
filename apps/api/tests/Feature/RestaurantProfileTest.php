@@ -395,6 +395,9 @@ class RestaurantProfileTest extends TestCase
             'onboarding_reviewed_by' => $this->admin->id,
             'lat' => 6.3654,
             'lng' => 2.4357,
+            'location' => 'SRID=4326;POINT(2.4357 6.3654)',
+            'created_at' => now()->toIso8601String(),
+            'updated_at' => now()->toIso8601String(),
         ])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
@@ -415,6 +418,9 @@ class RestaurantProfileTest extends TestCase
                         'onboarding_reviewed_by',
                         'lat',
                         'lng',
+                        'location',
+                        'created_at',
+                        'updated_at',
                     ],
                 ],
             ]);
@@ -424,6 +430,7 @@ class RestaurantProfileTest extends TestCase
         $this->assertSame($restaurant->name, $fresh->name);
         $this->assertSame($this->owner->id, (int) $fresh->owner_id);
         $this->assertSame($restaurant->slug, $fresh->slug);
+        $this->assertSame($restaurant->country, $fresh->country);
         $this->assertSame('approved', $fresh->onboarding_status->value);
         $this->assertSame((bool) $restaurant->is_active, (bool) $fresh->is_active);
         $this->assertSame((bool) $restaurant->is_verified, (bool) $fresh->is_verified);
@@ -585,6 +592,27 @@ class RestaurantProfileTest extends TestCase
             ->assertJsonPath('error.code', 'AUTH_EMAIL_NOT_VERIFIED');
     }
 
+    public function test_profile_is_rate_limited_beyond_quota(): void
+    {
+        $this->createRestaurant();
+
+        Sanctum::actingAs($this->owner);
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/v1/restaurant/profile')
+                ->assertOk()
+                ->assertHeader('X-RateLimit-Limit', '60');
+        }
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'name' => 'Tentative hors quota',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('X-RateLimit-Limit', '60')
+            ->assertHeader('Retry-After');
+    }
+
     public function test_profile_update_is_audited_with_before_and_after(): void
     {
         $restaurant = $this->createRestaurant();
@@ -630,6 +658,23 @@ class RestaurantProfileTest extends TestCase
                 ->where('type', 'restaurant_updated')
                 ->count(),
         );
+    }
+
+    public function test_long_description_is_audited_without_truncation(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $description = str_repeat('😀', 2000);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'description' => $description,
+        ])->assertOk();
+
+        $event = $this->latestEvent('restaurant_updated', $restaurant->id);
+
+        $this->assertArrayNotHasKey('_truncated', $event->after);
+        $this->assertSame($description, $event->after['description']);
     }
 
     public function test_profile_routes_are_csrf_protected(): void

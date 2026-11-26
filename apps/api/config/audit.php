@@ -23,10 +23,11 @@ return [
     |
     | Les payloads sont expurgés puis encodés en JSON. Au-delà de cette
     | limite, le service remplace le contenu par un marqueur de troncature
-    | plutôt que de stocker un payload non borné (ADR-021 §9).
+    | plutôt que de stocker un payload non borné (ADR-021 §9). La valeur par
+    | défaut couvre une description de fiche de 2000 caractères non ASCII.
     |
     */
 
-    'max_payload_bytes' => (int) env('AUDIT_MAX_PAYLOAD_BYTES', 8192),
+    'max_payload_bytes' => (int) env('AUDIT_MAX_PAYLOAD_BYTES', 32768),
 
 ];

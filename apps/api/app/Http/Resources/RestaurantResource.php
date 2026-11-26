@@ -18,6 +18,8 @@ class RestaurantResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'phone' => $this->phone,
+            // Suivi #68 : confirmer que l'email du restaurant est un contact
+            // public ; sinon le retirer de la réponse publique.
             'email' => $this->email,
             'address' => $this->address,
             'city' => $this->city,

@@ -35,7 +35,10 @@ final class AuditPayload
         }
 
         $sanitized = self::sanitize($payload);
-        $encoded = json_encode($sanitized, JSON_INVALID_UTF8_SUBSTITUTE);
+        $encoded = json_encode(
+            $sanitized,
+            JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
 
         if ($encoded === false) {
             return self::truncated(null);

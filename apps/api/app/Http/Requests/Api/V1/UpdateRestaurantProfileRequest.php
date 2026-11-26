@@ -103,6 +103,8 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'onboarding_reason' => ['prohibited'],
             'onboarding_reviewed_at' => ['prohibited'],
             'onboarding_reviewed_by' => ['prohibited'],
+            // Suivi #68 : `address` et `city` restent modifiables sans
+            // recalcul de `location` ; arbitrage produit à trancher.
             'location' => ['prohibited'],
             'lat' => ['prohibited'],
             'lng' => ['prohibited'],

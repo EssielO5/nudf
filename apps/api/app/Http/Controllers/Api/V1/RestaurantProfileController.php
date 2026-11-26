@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Gate;
  * Le slug n'est jamais régénéré : un changement de nom ne casse pas les liens
  * publics déjà partagés. Le pays et les drapeaux serveur restent hors du
  * formulaire.
+ *
+ * Suivi #68 : les changements de nom et de description d'une fiche approuvée
+ * sont publiés immédiatement ; la re-modération reste à décider.
  */
 final class RestaurantProfileController extends Controller
 {

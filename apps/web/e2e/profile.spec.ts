@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clearApiCache, runApiTinker } from "./api-bootstrap";
+import { API_URL, WEB_URL } from "./config";
 
 /**
  * Parcours fiche et horaires du restaurateur (ticket #61).
@@ -152,4 +153,15 @@ test("restaurateur modifie sa fiche et ses horaires, le public les voit", async 
   const mardiRow = page.locator("dl > div").filter({ hasText: "mardi" });
   await expect(mardiRow.locator("dd")).toHaveText("-");
   expect(dialogs).toBe(0);
+});
+
+test("une mise à jour de profil sans jeton CSRF est refusée", async ({
+  request,
+}) => {
+  const response = await request.put(`${API_URL}/api/v1/restaurant/profile`, {
+    data: { name: "Tentative sans CSRF" },
+    headers: { Origin: WEB_URL, Accept: "application/json" },
+  });
+
+  expect(response.status()).toBe(419);
 });
