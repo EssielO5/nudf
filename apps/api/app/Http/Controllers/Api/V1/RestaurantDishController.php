@@ -19,6 +19,7 @@ use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -71,32 +72,41 @@ final class RestaurantDishController extends Controller
         $user = $request->user();
         $restaurant = $this->resolveOwnedRestaurantFor($user, 'create', Dish::class);
 
-        if ($restaurant->dishes()->count() >= (int) config('menu.max_dishes')) {
-            $this->abortWithErrorCode(
-                'VALIDATION_FAILED',
-                'Limite de plats atteinte pour ce restaurant.',
-                422,
-                ['menu' => ['Supprimez un plat avant d\'en créer un nouveau.']],
-            );
-        }
-
         $data = $request->validated();
-        $category = $this->findCategoryOrFail($restaurant, (int) $data['category_id']);
 
-        $dish = new Dish([
-            'name' => $data['name'],
-            'description' => $data['description'] ?? null,
-            'price' => $data['price'],
-            'image' => $data['image'] ?? null,
-            'ingredients' => $data['ingredients'] ?? [],
-            'allergens' => $data['allergens'] ?? [],
-            'is_available' => $data['is_available'] ?? true,
-            'is_featured' => $data['is_featured'] ?? false,
-            'preparation_time' => $data['preparation_time'] ?? null,
-        ]);
-        $dish->restaurant_id = $restaurant->id;
-        $dish->category_id = $category->id;
-        $dish->save();
+        // Le verrou sur la fiche sérialise le comptage et la création : deux
+        // requêtes concurrentes ne peuvent pas dépasser le plafond (revue #62).
+        $dish = DB::transaction(function () use ($restaurant, $data): Dish {
+            $locked = $this->lockOwnedRestaurant($restaurant);
+
+            if ($locked->dishes()->count() >= (int) config('menu.max_dishes')) {
+                $this->abortWithErrorCode(
+                    'VALIDATION_FAILED',
+                    'Limite de plats atteinte pour ce restaurant.',
+                    422,
+                    ['menu' => ['Supprimez un plat avant d\'en créer un nouveau.']],
+                );
+            }
+
+            $category = $this->findCategoryOrFail($locked, (int) $data['category_id']);
+
+            $dish = new Dish([
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'price' => $data['price'],
+                'image' => $data['image'] ?? null,
+                'ingredients' => $data['ingredients'] ?? [],
+                'allergens' => $data['allergens'] ?? [],
+                'is_available' => $data['is_available'] ?? true,
+                'is_featured' => $data['is_featured'] ?? false,
+                'preparation_time' => $data['preparation_time'] ?? null,
+            ]);
+            $dish->restaurant_id = $locked->id;
+            $dish->category_id = $category->id;
+            $dish->save();
+
+            return $dish;
+        });
 
         $this->audit->record(
             AuditEventType::DishCreated,

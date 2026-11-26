@@ -67,33 +67,43 @@ final class RestaurantCategoryController extends Controller
         $user = $request->user();
         $restaurant = $this->resolveOwnedRestaurantFor($user, 'create', Category::class);
 
-        if ($restaurant->categories()->count() >= (int) config('menu.max_categories')) {
-            $this->abortWithErrorCode(
-                'VALIDATION_FAILED',
-                'Limite de catégories atteinte pour ce restaurant.',
-                422,
-                ['menu' => ['Supprimez une catégorie avant d\'en créer une nouvelle.']],
-            );
-        }
-
         $data = $request->validated();
-        $this->assertNameAvailable($restaurant, $data['name']);
 
-        $maxOrder = $restaurant->categories()->max('display_order');
+        // Le plafond doit rester strict sous concurrence : le verrou sur la
+        // fiche sérialise deux créations qui compteraient toutes deux sous la
+        // limite (revue sécurité #62).
+        $category = DB::transaction(function () use ($restaurant, $data): Category {
+            $locked = $this->lockOwnedRestaurant($restaurant);
 
-        $category = new Category([
-            'name' => $data['name'],
-            'description' => $data['description'] ?? null,
-            'display_order' => $data['display_order']
-                ?? ($maxOrder === null ? 0 : ((int) $maxOrder + 1)),
-        ]);
-        $category->restaurant_id = $restaurant->id;
+            if ($locked->categories()->count() >= (int) config('menu.max_categories')) {
+                $this->abortWithErrorCode(
+                    'VALIDATION_FAILED',
+                    'Limite de catégories atteinte pour ce restaurant.',
+                    422,
+                    ['menu' => ['Supprimez une catégorie avant d\'en créer une nouvelle.']],
+                );
+            }
 
-        try {
-            $category->save();
-        } catch (QueryException $exception) {
-            $this->abortOnDuplicateName($exception);
-        }
+            $this->assertNameAvailable($locked, $data['name']);
+
+            $maxOrder = $locked->categories()->max('display_order');
+
+            $category = new Category([
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'display_order' => $data['display_order']
+                    ?? ($maxOrder === null ? 0 : ((int) $maxOrder + 1)),
+            ]);
+            $category->restaurant_id = $locked->id;
+
+            try {
+                $category->save();
+            } catch (QueryException $exception) {
+                $this->abortOnDuplicateName($exception);
+            }
+
+            return $category;
+        });
 
         $this->audit->record(
             AuditEventType::CategoryCreated,

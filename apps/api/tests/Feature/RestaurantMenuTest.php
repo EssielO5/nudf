@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\ApiCacheControl;
 use App\Models\AuditEvent;
 use App\Models\Category;
 use App\Models\Dish;
@@ -456,6 +457,21 @@ class RestaurantMenuTest extends TestCase
         }
     }
 
+    public function test_private_menu_routes_are_never_publicly_cacheable(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        foreach ([
+            '/api/v1/restaurant/menu',
+            '/api/v1/restaurant/categories',
+            '/api/v1/restaurant/dishes',
+        ] as $path) {
+            $this->getJson($path)
+                ->assertOk()
+                ->assertHeader('Cache-Control', ApiCacheControl::PRIVATE_CACHE);
+        }
+    }
+
     public function test_category_routes_are_rate_limited_beyond_quota(): void
     {
         Sanctum::actingAs($this->owner);
@@ -740,6 +756,37 @@ class RestaurantMenuTest extends TestCase
             ->assertJsonPath('error.code', 'CATEGORY_NOT_FOUND');
 
         $this->assertSame(0, $this->restaurant->dishes()->count());
+    }
+
+    public function test_dish_update_rejects_a_category_from_another_restaurant(): void
+    {
+        $ownCategory = $this->createCategory($this->restaurant);
+        $foreignCategory = $this->createCategory($this->otherRestaurant);
+        $dish = $this->createDish($this->restaurant, $ownCategory, [
+            'name' => 'Plat à déplacer',
+        ]);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/dishes/'.$dish->id, [
+            'category_id' => $foreignCategory->id,
+            'name' => 'Tentative de déplacement',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'CATEGORY_NOT_FOUND');
+
+        $fresh = $dish->fresh();
+
+        $this->assertNotNull($fresh);
+        $this->assertSame($ownCategory->id, $fresh->category_id);
+        $this->assertSame('Plat à déplacer', $fresh->name);
+        $this->assertSame(
+            0,
+            AuditEvent::where('type', 'dish_updated')
+                ->where('subject_type', 'dish')
+                ->where('subject_id', $dish->id)
+                ->count(),
+        );
     }
 
     public function test_restaurateur_cannot_touch_another_restaurants_dish(): void

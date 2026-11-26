@@ -49,4 +49,24 @@ trait ResolvesOwnedRestaurant
 
         return $restaurant;
     }
+
+    /**
+     * Verrouille la fiche du compte pour sérialiser un contrôle de plafond.
+     *
+     * Deux créations concurrentes de catégories ou de plats comptaient toutes
+     * deux sous la limite avant insertion (revue sécurité #62). Le verrou de
+     * ligne `FOR UPDATE` doit être pris dans une transaction.
+     */
+    protected function lockOwnedRestaurant(Restaurant $restaurant): Restaurant
+    {
+        $locked = Restaurant::whereKey($restaurant->getKey())
+            ->lockForUpdate()
+            ->first();
+
+        if ($locked === null) {
+            $this->abortWithErrorCode('RESTAURANT_NOT_FOUND', 'Restaurant introuvable.', 404);
+        }
+
+        return $locked;
+    }
 }
