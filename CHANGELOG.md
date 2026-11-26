@@ -58,6 +58,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Audit avant/après de chaque création, modification, suppression,
   disponibilité et vérification, avec l'acteur connecté.
 
+### Correctifs de la revue sécurité
+- Plafonds de catégories et de plats vérifiés sous verrou de la fiche
+  (`FOR UPDATE`) dans une transaction : deux créations concurrentes ne peuvent
+  plus dépasser 50 catégories ou 500 plats.
+- Test négatif `PUT /api/v1/restaurant/dishes/{id}` avec une catégorie d'un
+  autre restaurant : 404 `CATEGORY_NOT_FOUND`, plat inchangé et aucun audit.
+- Test `Cache-Control: no-store, private` sur le menu privé et les listes
+  privées de catégories et de plats.
+- Points non bloquants de la revue suivis dans #69.
+
 ---
 
 ## [Non publié] : Fiche et horaires du restaurant (#61)
