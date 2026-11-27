@@ -22,6 +22,19 @@ export interface RegisterPayload {
 }
 
 /**
+ * Inscription client (ticket #74). Le rôle est fixé par ce module, jamais
+ * saisi : l'API refuse toute autre valeur que `client` ou `restaurant`.
+ */
+export interface ClientRegisterPayload {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  password: string;
+  password_confirmation: string;
+  locale: string;
+}
+
+/**
  * Écriture JSON authentifiée : CSRF, erreur uniforme et corps déjà lu.
  * Les cinq écritures d'authentification passent par ce point unique.
  */
@@ -43,6 +56,12 @@ export async function register(
   payload: RegisterPayload,
 ): Promise<AuthSessionResponse> {
   return sessionRequest("/register", { ...payload });
+}
+
+export async function registerClient(
+  payload: ClientRegisterPayload,
+): Promise<AuthSessionResponse> {
+  return sessionRequest("/register", { ...payload, role: "client" });
 }
 
 export async function login(

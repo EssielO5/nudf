@@ -23,6 +23,7 @@ import {
   newIdempotencyKey,
   normalizePhoneInput,
   orderErrorMessage,
+  placeClientOrder,
   placeOrder,
   rememberOrder,
 } from "@/lib/order-client";
@@ -46,16 +47,18 @@ interface CheckoutFields {
  */
 export function CheckoutScreen({
   locale,
+  client,
 }: {
   locale: string;
+  client: { name: string; phone: string | null } | null;
 }): React.JSX.Element {
   const t = useTranslations("Checkout");
   const cartT = useTranslations("Cart");
   const router = useRouter();
   const { cart, hydrated, subtotal, clear } = useCartStore();
   const [fields, setFields] = useState<CheckoutFields>({
-    name: "",
-    phone: "",
+    name: client?.name ?? "",
+    phone: client?.phone ?? "",
     fulfillment: "pickup",
     address: "",
     notes: "",
@@ -174,7 +177,10 @@ export function CheckoutScreen({
     setPending(true);
 
     try {
-      const order = await placeOrder(parsed.data);
+      const order =
+        client === null
+          ? await placeOrder(parsed.data)
+          : await placeClientOrder(parsed.data);
       clearCheckoutAttempt();
       rememberOrder(order);
       clear();
@@ -202,6 +208,11 @@ export function CheckoutScreen({
             <h2 id="checkout-contact" className="font-display text-xl font-bold">
               {t("contact_title")}
             </h2>
+            {client === null ? null : (
+              <p className="mt-2 border border-primary/40 bg-primary/5 p-3 text-sm">
+                {t("account_note", { name: client.name })}
+              </p>
+            )}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <AuthField
                 id="checkout-name"

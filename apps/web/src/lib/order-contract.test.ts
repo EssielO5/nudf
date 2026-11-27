@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CancelGuestOrderPayloadSchema,
+  ClientOrderListResponseSchema,
   OrderResponseSchema,
   PlaceOrderPayloadSchema,
   RestaurantOrderSchema,
@@ -68,6 +69,22 @@ describe("contrat commande invitée", () => {
         order: { ...order, status: "paid" },
       }),
     ).toThrow();
+  });
+
+  it("valide l'historique du compte client sans identifiant interne", () => {
+    const parsed = ClientOrderListResponseSchema.parse({
+      data: [{ ...order, is_guest: false }],
+      meta: {
+        current_page: 1,
+        total: 1,
+        per_page: 20,
+        last_page: 1,
+        prev: null,
+        next: null,
+      },
+    });
+
+    expect(parsed.data[0]?.is_guest).toBe(false);
   });
 
   it("refuse un total client dans la charge de création", () => {

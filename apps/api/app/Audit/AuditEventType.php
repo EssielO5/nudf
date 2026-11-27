@@ -57,4 +57,7 @@ enum AuditEventType: string
     case AuthPasswordResetRequested = 'auth_password_reset_requested';
     case AuthPasswordReset = 'auth_password_reset';
     case AuthEmailVerified = 'auth_email_verified';
+    // Compte client (ticket #74) : seuls les noms de champs modifiés entrent
+    // dans le journal, jamais leur valeur (email, téléphone, nom).
+    case ClientProfileUpdated = 'client_profile_updated';
 }

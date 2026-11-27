@@ -10,6 +10,7 @@ import {
 } from "@nudf/shared-types";
 import { ApiClientError, apiErrorFrom } from "@/lib/api-error";
 import { API_URL } from "@/lib/api-url";
+import { sessionWrite } from "@/lib/session-client";
 
 /**
  * Client navigateur des commandes invitées (ticket #72, ADR-028).
@@ -43,6 +44,21 @@ export async function placeOrder(payload: PlaceOrderPayload): Promise<Order> {
   const parsed = PlaceOrderPayloadSchema.parse(payload);
 
   return OrderResponseSchema.parse(await postJson("/orders", parsed)).order;
+}
+
+/**
+ * Commande liée au compte client (ticket #74). Même contrat que la commande
+ * invitée, mais la session Sanctum est envoyée : l'API pose `client_id` à
+ * partir du compte, jamais depuis la charge utile.
+ */
+export async function placeClientOrder(
+  payload: PlaceOrderPayload,
+): Promise<Order> {
+  const parsed = PlaceOrderPayloadSchema.parse(payload);
+
+  return OrderResponseSchema.parse(
+    await sessionWrite("/api/v1/client/orders", "POST", parsed),
+  ).order;
 }
 
 export async function trackOrder(payload: TrackOrderPayload): Promise<Order> {

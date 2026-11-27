@@ -60,7 +60,7 @@ export default async function VerifyEmailPage({
         </Link>
       ) : (
         <div className="flex flex-col gap-4">
-          {user === null ? null : (
+          {user === null || user.email === null ? null : (
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t("verify_sent_to", { email: user.email })}
             </p>

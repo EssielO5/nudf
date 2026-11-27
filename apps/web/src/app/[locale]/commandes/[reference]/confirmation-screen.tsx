@@ -49,6 +49,15 @@ export function ConfirmationScreen({
         <div className="mt-6">
           <OrderLookup locale={locale} initialReference={reference} />
         </div>
+        <p className="mt-4 max-w-prose text-sm text-muted-foreground">
+          {t("account_lookup_hint")}{" "}
+          <Link
+            href={`/${locale}/compte`}
+            className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            {t("account_link")}
+          </Link>
+        </p>
         <Link
           href={`/${locale}`}
           className="mt-8 inline-flex min-h-11 items-center text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -84,12 +93,21 @@ export function ConfirmationScreen({
       </div>
 
       <div className="mt-8 flex flex-wrap gap-4">
-        <Link
-          href={`/${locale}/suivi?reference=${encodeURIComponent(order.reference)}`}
-          className="inline-flex min-h-11 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          {t("track_link")}
-        </Link>
+        {order.is_guest ? (
+          <Link
+            href={`/${locale}/suivi?reference=${encodeURIComponent(order.reference)}`}
+            className="inline-flex min-h-11 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            {t("track_link")}
+          </Link>
+        ) : (
+          <Link
+            href={`/${locale}/compte/commandes/${encodeURIComponent(order.reference)}`}
+            className="inline-flex min-h-11 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            {t("account_link")}
+          </Link>
+        )}
         <Link
           href={`/${locale}/restaurants/${order.restaurant.slug}`}
           className="inline-flex min-h-11 items-center border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

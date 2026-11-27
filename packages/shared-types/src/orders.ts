@@ -104,6 +104,18 @@ export const OrderResponseSchema = z.object({
 });
 export type OrderResponse = z.infer<typeof OrderResponseSchema>;
 
+/**
+ * Historique du compte client (ticket #74). La liste ne porte que les
+ * commandes du compte connecté ; aucune référence d'un autre client.
+ */
+export const ClientOrderListResponseSchema = z.object({
+  data: z.array(OrderSchema),
+  meta: PaginationMetaSchema,
+});
+export type ClientOrderListResponse = z.infer<
+  typeof ClientOrderListResponseSchema
+>;
+
 const PhoneSchema = z
   .string()
   .trim()

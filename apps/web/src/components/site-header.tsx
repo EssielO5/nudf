@@ -48,9 +48,9 @@ export async function SiteHeader({
           </Link>
           <Link
             className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-            href={`/${locale}/auth/login`}
+            href={`/${locale}/compte`}
           >
-            {t("login")}
+            {t("account")}
           </Link>
           <Link
             href={`/${locale}/restaurants`}
@@ -63,10 +63,10 @@ export async function SiteHeader({
         <div className="flex items-center gap-2">
           <CartLink locale={locale} />
           <Link
-            href={`/${locale}/auth/login`}
+            href={`/${locale}/compte`}
             className="inline-flex min-h-11 items-center text-xs font-bold text-foreground underline-offset-4 hover:underline md:hidden"
           >
-            {t("login")}
+            {t("account")}
           </Link>
           <Link
             href={`/${locale}/restaurants`}

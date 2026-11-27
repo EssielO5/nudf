@@ -223,6 +223,27 @@ class AppServiceProvider extends ServiceProvider
                 ->by('order-actions:'.(optional($request->user())->id ?: $request->ip()));
         });
 
+        // Compte client (ticket #74) : l'historique et le détail ont un budget
+        // de lecture ; la création d'une commande liée à un compte a son
+        // propre budget d'écriture, par compte plutôt que par IP.
+        RateLimiter::for('client-orders', function (Request $request) {
+            return Limit::perMinute(60)
+                ->by('client-orders:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('client-order-create', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('client-order-create:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        // Changement de profil client (ticket #74) : la vérification du mot de
+        // passe actuel est coûteuse et sensible au brute-force. Un budget plus
+        // serré que le limiteur `api` protège cette écriture.
+        RateLimiter::for('client-profile', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('client-profile:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
         RateLimiter::for('magic-link-writes', function (Request $request) {
             $restaurant = $request->route('restaurant');
             $key = is_string($restaurant) && $restaurant !== ''

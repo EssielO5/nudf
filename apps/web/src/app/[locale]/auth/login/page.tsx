@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { authMetadata } from "../auth-metadata";
 import { LoginForm } from "./login-form";
@@ -26,14 +27,14 @@ export default async function LoginPage({
   const user = await getSessionUser();
 
   if (user !== null) {
-    redirect(`/${locale}/restaurateur`);
+    redirect(homePathFor(user, locale));
   }
 
   const t = await getTranslations({ locale, namespace: "Auth" });
 
   return (
     <AuthShell
-      eyebrow={t("eyebrow")}
+      eyebrow={t("login_eyebrow")}
       title={t("login_title")}
       intro={t("login_intro")}
       footer={
