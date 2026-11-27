@@ -129,13 +129,13 @@ test("checkout invité en livraison, confirmation et suivi", async ({ page }) =>
 
   await page.getByRole("button", { name: "Confirmer la commande" }).click();
 
-  await expect(page).toHaveURL(/\/fr\/commandes\/NUD-\d{8}-[A-Z0-9]{6}$/);
+  await expect(page).toHaveURL(/\/fr\/commandes\/NUD-\d{8}-[A-Z0-9]{10}$/);
   await expect(
     page.getByRole("heading", { name: "Commande confirmée" }),
   ).toBeVisible();
 
   const reference = await page.getByTestId("order-reference").innerText();
-  expect(reference).toMatch(/^NUD-\d{8}-[A-Z0-9]{6}$/);
+  expect(reference).toMatch(/^NUD-\d{8}-[A-Z0-9]{10}$/);
   await expect(page.getByText(BENIN_DISH, { exact: true })).toBeVisible();
   await expect(page.getByText("12 rue des Palmiers, Cotonou")).toBeVisible();
   await expect(page.getByText("Sans piment, merci.")).toBeVisible();
@@ -251,9 +251,44 @@ test("clavier : saisie du checkout et validation avec Entrée", async ({ page })
   await expect(submit).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(/\/fr\/commandes\/NUD-\d{8}-[A-Z0-9]{6}$/);
+  await expect(page).toHaveURL(/\/fr\/commandes\/NUD-\d{8}-[A-Z0-9]{10}$/);
   await expect(
     page.getByRole("heading", { name: "Commande confirmée" }),
   ).toBeVisible();
   await expect(page.getByText("En attente du restaurant")).toBeVisible();
+});
+
+test("XSS : le nom et la note restent du texte", async ({ page }) => {
+  let dialogOpened = false;
+  page.on("dialog", async (dialog) => {
+    dialogOpened = true;
+    await dialog.dismiss();
+  });
+
+  const xssName = 'E2E Panier XSS <img src=x onerror="window.__xss=1">';
+  const xssNote = "<script>window.__xss=1</script>";
+
+  await page.goto(`/fr/restaurants/${BENIN}`);
+  await page
+    .getByRole("button", { name: `Ajouter ${BENIN_DISH} au panier` })
+    .click();
+  await page.getByRole("link", { name: "Panier, 1 article(s)" }).click();
+  await page.getByRole("link", { name: "Passer commande" }).click();
+
+  await page.getByLabel("Votre nom").fill(xssName);
+  await page.getByLabel("Votre téléphone").fill("+229 90 00 00 03");
+  await page.getByLabel("Note (facultative)").fill(xssNote);
+  await page.getByRole("button", { name: "Confirmer la commande" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Commande confirmée" }),
+  ).toBeVisible();
+  await expect(page.getByText(xssName).first()).toBeVisible();
+  await expect(page.getByText(xssNote).first()).toBeVisible();
+
+  const executed = await page.evaluate(
+    () => (window as unknown as { __xss?: number }).__xss,
+  );
+  expect(executed).toBeUndefined();
+  expect(dialogOpened).toBe(false);
 });

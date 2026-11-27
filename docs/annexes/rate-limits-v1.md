@@ -21,7 +21,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `public-media` | 900 req/min par IP | photos signées, budget séparé | `GET /api/v1/media/{uuid}/{fichier}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
 | `order-create` | 10 req/min par IP | création d'une commande invitée, corps JSON obligatoire | `POST /api/v1/orders` |
-| `order-track` | 30 req/min par IP | suivi par référence et téléphone, corps JSON obligatoire | `POST /api/v1/orders/track` |
+| `order-track` | 30 req/min par IP et 10 req/min par référence et IP | suivi par référence et téléphone, corps JSON obligatoire | `POST /api/v1/orders/track` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
@@ -41,9 +41,11 @@ pour tous les autres.
 
 La commande invitée (#72, ADR-028) a deux budgets distincts : 10 créations
 par minute et par IP (`order-create`) et 30 lectures de suivi par minute et
-par IP (`order-track`). La création engage une commande réelle et ses
-écritures ; le suivi est une lecture par couple référence + téléphone. Les
-deux routes sont stateless et exigent un corps JSON.
+par IP (`order-track`). Le suivi ajoute un budget de 10 req/min par référence
+et IP (revue sécurité #72) : il freine les essais répétés sur une même
+référence, sans remplacer le plafond IP. La création engage une commande
+réelle et ses écritures ; le suivi est une lecture par couple référence +
+téléphone. Les deux routes sont stateless et exigent un corps JSON.
 
 Les photos (ticket #63) ont désormais leur propre budget de 900 req/min par IP.
 L'optimiseur Next charge les images depuis l'IP du serveur web : partager le
@@ -256,7 +258,8 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
   refusée ; plafond SSR global et isolation par IP visiteuse ; clé sans effet
   sur les écritures ; clic formulaire refusé en 415 ; clic épuisé sans bloquer
   le lien magique ; signature invalide du lien magique sans consommer son
-  quota ; 10 créations de commande invitée puis 429 ; 30 suivis puis 429 ;
+  quota ; 10 créations de commande invitée puis 429 ; 30 suivis avec des
+  références distinctes puis 429 ; 10 suivis sur la même référence puis 429 ;
   en-têtes de quota et `Retry-After` ; cache public de la liste et du
   menu avec `Vary` ; `no-store` sur la fiche, le lien magique, les
   statistiques, la géolocalisation et `fresh=1` ; utilisateur ou cookie jamais

@@ -175,7 +175,19 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('order-track', function (Request $request) {
-            return Limit::perMinute(30)->by($request->ip());
+            // La validation arrive après le middleware : borner la clé de
+            // cache évite qu'une référence géante fasse grossir le stockage.
+            $reference = $request->input('reference');
+            $reference = is_string($reference) ? substr($reference, 0, 40) : '';
+            $reference = strtoupper(trim($reference));
+
+            // Deux budgets : le plafond par IP borne un client, et le plafond
+            // par référence freine les essais répétés sur une même cible. Il
+            // ne remplace pas le plafond IP, qui reste la borne globale.
+            return [
+                Limit::perMinute(30)->by('order-track-ip:'.$request->ip()),
+                Limit::perMinute(10)->by('order-track-ref:'.$request->ip().':'.$reference),
+            ];
         });
 
         RateLimiter::for('magic-link-writes', function (Request $request) {

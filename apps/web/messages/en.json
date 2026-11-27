@@ -212,7 +212,7 @@
     "lookup_title": "Find my order",
     "track_intro": "Enter the reference received when ordering and the phone used. The same message appears if the pair matches no order.",
     "reference_label": "Order reference",
-    "reference_placeholder": "NUD-20261127-ABC123",
+    "reference_placeholder": "NUD-20261127-ABCDEFGHIJ",
     "phone_label": "Phone",
     "phone_hint": "The number used when ordering.",
     "phone_placeholder": "+229 01 23 45 67 89",

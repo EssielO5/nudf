@@ -14,7 +14,7 @@ import {
  */
 
 const order = {
-  reference: "NUD-20261127-ABC123",
+  reference: "NUD-20261127-ABCDEFGHIJ",
   status: "pending",
   fulfillment_type: "restaurant_delivery",
   payment_method: "cash",
@@ -143,14 +143,14 @@ describe("contrat commande invitée", () => {
   it("valide une recherche par référence et téléphone", () => {
     expect(() =>
       TrackOrderPayloadSchema.parse({
-        reference: "NUD-20261127-ABC123",
+        reference: "NUD-20261127-ABCDEFGHIJ",
         phone: "+2290123456789",
       }),
     ).not.toThrow();
 
     expect(() =>
       TrackOrderPayloadSchema.parse({
-        reference: "NUD 20261127 ABC123",
+        reference: "NUD 20261127 ABCDEFGHIJ",
         phone: "+2290123456789",
       }),
     ).toThrow();

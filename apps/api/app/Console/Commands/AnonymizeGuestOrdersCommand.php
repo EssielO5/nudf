@@ -30,7 +30,10 @@ final class AnonymizeGuestOrdersCommand extends Command
         $cutoff = now()->subDays($days);
         $anonymised = 0;
 
-        Order::query()
+        // `withTrashed` couvre aussi les commandes supprimées logiquement :
+        // elles restent en base et leurs PII doivent disparaître au même
+        // délai que celles encore actives (revue sécurité #72).
+        Order::withTrashed()
             ->whereNull('client_id')
             ->where('created_at', '<', $cutoff)
             ->where(function (Builder $query): void {

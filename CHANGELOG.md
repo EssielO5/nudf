@@ -15,6 +15,28 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité #72
+
+### Corrigé
+- L'empreinte de tentative de commande est hachée (SHA-256, repli
+  déterministe sans PII) : `sessionStorage` ne contient plus nom, téléphone,
+  adresse ou note en clair.
+- Le suivi public `POST /api/v1/orders/track` ne renvoie que les commandes
+  invitées ; une commande liée à un compte répond le même `404`.
+- La référence publique passe de 6 à 10 caractères aléatoires (environ 51
+  bits), avec un quota de 10 suivis/min par référence et IP en plus du
+  plafond de 30/min par IP.
+- `orders:anonymize` inclut les commandes soft-deleted : les PII anciennes
+  disparaissent aussi pour les lignes supprimées logiquement.
+- Tests ajoutés : index unique partiel d'idempotence, collision en base,
+  absence de clé brute, 415 sur les deux routes, PII absente du stockage
+  navigateur et E2E XSS sur le nom et la note.
+
+### Suivi
+- #77 : anti-spam de la commande invitée (OTP/CAPTCHA ou acceptation du
+  risque), énumération 404/403, plafonds par IP et vérification du rendu
+  back-office #73.
+
 ## [Non publié] : Panier et commande invité (#72)
 
 ### Ajouté

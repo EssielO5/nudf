@@ -37,9 +37,9 @@ function memoryStorage(): Storage {
 }
 
 describe("tentative de commande et idempotence (#72)", () => {
-  it("garde la même clé après un rechargement pour un payload identique", () => {
+  it("garde la même clé après un rechargement pour un payload identique", async () => {
     const storage = memoryStorage();
-    const fingerprint = checkoutFingerprint(payload);
+    const fingerprint = await checkoutFingerprint(payload);
 
     const first = checkoutAttemptKey(fingerprint, () => "cle-initiale", storage);
     const afterReload = checkoutAttemptKey(
@@ -52,16 +52,19 @@ describe("tentative de commande et idempotence (#72)", () => {
     expect(afterReload).toBe("cle-initiale");
   });
 
-  it("crée une nouvelle clé quand le payload change", () => {
+  it("crée une nouvelle clé quand le payload change", async () => {
     const storage = memoryStorage();
     const first = checkoutAttemptKey(
-      checkoutFingerprint(payload),
+      await checkoutFingerprint(payload),
       () => "cle-initiale",
       storage,
     );
 
     const changed = checkoutAttemptKey(
-      checkoutFingerprint({ ...payload, customer_phone: "+2290199999999" }),
+      await checkoutFingerprint({
+        ...payload,
+        customer_phone: "+2290199999999",
+      }),
       () => "cle-nouvelle",
       storage,
     );
@@ -70,9 +73,9 @@ describe("tentative de commande et idempotence (#72)", () => {
     expect(changed).toBe("cle-nouvelle");
   });
 
-  it("efface la tentative après un succès", () => {
+  it("efface la tentative après un succès", async () => {
     const storage = memoryStorage();
-    const fingerprint = checkoutFingerprint(payload);
+    const fingerprint = await checkoutFingerprint(payload);
 
     checkoutAttemptKey(fingerprint, () => "cle-initiale", storage);
     clearCheckoutAttempt(storage);
@@ -89,5 +92,29 @@ describe("tentative de commande et idempotence (#72)", () => {
     expect(
       checkoutAttemptKey("empreinte", () => "cle-de-secours", storage),
     ).toBe("cle-de-secours");
+  });
+
+  it("ne stocke aucune PII en clair dans l'empreinte", async () => {
+    const storage = memoryStorage();
+    const payloadWithPii: Omit<PlaceOrderPayload, "idempotency_key"> = {
+      ...payload,
+      delivery_address: "12 rue des Palmiers, Cotonou",
+      delivery_notes: "Sans piment, merci.",
+    };
+    const fingerprint = await checkoutFingerprint(payloadWithPii);
+
+    checkoutAttemptKey(fingerprint, () => "cle-initiale", storage);
+
+    const raw = storage.getItem("nudf.checkout-attempt.v1") ?? "";
+
+    for (const value of [
+      "Awa Sossou",
+      "+2290123456789",
+      "12 rue des Palmiers",
+      "Sans piment",
+    ]) {
+      expect(fingerprint).not.toContain(value);
+      expect(raw).not.toContain(value);
+    }
   });
 });

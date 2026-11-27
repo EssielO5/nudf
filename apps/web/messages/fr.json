@@ -212,7 +212,7 @@
     "lookup_title": "Retrouver ma commande",
     "track_intro": "Saisissez la référence reçue à la commande et le téléphone utilisé. Le même message s'affiche si le couple ne correspond à aucune commande.",
     "reference_label": "Référence de commande",
-    "reference_placeholder": "NUD-20261127-ABC123",
+    "reference_placeholder": "NUD-20261127-ABCDEFGHIJ",
     "phone_label": "Téléphone",
     "phone_hint": "Le numéro utilisé au moment de la commande.",
     "phone_placeholder": "+229 01 23 45 67 89",

@@ -171,7 +171,11 @@ et la réponse le masque.
 
 Choix de remise : `pickup` (retrait sur place, sans frais) ou
 `restaurant_delivery` (livraison organisée par le restaurant, adresse
-obligatoire). La référence publique a la forme `NUD-AAAAMMJJ-XXXXXX`.
+obligatoire). La référence publique a la forme `NUD-AAAAMMJJ-XXXXXXXXXX`,
+avec 10 caractères aléatoires environ 51 bits pour freiner l'énumération. Le
+suivi public ne renvoie que les commandes invitées (`client_id` nul) : une
+commande liée à un compte répond le même `404 ORDER_NOT_FOUND` et passe par
+l'historique du compte.
 
 ---
 

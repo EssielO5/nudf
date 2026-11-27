@@ -29,6 +29,16 @@ final class OrderPlacer
     private const MAX_REFERENCE_ATTEMPTS = 3;
 
     /**
+     * Longueur du suffixe aléatoire de la référence publique.
+     *
+     * Six caractères puis `strtoupper` laissaient environ 30 bits : un
+     * attaquant qui connaît le téléphone pouvait énumérer avec un botnet.
+     * Dix caractères portent l'entropie à environ 51 bits, sans changer le
+     * format lisible `NUD-AAAAMMJJ-XXXXXXXXXX`.
+     */
+    private const REFERENCE_RANDOM_LENGTH = 10;
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{order: Order, replayed: bool}
      */
@@ -165,14 +175,17 @@ final class OrderPlacer
     }
 
     /**
-     * Lecture par référence et téléphone (ADR-028).
+     * Lecture d'une commande invitée par référence et téléphone (ADR-028).
      *
      * Un couple inconnu renvoie `null` : l'appelant répond le même 404 sans
-     * révéler l'existence d'une référence.
+     * révéler l'existence d'une référence. Une commande liée à un compte
+     * (`client_id` non nul) n'est jamais accessible par cette route publique :
+     * son historique passe par le compte, pas par un facteur plus faible.
      */
     public function track(string $reference, string $phone): ?Order
     {
         return Order::query()
+            ->whereNull('client_id')
             ->where('reference', Str::upper(trim($reference)))
             ->where('delivery_phone', PhoneNumber::normalize($phone))
             ->with(['restaurant', 'items'])
@@ -324,7 +337,7 @@ final class OrderPlacer
 
     private function reference(): string
     {
-        return 'NUD-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
+        return 'NUD-'.now()->format('Ymd').'-'.strtoupper(Str::random(self::REFERENCE_RANDOM_LENGTH));
     }
 
     private function isUniqueCollision(QueryException $exception, string $constraint): bool

@@ -140,12 +140,15 @@ export function CheckoutScreen({
     // La clé est mémorisée avec l'empreinte du payload : un rechargement
     // après une réponse perdue rejoue la même commande au lieu d'en créer une
     // seconde. Un champ modifié change l'empreinte et donc la clé.
-    const key =
-      idempotencyKey.current ??
-      checkoutAttemptKey(
-        checkoutFingerprint(candidate),
+    let key = idempotencyKey.current;
+
+    if (key === null) {
+      key = checkoutAttemptKey(
+        await checkoutFingerprint(candidate),
         newIdempotencyKey,
       );
+    }
+
     idempotencyKey.current = key;
 
     const parsed = PlaceOrderPayloadSchema.safeParse({

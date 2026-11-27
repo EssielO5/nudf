@@ -92,6 +92,22 @@ class OrderAnonymizeTest extends TestCase
         $this->assertSame('+2290199999999', $clientOrder->delivery_phone);
     }
 
+    public function test_soft_deleted_guest_orders_are_anonymised_too(): void
+    {
+        $deleted = $this->guestOrder(now()->subDays(400));
+        $deleted->delete();
+
+        $this->artisan('orders:anonymize')->assertSuccessful();
+
+        $fresh = Order::withTrashed()->findOrFail($deleted->id);
+
+        $this->assertNull($fresh->customer_name);
+        $this->assertNull($fresh->delivery_phone);
+        $this->assertNull($fresh->delivery_address);
+        $this->assertNull($fresh->delivery_notes);
+        $this->assertNotNull($fresh->deleted_at);
+    }
+
     private function guestOrder(\DateTimeInterface $createdAt): Order
     {
         return Order::factory()->create([

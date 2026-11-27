@@ -66,6 +66,21 @@ class ApplicationDatabaseIndexTest extends TestCase
         }
     }
 
+    public function test_orders_idempotency_key_has_a_partial_unique_index(): void
+    {
+        $indexes = $this->indexDefinitions();
+
+        $this->assertArrayHasKey('orders_idempotency_key_unique', $indexes);
+        $this->assertStringContainsString(
+            'UNIQUE INDEX',
+            $indexes['orders_idempotency_key_unique'],
+        );
+        $this->assertStringContainsString(
+            'WHERE (idempotency_key IS NOT NULL)',
+            $indexes['orders_idempotency_key_unique'],
+        );
+    }
+
     public function test_users_phone_has_a_partial_unique_index(): void
     {
         $indexes = $this->indexDefinitions();

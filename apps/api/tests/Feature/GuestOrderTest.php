@@ -10,6 +10,7 @@ use App\Models\Dish;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Concerns\CleansAnalyticsFixtures;
@@ -102,7 +103,7 @@ class GuestOrderTest extends TestCase
             ->assertJsonPath('order.restaurant.id', $this->restaurant->id);
 
         $reference = (string) $response->json('order.reference');
-        $this->assertMatchesRegularExpression('/^NUD-\d{8}-[A-Z0-9]{6}$/', $reference);
+        $this->assertMatchesRegularExpression('/^NUD-\d{8}-[A-Z0-9]{10}$/', $reference);
 
         $order = Order::where('reference', $reference)->firstOrFail();
         $this->orderIds[] = $order->id;
@@ -323,7 +324,45 @@ class GuestOrderTest extends TestCase
             Order::where('restaurant_id', $this->restaurant->id)->count(),
         );
 
+        // Seule l'empreinte est stockée, jamais la clé brute du client.
+        $this->assertDatabaseMissing('orders', [
+            'idempotency_key' => $payload['idempotency_key'],
+        ]);
+        $this->assertDatabaseHas('orders', [
+            'idempotency_key' => hash('sha256', (string) $payload['idempotency_key']),
+        ]);
+
         $this->orderIds[] = Order::where('reference', $first->json('order.reference'))->value('id');
+    }
+
+    public function test_database_rejects_two_orders_with_the_same_idempotency_key(): void
+    {
+        $key = hash('sha256', 'revue-securite-72');
+
+        $first = Order::factory()->create([
+            'restaurant_id' => $this->restaurant->id,
+            'client_id' => $this->owner->id,
+            'idempotency_key' => $key,
+            'fulfillment_type' => 'pickup',
+            'delivery_address' => null,
+            'customer_name' => 'Première commande',
+            'delivery_phone' => '+2290123456789',
+            'delivery_notes' => null,
+        ]);
+        $this->orderIds[] = $first->id;
+
+        $this->expectException(QueryException::class);
+
+        Order::factory()->create([
+            'restaurant_id' => $this->restaurant->id,
+            'client_id' => $this->owner->id,
+            'idempotency_key' => $key,
+            'fulfillment_type' => 'pickup',
+            'delivery_address' => null,
+            'customer_name' => 'Seconde commande',
+            'delivery_phone' => '+2290123456789',
+            'delivery_notes' => null,
+        ]);
     }
 
     public function test_same_idempotency_key_with_another_phone_is_conflict_and_leaks_nothing(): void
@@ -460,6 +499,39 @@ class GuestOrderTest extends TestCase
             ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
     }
 
+    public function test_guest_tracking_does_not_return_a_client_order(): void
+    {
+        $client = $this->trackAnalyticsUser(User::factory()->create([
+            'role' => 'client',
+            'email' => 'order-client-'.Str::uuid().'@example.test',
+        ]));
+
+        $order = Order::factory()->create([
+            'restaurant_id' => $this->restaurant->id,
+            'client_id' => $client->id,
+            'reference' => 'NUD-20261127-CLIENT0001',
+            'fulfillment_type' => 'pickup',
+            'delivery_address' => null,
+            'customer_name' => 'Compte Client',
+            'delivery_phone' => '+2290123456789',
+            'delivery_notes' => 'Note du compte.',
+        ]);
+        $this->orderIds[] = $order->id;
+
+        $this->postJson('/api/v1/orders/track', [
+            'reference' => $order->reference,
+            'phone' => '+229 01 23 45 67 89',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+    }
+
+    public function test_order_routes_require_json(): void
+    {
+        $this->post('/api/v1/orders', [])->assertStatus(415);
+        $this->post('/api/v1/orders/track', [])->assertStatus(415);
+    }
+
     public function test_order_creation_is_rate_limited(): void
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
@@ -473,11 +545,36 @@ class GuestOrderTest extends TestCase
 
     public function test_order_tracking_is_rate_limited(): void
     {
+        // Références distinctes pour isoler le plafond par IP du plafond par
+        // référence ajouté par la revue sécurité.
         for ($attempt = 0; $attempt < 30; $attempt++) {
-            $this->postJson('/api/v1/orders/track', [])->assertStatus(422);
+            $this->postJson('/api/v1/orders/track', [
+                'reference' => sprintf('NUD-20261127-%010d', $attempt),
+            ])->assertStatus(422);
         }
 
-        $this->postJson('/api/v1/orders/track', [])
+        $this->postJson('/api/v1/orders/track', [
+            'reference' => 'NUD-20261127-9999999999',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    public function test_order_tracking_is_rate_limited_per_reference(): void
+    {
+        // IP distincte : le plafond par IP du test précédent ne doit pas
+        // masquer le plafond par référence.
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.2']);
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->postJson('/api/v1/orders/track', [
+                'reference' => 'NUD-20261127-ABCDEFGHIJ',
+            ])->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/orders/track', [
+            'reference' => 'NUD-20261127-ABCDEFGHIJ',
+        ])
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'RATE_LIMITED');
     }
