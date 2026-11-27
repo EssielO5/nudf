@@ -40,6 +40,7 @@ export function OrderLookup({
     "track" | "refresh" | "cancel" | null
   >(null);
   const pending = pendingAction !== null;
+  const busyClass = pending ? "cursor-wait opacity-70" : "";
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -136,7 +137,6 @@ export function OrderLookup({
       <div className="motion-page flex flex-col gap-6">
         {notice === null ? null : (
           <p
-            key={notice}
             role="status"
             data-testid="order-notice"
             className="motion-step border border-primary/40 bg-primary/5 p-3 text-sm text-foreground"
@@ -188,9 +188,7 @@ export function OrderLookup({
               type="button"
               onClick={handleCancel}
               aria-disabled={pending}
-              className={`mt-3 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                pending ? "cursor-wait opacity-70" : ""
-              }`}
+              className={`mt-3 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${busyClass}`}
             >
               <XCircle size={16} aria-hidden="true" />
               {pendingAction === "cancel"
@@ -205,9 +203,7 @@ export function OrderLookup({
             type="button"
             onClick={handleRefresh}
             aria-disabled={pending}
-            className={`inline-flex min-h-11 items-center gap-2 border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-              pending ? "cursor-wait opacity-70" : ""
-            }`}
+            className={`inline-flex min-h-11 items-center gap-2 border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${busyClass}`}
           >
             <RefreshCw size={16} aria-hidden="true" />
             {pendingAction === "refresh" ? t("refresh_pending") : t("refresh")}
@@ -276,8 +272,8 @@ export function OrderLookup({
 
       <button
         type="submit"
-        disabled={pending}
-        className="mt-5 inline-flex min-h-11 items-center gap-2 bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+        aria-disabled={pending}
+        className={`mt-5 inline-flex min-h-11 items-center gap-2 bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${busyClass}`}
       >
         <Search size={16} aria-hidden="true" />
         {pending ? t("track_pending") : t("track_submit")}

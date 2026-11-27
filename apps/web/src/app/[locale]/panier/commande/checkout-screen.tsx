@@ -426,9 +426,11 @@ export function CheckoutScreen({
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <button
               type="submit"
-              disabled={pending}
+              aria-disabled={pending}
               data-testid="checkout-submit"
-              className="inline-flex min-h-11 items-center justify-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+              className={`inline-flex min-h-11 items-center justify-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                pending ? "cursor-wait opacity-70" : ""
+              }`}
             >
               {pending ? (
                 <Loader2 size={16} aria-hidden="true" className="animate-spin" />

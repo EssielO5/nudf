@@ -39,7 +39,7 @@ export function AddToCartButton({
   const [switchOpen, setSwitchOpen] = useState(false);
   const [lineLimit, setLineLimit] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [feedback, setFeedback] = useState(0);
+  const [feedbackKey, setFeedbackKey] = useState(0);
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -50,14 +50,14 @@ export function AddToCartButton({
   // Le repère visuel d'ajout vit moins de deux secondes, sans voler le focus
   // ni bloquer les boutons de quantité. Le texte reste dans la région live.
   useEffect(() => {
-    if (feedback === 0) {
+    if (feedbackKey === 0) {
       return;
     }
 
-    const timer = window.setTimeout(() => setFeedback(0), 1900);
+    const timer = window.setTimeout(() => setFeedbackKey(0), 1900);
 
     return () => window.clearTimeout(timer);
-  }, [feedback]);
+  }, [feedbackKey]);
 
   useEffect(() => {
     if (!switchOpen) {
@@ -130,7 +130,7 @@ export function AddToCartButton({
 
     setLineLimit(false);
     setAnnouncement(t("added", { name: dish.name }));
-    setFeedback((count) => count + 1);
+    setFeedbackKey((count) => count + 1);
   }
 
   function confirmSwitch(): void {
@@ -138,7 +138,7 @@ export function AddToCartButton({
     setSwitchOpen(false);
     setLineLimit(false);
     setAnnouncement(t("added", { name: dish.name }));
-    setFeedback((count) => count + 1);
+    setFeedbackKey((count) => count + 1);
   }
 
   if (!hydrated) {
@@ -151,9 +151,9 @@ export function AddToCartButton({
 
   return (
     <div className="relative flex min-w-0 flex-col items-end gap-2">
-      {feedback === 0 ? null : (
+      {feedbackKey === 0 ? null : (
         <span
-          key={feedback}
+          key={feedbackKey}
           aria-hidden="true"
           data-testid="cart-added-feedback"
           className="motion-added pointer-events-none absolute right-full top-0 z-20 mr-2 inline-flex items-center gap-1.5 whitespace-nowrap border border-primary bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground"

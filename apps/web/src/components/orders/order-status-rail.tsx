@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
 import type { OrderStatus } from "@nudf/shared-types";
 import { orderProgressFor, type OrderStepState } from "@/lib/order-status";
 
@@ -21,8 +20,8 @@ const STATE_MARKER: Record<OrderStepState, string> = {
  *
  * Le repère courant ne se déplace qu'en transform et ne rejoue qu'au
  * changement de statut, grâce à sa clé. Une commande annulée n'affiche pas de
- * rail : le motif d'annulation porte le sens. Le statut est aussi annoncé par
- * une région live pour les lecteurs d'écran.
+ * rail : le motif d'annulation porte le sens. L'annonce live d'un changement
+ * vit dans la notice du suivi, pour ne pas doubler le texte lu.
  */
 export function OrderStatusRail({
   status,
@@ -31,21 +30,6 @@ export function OrderStatusRail({
 }): React.JSX.Element | null {
   const t = useTranslations("Order");
   const progress = orderProgressFor(status);
-  const previousStatus = useRef(status);
-  const [announcement, setAnnouncement] = useState("");
-
-  // Le statut initial est déjà lisible dans le badge et le rail. La région
-  // live ne parle qu'au changement, pour ne pas doubler le texte à l'écran.
-  useEffect(() => {
-    if (previousStatus.current === status) {
-      return;
-    }
-
-    previousStatus.current = status;
-    setAnnouncement(
-      t("status_announcement", { status: t(`status_${status}`) }),
-    );
-  }, [status, t]);
 
   if (progress.cancelled) {
     return null;
@@ -59,26 +43,31 @@ export function OrderStatusRail({
       <ol className="mt-1 grid grid-cols-5 gap-1.5 sm:gap-3">
         {progress.steps.map((step, index) => {
           const last = index === progress.steps.length - 1;
+          const current = step.state === "current";
 
           return (
             <li
               key={step.status}
               data-step-state={step.state}
-              aria-current={step.state === "current" ? "step" : undefined}
+              aria-current={current ? "step" : undefined}
               className="min-w-0"
             >
               <span className="flex items-center" aria-hidden="true">
                 <span
-                  key={step.state === "current" ? status : undefined}
+                  key={current ? status : undefined}
+                  data-status={current ? status : undefined}
                   className={`grid h-6 w-6 shrink-0 place-items-center ${STATE_MARKER[step.state]}`}
                 >
                   {step.state === "done" ? (
                     <Check size={13} strokeWidth={3} />
-                  ) : step.state === "current" ? (
+                  ) : current ? (
                     <span className="h-2 w-2 bg-primary" />
                   ) : (
                     <span className="h-1.5 w-1.5 bg-border" />
                   )}
+                  {current ? (
+                    <span aria-hidden="true" className="motion-status-ring" />
+                  ) : null}
                 </span>
                 {last ? null : (
                   <span
@@ -90,7 +79,7 @@ export function OrderStatusRail({
               </span>
               <span
                 className={`mt-2 block break-words pr-1 text-[0.625rem] leading-tight ${
-                  step.state === "current"
+                  current
                     ? "font-bold text-primary"
                     : step.state === "done"
                       ? "font-semibold text-foreground"
@@ -104,14 +93,6 @@ export function OrderStatusRail({
           );
         })}
       </ol>
-      <p
-        role="status"
-        aria-live="polite"
-        data-testid="order-status-announcement"
-        className="sr-only"
-      >
-        {announcement}
-      </p>
     </section>
   );
 }

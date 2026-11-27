@@ -257,7 +257,6 @@
     "progress_step_preparing": "Prépa.",
     "progress_step_ready": "Prête",
     "progress_step_delivered": "Terminée",
-    "status_announcement": "Statut de la commande : {status}.",
     "status_changed": "Nouveau statut : {status}.",
     "track_link": "Suivre ma commande",
     "view_menu": "Voir le menu",

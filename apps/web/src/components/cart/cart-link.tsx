@@ -27,16 +27,20 @@ export function CartLink({ locale }: { locale: string }): React.JSX.Element {
     >
       <ShoppingBag size={18} aria-hidden="true" />
       <span className="hidden sm:inline">{t("nav")}</span>
-      {hydrated && count > 0 ? (
-        <span
-          key={count}
-          data-testid="cart-count"
-          className="motion-cart-pop grid h-5 min-w-5 place-items-center bg-accent px-1 text-[0.6875rem] font-bold tabular-nums text-accent-foreground"
-          aria-hidden="true"
-        >
-          {count}
-        </span>
-      ) : null}
+      <span
+        aria-hidden="true"
+        className="grid h-5 min-w-5 place-items-center"
+      >
+        {hydrated && count > 0 ? (
+          <span
+            key={count}
+            data-testid="cart-count"
+            className="motion-cart-pop grid h-5 min-w-5 place-items-center bg-accent px-1 text-[0.6875rem] font-bold tabular-nums text-accent-foreground"
+          >
+            {count}
+          </span>
+        ) : null}
+      </span>
     </Link>
   );
 }

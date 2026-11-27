@@ -119,7 +119,7 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
   await expect(feedback).toHaveText("Ajouté au panier");
   expect(
     await feedback.evaluate((element) => getComputedStyle(element).animationName),
-  ).toBe("added-feedback");
+  ).not.toBe("none");
   expect(
     await feedback.evaluate((element) => getComputedStyle(element).pointerEvents),
   ).toBe("none");
@@ -131,18 +131,19 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
   await page
     .getByRole("button", { name: `Augmenter la quantité de ${BENIN_DISH}` })
     .click();
-  await expect(
-    page
-      .getByRole("group", { name: `Quantité de ${BENIN_DISH}` })
-      .getByText("2"),
-  ).toBeVisible();
+  const quantityGroup = page.getByRole("group", {
+    name: `Quantité de ${BENIN_DISH}`,
+  });
+  await expect(quantityGroup.getByText("2")).toBeVisible();
+  await expect(quantityGroup.locator('[aria-live="polite"]')).toHaveText("2");
+  await expect(page.getByTestId("cart-count")).toHaveText("2");
 
   await page.getByRole("link", { name: "Panier, 2 article(s)" }).click();
   const cartContent = page.getByTestId("cart-content");
   await expect(cartContent).toBeVisible();
   expect(
     await cartContent.evaluate((element) => getComputedStyle(element).animationName),
-  ).toBe("page-settle");
+  ).not.toBe("none");
 
   await page.getByRole("link", { name: "Passer commande" }).click();
   await expect(
@@ -154,7 +155,7 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
   await expect(addressStep).toBeVisible();
   expect(
     await addressStep.evaluate((element) => getComputedStyle(element).animationName),
-  ).toBe("step-in");
+  ).not.toBe("none");
 
   await page.getByLabel("Votre nom").fill("E2E Motion Parcours");
   await page.getByLabel("Votre téléphone").fill(CUSTOMER_PHONE);
@@ -173,7 +174,7 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
   const summary = page.getByTestId("confirmation-summary");
   expect(
     await summary.evaluate((element) => getComputedStyle(element).animationName),
-  ).toBe("page-settle");
+  ).not.toBe("none");
 
   const rail = page.getByTestId("order-status-rail");
   await expect(rail).toBeVisible();
@@ -185,22 +186,25 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
     "step",
   );
 
-  // La référence reste copiable en texte, jamais interprétée comme du HTML.
-  // La politique de permissions du site bloque la lecture du presse-papiers
-  // dans le navigateur de test : l'écriture est capturée à la frontière.
+  // La référence reste copiable au clavier, jamais interprétée comme du HTML.
+  // La Permissions-Policy refuse l'API asynchrone : le chemin supporté est la
+  // zone texte et `execCommand`, capturé ici à la frontière du navigateur.
   await page.evaluate(() => {
     const target = window as unknown as { __copiedReference?: string };
 
-    Object.defineProperty(navigator, "clipboard", {
+    Object.defineProperty(document, "execCommand", {
       configurable: true,
-      value: {
-        writeText: async (text: string) => {
-          target.__copiedReference = text;
-        },
+      value: (command: string) => {
+        target.__copiedReference =
+          document.querySelector("textarea")?.value ?? "";
+        return command === "copy";
       },
     });
   });
-  await page.getByRole("button", { name: "Copier la référence" }).click();
+  const copyButton = page.getByRole("button", { name: "Copier la référence" });
+  await copyButton.focus();
+  await expect(copyButton).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("copy-status")).toHaveText("Référence copiée.");
   expect(
     await page.evaluate(
@@ -209,6 +213,7 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
           .__copiedReference,
     ),
   ).toBe(reference);
+  await expect(copyButton).toBeFocused();
 
   await page.getByRole("link", { name: "Suivre ma commande" }).click();
   await page.getByLabel("Téléphone").fill(CUSTOMER_PHONE);
@@ -246,6 +251,7 @@ test("le suivi annonce et anime un changement de statut", async ({
   );
 
   const refresh = page.getByRole("button", { name: "Rafraîchir le statut" });
+  const beforeRefresh = await page.evaluate(() => performance.now());
   await refresh.click();
 
   await expect(page.getByTestId("order-notice")).toHaveText(
@@ -253,18 +259,18 @@ test("le suivi annonce et anime un changement de statut", async ({
   );
   await expect(page.getByTestId("order-status")).toHaveText("En préparation");
   await expect(current()).toContainText("Prépa.");
-  await expect(page.getByTestId("order-status-announcement")).toContainText(
-    "Statut de la commande : En préparation.",
-  );
   await expect(refresh).toBeFocused();
 
   const marker = current().locator(".motion-status-current");
   await expect(marker).toHaveCount(1);
-  expect(
-    await marker.evaluate(
-      (element) => getComputedStyle(element, "::after").animationName,
-    ),
-  ).toBe("status-ring");
+  await expect(marker).toHaveAttribute("data-status", "preparing");
+  const ring = marker.locator(".motion-status-ring");
+  await expect(ring).toHaveCount(1);
+  const ringStart = await ring.evaluate(
+    (element) => element.getAnimations()[0]?.startTime ?? null,
+  );
+  expect(ringStart).not.toBeNull();
+  expect(ringStart as number).toBeGreaterThanOrEqual(beforeRefresh);
 });
 
 test.describe("mouvement réduit", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OrderStatusSchema } from "@nudf/shared-types";
 import { ORDER_PROGRESS_STEPS, orderProgressFor } from "@/lib/order-status";
 
 /**
@@ -17,6 +18,12 @@ describe("orderProgressFor", () => {
       "ready",
       "delivered",
     ]);
+  });
+
+  it("couvre tous les statuts non annulés du contrat partagé", () => {
+    expect([...ORDER_PROGRESS_STEPS]).toEqual(
+      OrderStatusSchema.options.filter((status) => status !== "cancelled"),
+    );
   });
 
   it("marque la première étape comme courante pour une commande en attente", () => {

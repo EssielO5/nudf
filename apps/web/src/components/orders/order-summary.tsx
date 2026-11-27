@@ -6,64 +6,19 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { Order, OrderStatus } from "@nudf/shared-types";
 import { OrderStatusRail } from "@/components/orders/order-status-rail";
+import { copyText } from "@/lib/clipboard";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
 
 type CopyState = "idle" | "copied" | "failed";
 
-function statusBadgeClass(status: OrderStatus): string {
-  switch (status) {
-    case "pending":
-      return "border-accent bg-accent/15 text-foreground";
-    case "delivered":
-      return "border-primary bg-primary text-primary-foreground";
-    case "cancelled":
-      return "border-destructive bg-destructive/5 text-destructive";
-    default:
-      return "border-primary bg-primary/5 text-primary";
-  }
-}
-
-/**
- * Copie la référence par l'API presse-papiers, avec repli sur une sélection
- * temporaire. Le texte copié reste la référence serveur, jamais un contenu
- * saisi par le client (ticket #76).
- */
-async function copyText(text: string): Promise<boolean> {
-  if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Le repli ci-dessous couvre les contextes non sécurisés.
-    }
-  }
-
-  if (typeof document === "undefined") {
-    return false;
-  }
-
-  const previous =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const copied = document.execCommand("copy");
-    area.remove();
-    previous?.focus();
-    return copied;
-  } catch {
-    previous?.focus();
-    return false;
-  }
-}
+const STATUS_BADGE: Record<OrderStatus, string> = {
+  pending: "border-accent bg-accent/15 text-foreground",
+  confirmed: "border-primary bg-primary/5 text-primary",
+  preparing: "border-primary bg-primary/5 text-primary",
+  ready: "border-primary bg-primary/5 text-primary",
+  delivered: "border-primary bg-primary text-primary-foreground",
+  cancelled: "border-destructive bg-destructive/5 text-destructive",
+};
 
 /**
  * Récapitulatif d'une commande, partagé par la confirmation et le suivi
@@ -100,8 +55,8 @@ export function OrderSummary({
     return () => window.clearTimeout(timer);
   }, [copyState]);
 
-  async function handleCopy(): Promise<void> {
-    setCopyState((await copyText(order.reference)) ? "copied" : "failed");
+  function handleCopy(): void {
+    setCopyState(copyText(order.reference) ? "copied" : "failed");
   }
 
   return (
@@ -163,9 +118,9 @@ export function OrderSummary({
           <span
             data-testid="order-status"
             data-status={order.status}
-            className={`inline-flex min-h-8 items-center border px-3 text-xs font-bold ${statusBadgeClass(
-              order.status,
-            )}`}
+            className={`inline-flex min-h-8 items-center border px-3 text-xs font-bold ${
+              STATUS_BADGE[order.status]
+            }`}
           >
             {t(statusKey)}
           </span>

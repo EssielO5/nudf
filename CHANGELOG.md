@@ -23,30 +23,40 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Grammaire de mouvement partagée dans `globals.css` : page qui se pose,
   étapes qui apparaissent, confirmation d'ajout et rail de statut. Tout passe
   par `transform` et `opacity`, et `prefers-reduced-motion` coupe le mouvement.
-- Panier et checkout : squelettes stables, le panier réservant la hauteur de
-  l'état vide et le checkout celle du formulaire. Le checkout numérote ses
-  quatre étapes et anime l'adresse de livraison quand elle apparaît.
+- Panier et checkout : squelettes stables, le panier réservant une toile de
+  42 rem sur mobile (18 rem sur desktop) et le checkout celle du formulaire.
+  Le compteur d'en-tête réserve sa largeur pour ne pas décaler l'icône. Le
+  checkout numérote ses quatre étapes et anime l'adresse de livraison quand
+  elle apparaît.
 - Confirmation : référence mise en avant, copie accessible au clavier et au
   lecteur d'écran, statut coloré. Le suivi gagne un rail de progression
   (attente, acceptée, préparation, prête, terminée) qui bat une fois au
-  changement de statut et annonce le nouveau statut en live.
-- Le bouton de rafraîchissement du suivi garde le focus avec `aria-disabled`
-  au lieu de `disabled`.
-- Tests : Vitest sur `orderProgressFor`, Playwright ajout, panier, checkout,
-  confirmation, suivi, mouvement réduit, contenus longs et HTML, copie de la
-  référence.
-- Mesure : `docs/perf/animations-2026-11-27.md` (Lighthouse mobile 90 sur la
-  fiche publique, 96-97 sur le panier vide, CLS 0 sur le parcours).
+  changement de statut ; la notice du suivi, seule région live, annonce le
+  nouveau statut.
+- Les boutons de rafraîchissement, d'annulation et de confirmation gardent le
+  focus avec `aria-disabled` au lieu de `disabled`.
+- Tests : Vitest sur `orderProgressFor`, `copyText` et la couverture des
+  statuts du contrat, Playwright ajout, panier, checkout, confirmation, suivi,
+  mouvement réduit, contenus longs et HTML, copie au clavier.
+- Mesure : `docs/perf/animations-2026-11-27.md` (Lighthouse mobile 90/90/90 sur
+  la fiche publique, 95/95/95 sur le panier vide, CLS 0 sur le panier, le
+  checkout et la confirmation).
 
 ### Sécurité
 - Aucun HTML utilisateur injecté : les animations ne reçoivent que des classes
   fixes et la référence serveur.
 - Aucune dépendance ajoutée ; le First Load JS partagé reste à 105 kB.
 - Aucune commande, aucun téléphone et aucune adresse dans une animation ou un
-  journal ; la copie ne transmet que la référence.
+  journal ; la copie ne transmet que la référence, par une zone texte
+  temporaire, jamais par une lecture du presse-papiers.
 - Tests négatifs : contenu long et HTML restent du texte, aucune exécution ;
-  `prefers-reduced-motion` supprime le mouvement, le clavier et les annonces
-  restent intacts.
+  `prefers-reduced-motion` supprime le mouvement, le clavier et les régions
+  live restent intacts.
+
+### Reste
+- La suite E2E complète reste à 118/120 : l'échec `admin-orders.spec.ts`
+  relève de #75, et le comptage de la liste Béninoise dépend des fixtures
+  parallèles (8/8 lorsqu'il tourne seul). Les 12 parcours du ticket passent.
 
 ## [Non publié] : Admin commandes en lecture (#75)
 

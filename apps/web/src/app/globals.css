@@ -215,8 +215,7 @@
   position: relative;
 }
 
-.motion-status-current::after {
-  content: "";
+.motion-status-ring {
   position: absolute;
   inset: -3px;
   border: 2px solid hsl(var(--primary) / 0.55);
@@ -235,8 +234,8 @@
     animation: none;
   }
 
-  .motion-status-current::after {
-    content: none;
+  .motion-status-ring {
+    display: none;
     animation: none;
   }
 }
