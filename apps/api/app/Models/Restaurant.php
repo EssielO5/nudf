@@ -112,6 +112,24 @@ class Restaurant extends Model implements HasMedia
     {
         $this->addMediaCollection('cover')->singleFile();
         $this->addMediaCollection('logo')->singleFile();
+        // Collections de préparation du remplacement atomique (ticket #63).
+        // Elles ne sont jamais exposées par la route publique.
+        $this->addMediaCollection('cover_staging')->singleFile();
+        $this->addMediaCollection('logo_staging')->singleFile();
+    }
+
+    /**
+     * Une suppression définitive purge les fichiers et leurs lignes media,
+     * pour ne pas laisser d'URL signée orpheline (revue #63).
+     */
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (Restaurant $restaurant): void {
+            $restaurant->clearMediaCollection('cover');
+            $restaurant->clearMediaCollection('logo');
+            $restaurant->clearMediaCollection('cover_staging');
+            $restaurant->clearMediaCollection('logo_staging');
+        });
     }
 
     public function getRouteKeyName(): string

@@ -18,6 +18,11 @@ use Throwable;
  * (`cover_image`, `logo`, `image`) garde l'URL relative signée, ce qui évite
  * une requête média par restaurant ou par plat au rendu public.
  *
+ * Le remplacement est préparé dans une collection `*_staging` : le nouveau
+ * fichier y est ajouté, déplacé en collection publique, puis seulement la
+ * colonne est sauvegardée. Si cette sauvegarde échoue, le nouveau média est
+ * supprimé et l'ancien fichier, sa ligne et l'ancienne URL restent intacts.
+ *
  * Toute écriture est auditée avec l'avant et l'après. Une suppression est
  * idempotente : sans média, la colonne est nettoyée sans inventer d'événement.
  */
@@ -37,17 +42,22 @@ final class PhotoManager
         $previous = $model->getFirstMedia($kind->collection());
         $previousPayload = $previous === null ? null : $this->payload($previous);
         $processed = $this->sanitizer->sanitize($file, $kind);
+        $staging = null;
 
         try {
-            $media = $model->addMedia($processed->path)
+            $staging = $model->addMedia($processed->path)
                 ->usingName($processed->name)
                 ->usingFileName($processed->fileName)
                 ->withCustomProperties([
                     'width' => $processed->width,
                     'height' => $processed->height,
                 ])
-                ->toMediaCollection($kind->collection());
+                ->toMediaCollection($kind->stagingCollection());
+
+            $staging->collection_name = $kind->collection();
+            $staging->save();
         } catch (Throwable $exception) {
+            $staging?->delete();
             report($exception);
 
             throw ImageRejected::storageFailed();
@@ -55,25 +65,41 @@ final class PhotoManager
             @unlink($processed->path);
         }
 
+        if (! $staging instanceof Media) {
+            throw ImageRejected::storageFailed();
+        }
+
         try {
-            $model->forceFill([$kind->column() => MediaUrl::relative($media)])->save();
+            $model->forceFill([$kind->column() => MediaUrl::relative($staging)])->save();
         } catch (Throwable $exception) {
-            // La colonne est le contrat public : sans elle, le média ne doit
-            // pas rester orphelin et accessible par une URL signée.
-            $media->delete();
+            // La colonne publique n'a pas bougé : le nouveau média est retiré
+            // et l'ancien fichier reste servi par son ancienne URL.
+            $staging->delete();
             report($exception);
 
             throw ImageRejected::storageFailed();
+        }
+
+        if ($previous !== null && $previous->getKey() !== $staging->getKey()) {
+            try {
+                $previous->delete();
+            } catch (Throwable $exception) {
+                // La colonne pointe déjà sur le nouveau média : l'ancienne
+                // URL sera refusée par le contrôle de colonne même si le
+                // nettoyage du fichier a échoué. On ne fait pas échouer une
+                // mise à jour réussie pour un ménage raté.
+                report($exception);
+            }
         }
 
         $this->audit->record(
             $kind->uploadedEvent(),
             $model,
             $previousPayload,
-            $this->payload($media),
+            $this->payload($staging),
         );
 
-        return $media;
+        return $staging;
     }
 
     public function remove(Model $model, PhotoKind $kind): void

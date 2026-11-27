@@ -151,13 +151,6 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->ip());
         });
 
-        // Photos signées (ticket #63) : une page avec beaucoup de plats peut
-        // déclencher plusieurs dizaines de fetchs d'images par Next. Le budget
-        // est séparé des lectures JSON pour ne pas les affamer.
-        RateLimiter::for('public-media', function (Request $request) {
-            return Limit::perMinute(600)->by($request->ip());
-        });
-
         RateLimiter::for('magic-link-writes', function (Request $request) {
             $restaurant = $request->route('restaurant');
             $key = is_string($restaurant) && $restaurant !== ''

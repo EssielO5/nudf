@@ -29,7 +29,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 /**
  * Photos servies par l'API (ticket #63). L'optimiseur Next ne charge que
  * l'origine configurée et le chemin signé : une URL d'image arbitraire reste
- * refusée. Le repli local keep le développement et les e2e alignés sur
+ * refusée. Le repli local garde le développement et les e2e alignés sur
  * `NEXT_PUBLIC_API_URL`.
  */
 function apiImagePattern() {
@@ -76,8 +76,9 @@ const nextConfig = {
     // Évite les candidats 3840px inutiles (et le 400 du service worker) :
     // les photos sources font 1200-1800 px de large.
     deviceSizes: [390, 640, 768, 1024, 1280, 1440, 1600],
-    // Les URLs média sont signées et immuables : remplacer une photo crée
-    // une nouvelle URL. Le cache de l'optimiseur peut donc durer un an.
+    // Toutes les sources d'image sont immuables par URL : les fichiers de
+    // démonstration changent au déploiement, une photo remplacée reçoit une
+    // nouvelle URL signée. Le cache de l'optimiseur peut donc durer un an.
     minimumCacheTTL: 31536000,
     remotePatterns: [apiImagePattern()],
     // Aucun SVG n'est accepté à l'upload ; le laisser bloqué par défaut

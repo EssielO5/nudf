@@ -18,6 +18,5 @@ final class ProcessedImage
         public readonly string $name,
         public readonly int $width,
         public readonly int $height,
-        public readonly int $size,
     ) {}
 }

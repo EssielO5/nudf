@@ -28,6 +28,29 @@ enum PhotoKind: string
         };
     }
 
+    /**
+     * Collection temporaire du remplacement (ticket #63, revue).
+     *
+     * Le nouveau fichier y est ajouté avant de toucher la colonne publique.
+     * Si la sauvegarde échoue, l'ancien média et son fichier restent intacts.
+     */
+    public function stagingCollection(): string
+    {
+        return $this->collection().'_staging';
+    }
+
+    /**
+     * Préfixe du nom de fichier publié, sans aucune donnée du nom client.
+     */
+    public function fileBase(): string
+    {
+        return match ($this) {
+            self::RestaurantCover => 'cover',
+            self::RestaurantLogo => 'logo',
+            self::DishPhoto => 'dish',
+        };
+    }
+
     public function column(): string
     {
         return match ($this) {
@@ -85,5 +108,16 @@ enum PhotoKind: string
             static fn (self $kind): string => $kind->collection(),
             self::cases(),
         );
+    }
+
+    public static function fromCollection(string $collection): ?self
+    {
+        foreach (self::cases() as $kind) {
+            if ($kind->collection() === $collection) {
+                return $kind;
+            }
+        }
+
+        return null;
     }
 }

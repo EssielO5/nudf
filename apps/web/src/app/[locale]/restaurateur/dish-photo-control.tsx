@@ -113,7 +113,7 @@ export function DishPhotoControl({
         type="button"
         disabled={disabled || busy}
         onClick={() => input.current?.click()}
-        className="min-h-8 text-xs font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-50"
+        className="min-h-11 px-1 text-xs font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-50"
       >
         {busy
           ? t("photo_uploading")
@@ -128,7 +128,7 @@ export function DishPhotoControl({
           data-testid={`dish-photo-delete-${dish.id}`}
           disabled={disabled || busy}
           onClick={() => void remove()}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-destructive underline-offset-2 hover:underline disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-destructive underline-offset-2 hover:underline disabled:opacity-50"
         >
           <Trash2 size={12} aria-hidden="true" />
           {t("photo_delete")}

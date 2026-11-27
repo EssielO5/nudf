@@ -60,7 +60,7 @@ Route::prefix('v1')->group(function (): void {
             'media' => '[0-9a-fA-F\-]{36}',
             'filename' => '[A-Za-z0-9._-]{1,140}',
         ])
-        ->middleware('throttle:public-media')
+        ->middleware('throttle:public-reads')
         ->name('api.v1.media.show');
 });
 

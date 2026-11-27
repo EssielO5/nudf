@@ -165,6 +165,7 @@ export function RestaurantPhotos({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-11"
                 data-testid="photo-delete-cover"
                 disabled={busy !== null}
                 onClick={() => void remove("cover")}
@@ -214,6 +215,7 @@ export function RestaurantPhotos({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-11"
                 data-testid="photo-delete-logo"
                 disabled={busy !== null}
                 onClick={() => void remove("logo")}
@@ -264,6 +266,7 @@ function PhotoInput({
         type="button"
         variant="outline"
         size="sm"
+        className="min-h-11"
         disabled={disabled}
         onClick={() => input.current?.click()}
       >

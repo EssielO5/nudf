@@ -83,7 +83,7 @@ final class ImageRejected extends RuntimeException
     {
         return new self(
             'UPLOAD_FAILED',
-            'Échec de l\'enregistrement de la photo. Réessayez.',
+            'Échec de l\'upload. Réessayez.',
             502,
         );
     }

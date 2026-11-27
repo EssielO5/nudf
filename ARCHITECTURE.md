@@ -51,6 +51,7 @@ disque privé `media` (`storage/app/private/media`, configurable par
 `/api/v1/media/{uuid}/{fichier}`. Cloudinary reste la cible de déploiement
 (ADR-003), à brancher au lot de mise en service ; les URLs signées ne changent
 pas de contrat.
+
 **Sources de vérité :** ADR-003 (stack) · ADR-015 (frontend Next 15.5, React 19, next-intl 4) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4) · ADR-017 à ADR-022 (chantier transactionnel, paiements, abonnement, observabilité, sécurité).
 
 Le chantier transactionnel ajoute des commandes, des paiements FedaPay et un
@@ -196,6 +197,10 @@ ADR-013, ADR-016) sans créer de nouveau seuil.
   JavaScript client, aucune image ni requête supplémentaires. `priority` reste
   limité aux trois premières cartes, même quand la carte mise en avant occupe
   deux colonnes.
+- Exception ticket #63 : la vignette de plat est une image `next/image`
+  64 x 64, `loading="lazy"`, `sizes="64px"`, dans un conteneur à taille fixe.
+  La mesure `docs/perf/photos-2026-11-27.md` (Lighthouse 95-96, CLS 0) couvre
+  cette exception. Aucune autre image de menu n'est ajoutée sans mesure.
 
 ### 6.4 Preuve
 

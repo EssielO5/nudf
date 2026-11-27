@@ -35,8 +35,7 @@ final class ApiCacheControl
     /** Une photo signée ne change jamais : remplacer crée une nouvelle URL. */
     public const PUBLIC_MEDIA_CACHE = 'immutable, max-age=31536000, public';
 
-    /** Route de lecture des photos (ticket #63). */
-    private const MEDIA_ROUTE = 'api.v1.media.show';
+    public const MEDIA_ROUTE = 'api.v1.media.show';
 
     /** Routes GET publiques sans donnée personnelle ni compteur. */
     private const PUBLIC_READ_ROUTES = [

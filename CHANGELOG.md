@@ -61,10 +61,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   logo dans l'en-tête et vignette de plat dans les trois variantes de menu.
 - Contrat partagé : `RestaurantProfileSchema` expose `cover_image` et `logo`.
 - Tests Feature : upload, remplacement, suppression, réencodage WebP,
-  métadonnées supprimées, orientation EXIF, contrat public, isolation entre
-  restaurants, audit, 413, 415, 422 et 401/403.
+  métadonnées supprimées, orientation EXIF d'un JPEG, contrat public, isolation
+  entre restaurants, audit, 413, 415, 422, 502 et 401/403 ; révocation des
+  anciennes URLs, 30 mégapixels, média d'un parent supprimé, 429 du budget
+  public et conservation de l'ancienne photo si la sauvegarde échoue.
 - Test E2E : upload des trois photos, affichage public, suppression et
-  disparition côté public.
+  disparition côté public de la couverture, du logo et du plat.
 
 ### Sécurité
 - Type MIME réel lu par `finfo`, taille et dimensions vérifiées, SVG et GIF
@@ -74,19 +76,36 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   refusée avant décodage.
 - Fichiers sur le disque privé `media` (`storage/app/private/media`), jamais
   sous `public/` ; l'URL est signée en HMAC et vérifiée avant lecture. Une
-  signature absente ou invalide répond 404, sans révéler le média.
+  signature absente, un parent supprimé ou un fichier inconnu répond 404, sans
+  révéler le média.
+- Le nom publié est généré (`cover-<uuid>.webp`, `logo-<uuid>.webp`,
+  `dish-<uuid>.webp`) et ne reprend aucune donnée du nom client.
+- Le remplacement prépare le fichier en collection `*_staging` et ne supprime
+  l'ancien média qu'après la sauvegarde de la colonne : une panne de
+  sauvegarde conserve la photo précédente et son URL.
+- La route média partage le budget public `public-reads` (300/min/IP) avec la
+  liste, la fiche, le menu et le lien magique ; un 429 est testé.
 - Policies `updateProfile` et `DishPolicy::update` : un plat d'un autre
   restaurant répond 404 `DISH_NOT_FOUND`.
 - Audit de chaque upload, remplacement et suppression avec les métadonnées du
-  média, jamais le nom d'origine ni l'URL signée.
-- L'image de la fiche et du plat n'est plus interdite dans les charges JSON :
-  elle se gère uniquement par ces routes multipart.
+  média, jamais le nom d'origine ni l'URL signée ; les payloads de plat
+  portent `image_present`, pas l'URL.
+- Le champ `image` reste interdit dans les charges JSON : la photo se gère
+  uniquement par les routes multipart.
 
 ### Performance
 - Réencodage WebP et bornes de taille (2000 px couverture, 512 px logo,
   1600 px plat), `sizes` explicites, `priority` sur la couverture et cache
   `minimumCacheTTL` d'un an dans Next. Mesure Lighthouse et CLS consignée dans
-  `docs/perf/photos-2026-11-27.md`.
+  `docs/perf/photos-2026-11-27.md` (95-96 performance, CLS 0).
+
+### Vérification
+- `pnpm check:ci:full` vert : Pint, 431 tests PHPUnit, 158 tests Vitest,
+  garde-fous, `pnpm check:security` et e2e de contrat.
+- E2E photos vert sur build de production : upload, affichage public,
+  suppression et disparition des trois photos.
+- Lighthouse 13.5.0 mobile sur build de production : performance 95-96,
+  accessibilité 100, bonnes pratiques 100, SEO 100, CLS 0.
 
 ## [Non publié] : Menu complet du restaurateur (#62)
 

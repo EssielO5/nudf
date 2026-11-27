@@ -205,6 +205,11 @@ test("restaurateur gère les photos et le public suit", async ({ page }) => {
   // Le public ne garde aucune des photos supprimées ; la photo de
   // démonstration de la couverture reste un repli, pas la photo téléversée.
   await page.goto(`/fr/restaurants/${slug}`);
+  await imageIsLoaded(page, '[data-testid="restaurant-visual"] img');
+  const coverSource = await page
+    .locator('[data-testid="restaurant-visual"] img')
+    .getAttribute("src");
+  expect(coverSource ?? "").not.toContain("api%2Fv1%2Fmedia");
   await expect(page.locator("#public-restaurant-logo")).toHaveCount(0);
   await expect(page.locator(`#public-dish-photo-${dishId}`)).toHaveCount(0);
 });

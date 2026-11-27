@@ -23,7 +23,6 @@ use App\Support\Media\PhotoKind;
 use App\Support\Media\PhotoManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -244,19 +243,9 @@ final class RestaurantDishController extends Controller
         $user = $request->user();
         $restaurant = $this->resolveOwnedRestaurantFor($user, 'viewAny', Dish::class);
         $model = $this->findDishOrFail($restaurant, (int) $dish, $user, 'update');
-        $file = $request->file('photo');
-
-        if (! $file instanceof UploadedFile) {
-            $this->abortWithErrorCode(
-                'VALIDATION_FAILED',
-                'Choisissez une photo.',
-                422,
-                ['photo' => ['Choisissez une photo.']],
-            );
-        }
 
         $this->withPhotoErrors(
-            fn () => $this->photos->replace($model, $file, PhotoKind::DishPhoto),
+            fn () => $this->photos->replace($model, $request->photo(), PhotoKind::DishPhoto),
         );
 
         return response()->json([
@@ -318,7 +307,9 @@ final class RestaurantDishController extends Controller
             'name' => (string) $dish->name,
             'description' => $dish->description,
             'price' => (int) $dish->price,
-            'image' => $dish->image,
+            // L'URL signée est une capacité : le journal garde seulement la
+            // présence d'une photo. Les événements photo portent le média.
+            'image_present' => $dish->image !== null,
             'ingredients' => $dish->ingredients ?? [],
             'allergens' => $dish->allergens ?? [],
             'is_available' => (bool) $dish->is_available,

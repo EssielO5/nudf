@@ -17,9 +17,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 
 | Limiteur | Budget | Portée | Routes |
 |---|---|---|---|
-| `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}` |
+| `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}`, `GET /api/v1/media/{uuid}/{fichier}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
-| `public-media` | 600 req/min par IP | photos signées, une page de menu peut en demander plusieurs dizaines | `GET /api/v1/media/{uuid}/{fichier}` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
@@ -173,9 +172,8 @@ docker compose exec -T api php artisan tinker --execute="echo Cache::get('metric
 
 Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
-`public-reads`, `public-clicks`, `public-media`, `magic-link-writes`,
-`sanctum-csrf`, `auth`, `api`. Seuil d'alerte proposé pour le monitoring du lot
-6 : plus de 1 % de 429
+`public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
+`api`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de
@@ -227,7 +225,8 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
 
 ## 7. Vérification
 
-- PHPUnit : 300 lectures puis 429 sur toutes les lectures publiques ; 60
+- PHPUnit : 300 lectures (dont une photo signée) puis 429 sur toutes les
+  lectures publiques ; 60
   clics puis 429 ; 10 tentatives d'authentification puis 429 ; clé valide
   après épuisement ; clé absente, invalide, courte ou hors `SSR_ALLOWED_IPS`
   refusée ; plafond SSR global et isolation par IP visiteuse ; clé sans effet

@@ -16,7 +16,6 @@ use App\Support\Media\PhotoKind;
 use App\Support\Media\PhotoManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 
 /**
@@ -108,19 +107,9 @@ final class RestaurantProfileController extends Controller
         /** @var User $user */
         $user = $request->user();
         $restaurant = $this->resolveOwnedRestaurantFor($user, 'updateProfile', Restaurant::class);
-        $file = $request->file('photo');
-
-        if (! $file instanceof UploadedFile) {
-            $this->abortWithErrorCode(
-                'VALIDATION_FAILED',
-                'Choisissez une photo.',
-                422,
-                ['photo' => ['Choisissez une photo.']],
-            );
-        }
 
         $this->withPhotoErrors(
-            fn () => $this->photos->replace($restaurant, $file, $kind),
+            fn () => $this->photos->replace($restaurant, $request->photo(), $kind),
         );
 
         return response()->json([

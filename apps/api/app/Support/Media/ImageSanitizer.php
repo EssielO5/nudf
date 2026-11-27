@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * SVG, le GIF et tout format hors JPEG, PNG, WebP et AVIF sont refusés. Toute
  * image acceptée est décodée puis réencodée en WebP : les métadonnées EXIF,
  * les commentaires et les charges embarquées disparaissent, et l'orientation
- * du téléphone est appliquée avant la suppression.
+ * EXIF d'un JPEG de téléphone est appliquée avant la suppression.
  *
  * Le nom d'origine n'est jamais utilisé pour écrire : un nom de fichier est
  * fabriqué à partir d'un slug borné et d'un UUID, sous un disque privé.
@@ -25,13 +25,16 @@ final class ImageSanitizer
     /** Garde-fou anti-bombe de décompression (30 mégapixels). */
     private const MAX_SOURCE_PIXELS = 30_000_000;
 
-    /** @var array<string, string> */
+    /** @var list<string> */
     private const ALLOWED_MIME_TYPES = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/webp' => 'webp',
-        'image/avif' => 'avif',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/avif',
     ];
+
+    /** @var list<string> */
+    private const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
 
     /** @var array<string, string> */
     private const MIME_ALIASES = [
@@ -148,7 +151,7 @@ final class ImageSanitizer
                 throw ImageRejected::storageFailed();
             }
 
-            $base = $this->safeBaseName($originalName);
+            $base = $kind->fileBase();
 
             return new ProcessedImage(
                 $targetPath,
@@ -156,7 +159,6 @@ final class ImageSanitizer
                 $base,
                 imagesx($source),
                 imagesy($source),
-                $outputSize,
             );
         } catch (\Throwable $exception) {
             if ($targetPath !== null) {
@@ -183,7 +185,7 @@ final class ImageSanitizer
 
         $mime = self::MIME_ALIASES[$mime] ?? $mime;
 
-        return array_key_exists($mime, self::ALLOWED_MIME_TYPES) ? $mime : null;
+        return in_array($mime, self::ALLOWED_MIME_TYPES, true) ? $mime : null;
     }
 
     /**
@@ -313,9 +315,8 @@ final class ImageSanitizer
         }
 
         $extension = (string) array_pop($parts);
-        $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
 
-        if (! in_array($extension, $allowedExtensions, true)) {
+        if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
             return false;
         }
 
@@ -326,17 +327,5 @@ final class ImageSanitizer
         }
 
         return true;
-    }
-
-    private function safeBaseName(string $name): string
-    {
-        $base = Str::slug(pathinfo($name, PATHINFO_FILENAME));
-        $base = trim($base, '-');
-
-        if ($base === '') {
-            $base = 'photo';
-        }
-
-        return mb_substr($base, 0, 60);
     }
 }

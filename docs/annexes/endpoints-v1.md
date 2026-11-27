@@ -261,9 +261,9 @@ standardisés d'ADR-004 §4 (`arachide`, `crustacé`, `fruits à coque`, `gluten
 minuscules ; un code inconnu répond `VALIDATION_FAILED` avec
 `details.allergens.<index>`. Un menu est plafonné à 50 catégories et 500 plats
 par restaurant ; au-delà, la création répond 422 `VALIDATION_FAILED` avec
-`details.menu`. Le champ `image` reste interdit tant que le ticket #63 n'a pas
-livré l'upload contrôlé. Une charge utile hors contrat répond 422
-`VALIDATION_FAILED` avec `details.<champ>`.
+`details.menu`. Le champ `image` reste interdit dans les charges JSON : la
+photo passe uniquement par l'endpoint multipart dédié (ticket #63). Une charge
+utile hors contrat répond 422 `VALIDATION_FAILED` avec `details.<champ>`.
 
 ### Avis
 
@@ -305,23 +305,33 @@ formats acceptés sont JPEG, PNG, WebP et AVIF. La limite est de 25 Mo pour la
 couverture et le logo, 5 Mo pour un plat. Toute image acceptée est décodée puis
 réencodée en WebP (qualité 82, côté maximal 2000 px pour la couverture, 512 px
 pour le logo, 1600 px pour un plat) : les métadonnées EXIF, commentaires et
-charges embarquées disparaissent, et l'orientation du téléphone est appliquée.
-Le SVG, le GIF, un nom à double extension dangereuse (`photo.php.jpg`) et une
-image de plus de 30 mégapixels sont refusés.
+charges embarquées disparaissent, et l'orientation EXIF d'un JPEG de téléphone
+est appliquée. Le SVG, le GIF, un nom à double extension dangereuse
+(`photo.php.jpg`) et une image de plus de 30 mégapixels sont refusés.
 
 Le fichier est stocké sur le disque privé `media` (`storage/app/private/media`),
-jamais sous `public/`. La colonne `cover_image`, `logo` ou `image` garde une URL
-relative signée (`/api/v1/media/{uuid}/{fichier}?signature=...`), rendue absolue
-par la ressource. La route publique vérifie la signature HMAC et le nom du
-fichier avant de streamer le disque ; une signature absente ou invalide répond
-404, sans révéler l'existence du média. Un upload, un remplacement et une
-suppression écrivent `restaurant_cover_uploaded`, `restaurant_cover_deleted`,
-`restaurant_logo_uploaded`, `restaurant_logo_deleted`, `dish_photo_uploaded` ou
-`dish_photo_deleted` avec les métadonnées du média (jamais le nom d'origine).
+jamais sous `public/`. Le nom publié est généré (`cover-<uuid>.webp`,
+`logo-<uuid>.webp`, `dish-<uuid>.webp`) : il ne reprend aucune donnée du nom
+client. La colonne `cover_image`, `logo` ou `image` garde une URL relative
+signée (`/api/v1/media/{uuid}/{fichier}?signature=...`), rendue absolue par la
+ressource. La route publique vérifie la signature HMAC et le nom du fichier
+avant de streamer le disque ; une signature absente, un fichier inconnu ou un
+parent supprimé répondent 404, sans révéler l'existence du média. Une fiche en
+attente ou suspendue ne liste jamais ces URLs publiquement : elles ne sont
+renvoyées qu'au propriétaire authentifié, pour son aperçu. L'URL signée reste
+une capacité porteur, comme toute photo publique.
+
+Le remplacement prépare le nouveau fichier dans une collection `*_staging`,
+puis sauvegarde la colonne avant de supprimer l'ancien média : une panne de
+sauvegarde laisse l'ancienne photo et son URL intactes. Un upload, un
+remplacement et une suppression écrivent `restaurant_cover_uploaded`,
+`restaurant_cover_deleted`, `restaurant_logo_uploaded`,
+`restaurant_logo_deleted`, `dish_photo_uploaded` ou `dish_photo_deleted` avec
+les métadonnées du média (jamais le nom d'origine ni l'URL signée).
 
 | Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/media/{uuid}/{fichier}` | publique, signature | `?signature=` HMAC | fichier `image/webp` ; `Cache-Control: immutable, max-age=31536000, public` ; 404 si signature ou fichier invalide |
+| GET | `/api/v1/media/{uuid}/{fichier}` | publique, signature, `public-reads` (300/min/IP) | `?signature=` HMAC | fichier `image/webp` ; `Cache-Control: immutable, max-age=31536000, public` ; 404 si signature, fichier ou parent invalide ; 429 au-delà du quota |
 
 Les erreurs d'upload suivent `docs/annexes/error-codes.md` : 413
 `UPLOAD_FILE_TOO_LARGE`, 415 `UPLOAD_INVALID_MIME`, 422 `VALIDATION_FAILED`

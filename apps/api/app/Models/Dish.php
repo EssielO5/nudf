@@ -47,6 +47,19 @@ class Dish extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('photo')->singleFile();
+        // Préparation du remplacement atomique (ticket #63), jamais publique.
+        $this->addMediaCollection('photo_staging')->singleFile();
+    }
+
+    /**
+     * Une suppression définitive purge la photo et sa ligne media (revue #63).
+     */
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (Dish $dish): void {
+            $dish->clearMediaCollection('photo');
+            $dish->clearMediaCollection('photo_staging');
+        });
     }
 
     public function restaurant(): BelongsTo
