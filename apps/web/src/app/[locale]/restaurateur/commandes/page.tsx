@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import type { OrderStatus } from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { getSessionUser } from "@/lib/auth-server";
@@ -10,7 +11,17 @@ import { RestaurantOrders } from "./restaurant-orders";
 
 interface OrdersPageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ status?: string | string[] }>;
 }
+
+const ORDER_STATUSES = new Set([
+  "pending",
+  "confirmed",
+  "preparing",
+  "ready",
+  "delivered",
+  "cancelled",
+]);
 
 export async function generateMetadata({
   params,
@@ -33,8 +44,18 @@ export async function generateMetadata({
  */
 export default async function RestaurantOrdersPage({
   params,
+  searchParams,
 }: OrdersPageProps): Promise<React.JSX.Element> {
   const { locale } = await params;
+  const query = await searchParams;
+  const requestedStatus =
+    typeof query.status === "string" ? query.status : "";
+  const selectedStatus: "all" | OrderStatus = ORDER_STATUSES.has(
+    requestedStatus,
+  )
+    ? (requestedStatus as OrderStatus)
+    : "all";
+
   const user = await getSessionUser();
 
   if (user === null) {
@@ -50,7 +71,10 @@ export default async function RestaurantOrdersPage({
   }
 
   const t = await getTranslations({ locale, namespace: "Restaurateur" });
-  const orders = await getMyOrders({ per_page: 50 });
+  const orders = await getMyOrders({
+    status: selectedStatus === "all" ? undefined : selectedStatus,
+    per_page: 50,
+  });
 
   return (
     <AuthShell
@@ -68,7 +92,12 @@ export default async function RestaurantOrdersPage({
           {t("orders_back_dashboard")}
         </Link>
 
-        <RestaurantOrders locale={locale} initialOrders={orders.data} />
+        <RestaurantOrders
+          key={selectedStatus}
+          locale={locale}
+          initialOrders={orders.data}
+          selectedStatus={selectedStatus}
+        />
 
         {orders.meta.total > orders.data.length ? (
           <p className="text-xs leading-relaxed text-muted-foreground">

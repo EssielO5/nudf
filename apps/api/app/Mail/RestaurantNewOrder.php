@@ -31,6 +31,7 @@ final class RestaurantNewOrder extends Mailable
     {
         $order = $this->order;
         $restaurant = $order->restaurant;
+        $minutes = max(1, (int) config('orders.acceptance_timeout_minutes', 10));
         $items = $order->items
             ->map(static fn ($item): string => sprintf(
                 '<li>%d x %s : %s</li>',
@@ -54,7 +55,7 @@ final class RestaurantNewOrder extends Mailable
 
         return new Content(htmlString: sprintf(
             '<p>Bonjour %s,</p>'
-            .'<p>Une nouvelle commande attend votre réponse sous 10 minutes.</p>'
+            .'<p>Une nouvelle commande attend votre réponse sous %d minutes.</p>'
             .'<p><strong>Référence :</strong> %s</p>'
             .'<p><strong>Client :</strong> %s<br><strong>Téléphone :</strong> %s</p>'
             .'<p><strong>Mode :</strong> %s</p>'
@@ -63,6 +64,7 @@ final class RestaurantNewOrder extends Mailable
             .'<p><strong>Total :</strong> %s</p>'
             .'<p>Acceptez ou refusez la commande depuis votre espace Nùdutin.</p>',
             e((string) $restaurant->name),
+            $minutes,
             e((string) $order->reference),
             e((string) ($order->customer_name ?? 'Client invité')),
             e((string) ($order->delivery_phone ?? 'Téléphone indisponible')),

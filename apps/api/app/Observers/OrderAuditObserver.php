@@ -37,6 +37,10 @@ final class OrderAuditObserver
                 $context['reason_length'] = mb_strlen((string) $order->cancellation_reason);
             }
 
+            if ($order->lifecycleAction !== null) {
+                $context['action'] = $order->lifecycleAction;
+            }
+
             $this->audit->orderStatusChanged(
                 $order,
                 (string) $order->getOriginal('status'),

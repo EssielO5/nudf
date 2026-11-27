@@ -156,6 +156,7 @@ final class OrderLifecycle
             $target = self::TRANSITIONS[$action][$from] ?? null;
 
             if ($target === null) {
+
                 if ($clientCancellation
                     && in_array($from, ['confirmed', 'preparing', 'ready'], true)) {
                     throw new OrderRejected(
@@ -173,7 +174,11 @@ final class OrderLifecycle
                 );
             }
 
-            $reason = $this->normaliseReason($action, $reason, $from);
+            if ($action === 'accepted') {
+                $this->assertWithinAcceptanceWindow($locked);
+            }
+
+            $reason = $this->normaliseReason($action, $reason);
 
             $attributes = ['status' => $target];
 
@@ -194,6 +199,9 @@ final class OrderLifecycle
                 $attributes['cancellation_reason'] = $reason;
             }
 
+            $locked->lifecycleAction = str_ends_with($action, '_cancelled')
+                ? 'cancelled'
+                : $action;
             $locked->forceFill($attributes)->save();
 
             $locked->statusEvents()->create([
@@ -211,10 +219,33 @@ final class OrderLifecycle
         });
     }
 
+    /**
+     * Refuse une acceptation hors délai même si `orders:expire` n'a pas encore
+     * tourné : le restaurateur ne doit pas pouvoir accepter une commande que
+     * le client croit déjà expirée.
+     */
+    private function assertWithinAcceptanceWindow(Order $order): void
+    {
+        if ($order->created_at === null) {
+            return;
+        }
+
+        $minutes = max(1, (int) config('orders.acceptance_timeout_minutes', 10));
+        $deadline = $order->created_at->copy()->addMinutes($minutes);
+
+        if ($deadline->lessThanOrEqualTo(now())) {
+            throw new OrderRejected(
+                'ORDER_INVALID_TRANSITION',
+                'Le délai d\'acceptation est dépassé.',
+                409,
+                ['status' => (string) $order->status],
+            );
+        }
+    }
+
     private function normaliseReason(
         string $action,
         ?string $reason,
-        string $from,
     ): ?string {
         if ($action === 'expired') {
             return self::EXPIRED_REASON;

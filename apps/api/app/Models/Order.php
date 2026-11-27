@@ -23,6 +23,14 @@ class Order extends Model
     /** @use HasFactory<OrderFactory> */
     use HasFactory, SoftDeletes;
 
+    /**
+     * Action métier de la transition en cours, posée par `OrderLifecycle`
+     * avant la sauvegarde. Elle n'est pas persistée : les observateurs
+     * l'utilisent pour distinguer une acceptation, un refus, une annulation
+     * ou une expiration sans ajouter de colonne au schéma.
+     */
+    public ?string $lifecycleAction = null;
+
     protected $fillable = [
         'reference',
         'idempotency_key',

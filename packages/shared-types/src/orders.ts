@@ -208,7 +208,6 @@ export type CancelGuestOrderPayload = z.infer<
  */
 export const RestaurantOrderSchema = OrderSchema.extend({
   id: z.number().int().positive(),
-  customer_phone: z.string().nullable(),
   updated_at: z.string().nullable(),
 });
 export type RestaurantOrder = z.infer<typeof RestaurantOrderSchema>;

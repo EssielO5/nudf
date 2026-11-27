@@ -207,7 +207,7 @@ l'historique du compte.
 | GET  | `/api/v1/client/orders` | 🧑 | - | `{ data: [order], meta }` ; paginé |
 | POST | `/api/v1/client/orders` | 🧑 | `{ restaurant_id, items: [{ dish_id, quantity, special_instructions? }], delivery_address, delivery_phone, delivery_notes? }` | `{ order }` (201) ; `status = pending` |
 | GET  | `/api/v1/client/orders/{id}` | 🧑 | - | `{ order, items, restaurant }` |
-| POST | `/api/v1/client/orders/{id}/cancel` | 🧑 | `{ reason? }` | `{ order }` ; autorisé si `status ∈ {pending, confirmed}` |
+| POST | `/api/v1/client/orders/{id}/cancel` | 🧑 | `{ reason? }` | `{ order }` ; autorisé si `status = pending` ; après acceptation, l'annulation passe par le restaurant (#73) |
 | GET  | `/api/v1/client/orders/{id}/track` | 🧑 | - | `{ order, status, timeline: [{status, at}] }` |
 
 ### Favoris
@@ -290,7 +290,7 @@ dans `order_status_events`, `audit_events` et `analytics_events`.
 |---|---|---|---|---|
 | GET  | `/api/v1/restaurant/orders` | 🏪 | `?status=pending\|confirmed\|preparing\|ready\|delivered\|cancelled&from=AAAA-MM-JJ&to=AAAA-MM-JJ&page=&per_page=` | `{ data: [order], meta }` ; tri des plus récentes aux plus anciennes ; `per_page` 1..100 (défaut 20) ; 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 | GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | - | `{ order }` avec client, téléphone complet, lignes, montants, mode et frise ; 404 `ORDER_NOT_FOUND` hors périmètre |
-| POST | `/api/v1/restaurant/orders/{id}/accept` | 🏪 | - | `{ order }` ; `pending` vers `confirmed` ; 409 `ORDER_INVALID_TRANSITION` |
+| POST | `/api/v1/restaurant/orders/{id}/accept` | 🏪 | - | `{ order }` ; `pending` vers `confirmed` dans le délai d'acceptation ; 409 `ORDER_INVALID_TRANSITION` hors délai ou mauvais statut |
 | POST | `/api/v1/restaurant/orders/{id}/reject` | 🏪 | `{ reason }` (3 à 500 caractères) | `{ order }` ; `pending` vers `cancelled`, motif obligatoire ; 422 `VALIDATION_FAILED`, 409 `ORDER_INVALID_TRANSITION` |
 | POST | `/api/v1/restaurant/orders/{id}/transition` | 🏪 | `{ status: preparing\|ready\|delivered }` | `{ order }` ; séquence stricte `confirmed` vers `preparing`, `preparing` vers `ready`, `ready` vers `delivered` ; 422 hors liste, 409 `ORDER_INVALID_TRANSITION` |
 | POST | `/api/v1/restaurant/orders/{id}/cancel` | 🏪 | `{ reason }` (3 à 500 caractères) | `{ order }` ; annulation après acceptation, depuis `confirmed`, `preparing` ou `ready` ; 422 `VALIDATION_FAILED`, 409 `ORDER_INVALID_TRANSITION` |

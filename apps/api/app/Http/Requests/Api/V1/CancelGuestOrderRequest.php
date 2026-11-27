@@ -41,7 +41,7 @@ class CancelGuestOrderRequest extends FormRequest
         return [
             'reference' => ['required', 'string', 'min:6', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
             'phone' => ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
-            'reason' => ['nullable', 'string', 'max:500'],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
         ];
     }
 

@@ -34,13 +34,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Commande planifiée `orders:expire` : une commande `pending` sans réponse
   depuis 10 minutes (`ORDERS_ACCEPTANCE_TIMEOUT_MINUTES`) est annulée
   automatiquement, avec verrou de ligne pour ne pas courir avec une
-  acceptation.
+  acceptation. L'acceptation revérifie aussi le délai, même si le planificateur
+  a du retard.
 - Emails : nouvelle commande au restaurant, changements de statut au client
   lié à un compte, annulations au restaurant. Le contenu HTML échappe les
   textes saisis par le client.
 - Frise de suivi dans le récapitulatif client : actions `created`, `accepted`,
   `preparing`, `ready`, `completed`, `rejected`, `cancelled`, `expired`, plus
   le motif d'annulation et le rafraîchissement du statut.
+- ADR-029 : route publique d'annulation invitée, machine à états, expiration,
+  historique `order_status_events`, rétention du motif et emails.
 
 ### Sécurité
 - Policy `OrderPolicy` sur la lecture et le changement de statut, isolation
@@ -49,7 +52,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `ORDER_INVALID_TRANSITION` et `ORDER_CANCEL_TOO_LATE` couvrent les refus.
 - Audit et analyse de chaque transition via les observateurs existants ;
   l'audit ne conserve jamais le texte du motif, seulement sa présence et sa
-  longueur.
+  longueur. `orders:anonymize` efface aussi le motif d'annulation et les
+  motifs de `order_status_events` au-delà de la rétention des commandes
+  invitées.
 - Rate limits dédiés `order-cancel` (10/min/IP et 10/min par référence),
   `restaurant-orders` (60/min par utilisateur) et `order-actions`
   (30/min par utilisateur).

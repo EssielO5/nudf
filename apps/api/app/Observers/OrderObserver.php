@@ -30,6 +30,7 @@ final class OrderObserver
                 $order,
                 (string) $order->getOriginal('status'),
                 (string) $order->status,
+                $order->lifecycleAction,
             );
         }
 

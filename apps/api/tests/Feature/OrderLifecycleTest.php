@@ -10,9 +10,12 @@ use App\Models\AuditEvent;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CleansAnalyticsFixtures;
 use Tests\Concerns\SeedsTestDatabase;
@@ -175,7 +178,10 @@ class OrderLifecycleTest extends TestCase
         $this->assertSame('user', $audit->actor_type);
         $this->assertSame($this->owner->id, $audit->actor_id);
         $this->assertSame(['status' => 'pending'], $audit->before);
-        $this->assertSame(['status' => 'confirmed'], $audit->after);
+        $this->assertEquals([
+            'status' => 'confirmed',
+            'action' => 'accepted',
+        ], $audit->after);
 
         $analytics = DB::table('analytics_events')
             ->where('subject_type', 'order')
@@ -186,7 +192,7 @@ class OrderLifecycleTest extends TestCase
 
         $this->assertNotNull($analytics);
         $this->assertEquals(
-            ['from' => 'pending', 'to' => 'confirmed'],
+            ['from' => 'pending', 'to' => 'confirmed', 'action' => 'accepted'],
             json_decode((string) $analytics->metadata, true),
         );
 
@@ -231,6 +237,7 @@ class OrderLifecycleTest extends TestCase
         $this->assertSame('Rupture de stock sur le plat principal.', $event->reason);
 
         $audit = $this->auditEvent($order, 'order_status_changed');
+        $this->assertSame('rejected', $audit->after['action']);
         $this->assertTrue($audit->after['reason_present']);
         $this->assertArrayNotHasKey('reason', $audit->after);
         $this->assertStringNotContainsString('Rupture de stock', (string) json_encode($audit->after));
@@ -366,6 +373,24 @@ class OrderLifecycleTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
 
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/reject', [
+            'reason' => 'Hors périmètre.',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/transition', [
+            'status' => 'preparing',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/cancel', [
+            'reason' => 'Hors périmètre.',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+
         $this->getJson('/api/v1/restaurant/orders')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
@@ -414,6 +439,52 @@ class OrderLifecycleTest extends TestCase
             ->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 
+    public function test_restaurant_list_is_rate_limited(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        for ($attempt = 0; $attempt < 60; $attempt++) {
+            $this->getJson('/api/v1/restaurant/orders')->assertOk();
+        }
+
+        $this->getJson('/api/v1/restaurant/orders')
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    public function test_restaurant_order_routes_are_stateful_and_csrf_protected(): void
+    {
+        $names = [
+            'api.v1.restaurant.orders.index',
+            'api.v1.restaurant.orders.show',
+            'api.v1.restaurant.orders.accept',
+            'api.v1.restaurant.orders.reject',
+            'api.v1.restaurant.orders.transition',
+            'api.v1.restaurant.orders.cancel',
+        ];
+
+        $excluded = app(ValidateCsrfToken::class)->getExcludedPaths();
+
+        foreach ($names as $name) {
+            $route = Route::getRoutes()->getByName($name);
+
+            $this->assertNotNull($route, 'Route absente : '.$name.'.');
+
+            $this->assertContains(
+                EnsureFrontendRequestsAreStateful::class,
+                $route->gatherMiddleware(),
+                'La route '.$name.' doit rester stateful pour que le CSRF s\'applique.',
+            );
+
+            $this->assertFalse(
+                collect($excluded)->contains(
+                    static fn (string $except): bool => Str::is($except, $route->uri()),
+                ),
+                'La route '.$name.' ne doit pas être exemptée de CSRF.',
+            );
+        }
+    }
+
     public function test_guest_cancels_before_acceptance_with_reference_and_phone(): void
     {
         $order = $this->makeOrder();
@@ -434,6 +505,7 @@ class OrderLifecycleTest extends TestCase
 
         $audit = $this->auditEvent($order, 'order_status_changed');
         $this->assertSame('system', $audit->actor_type);
+        $this->assertSame('cancelled', $audit->after['action']);
         $this->assertTrue($audit->after['reason_present']);
     }
 
@@ -451,6 +523,20 @@ class OrderLifecycleTest extends TestCase
         $this->assertSame('confirmed', $order->fresh()->status);
     }
 
+    public function test_guest_cancel_never_reaches_a_client_account_order(): void
+    {
+        $order = $this->makeOrder(['client_id' => $this->client->id]);
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
     public function test_guest_cannot_cancel_an_already_cancelled_order(): void
     {
         $order = $this->makeOrder(['status' => 'cancelled']);
@@ -461,6 +547,22 @@ class OrderLifecycleTest extends TestCase
         ])
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'ORDER_INVALID_TRANSITION');
+    }
+
+    public function test_guest_cancellation_rejects_a_too_short_reason(): void
+    {
+        $order = $this->makeOrder();
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+            'reason' => 'ok',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['reason']]]);
+
+        $this->assertSame('pending', $order->fresh()->status);
     }
 
     public function test_guest_cancellation_hides_an_unknown_reference_or_a_wrong_phone(): void
@@ -504,6 +606,43 @@ class OrderLifecycleTest extends TestCase
             ->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 
+    public function test_acceptance_is_refused_after_the_deadline_even_before_the_scheduler_runs(): void
+    {
+        $order = $this->makeOrder();
+        $order->forceFill(['created_at' => now()->subMinutes(11)])->saveQuietly();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/accept')
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'ORDER_INVALID_TRANSITION');
+
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_expiration_starts_exactly_at_ten_minutes(): void
+    {
+        $now = now()->startOfMinute();
+        $this->travelTo($now);
+
+        try {
+            $atLimit = $this->makeOrder();
+            $atLimit->forceFill(['created_at' => $now->copy()->subMinutes(10)])->saveQuietly();
+
+            $justInside = $this->makeOrder();
+            $justInside->forceFill([
+                'created_at' => $now->copy()->subMinutes(10)->addSecond(),
+            ])->saveQuietly();
+
+            $this->artisan('orders:expire')->assertSuccessful();
+
+            $this->assertSame('cancelled', $atLimit->fresh()->status);
+            $this->assertSame('pending', $justInside->fresh()->status);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
     public function test_pending_orders_expire_after_ten_minutes(): void
     {
         $clientOrder = $this->makeOrder([
@@ -532,6 +671,7 @@ class OrderLifecycleTest extends TestCase
 
         $audit = $this->auditEvent($clientOrder, 'order_status_changed');
         $this->assertSame('system', $audit->actor_type);
+        $this->assertSame('expired', $audit->after['action']);
 
         $this->assertSame('pending', $recent->fresh()->status);
 

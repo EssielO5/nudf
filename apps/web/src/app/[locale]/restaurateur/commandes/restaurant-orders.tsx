@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, ChefHat, CircleCheck, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type {
@@ -18,8 +19,6 @@ import {
   transitionRestaurantOrder,
 } from "@/lib/restaurant-orders-client";
 
-type Filter = "all" | OrderStatus;
-
 type Notice = { kind: "success" | "error"; text: string };
 
 interface ReasonForm {
@@ -27,7 +26,7 @@ interface ReasonForm {
   kind: "reject" | "cancel";
 }
 
-const FILTERS: Filter[] = [
+const FILTERS: Array<"all" | OrderStatus> = [
   "all",
   "pending",
   "confirmed",
@@ -36,6 +35,35 @@ const FILTERS: Filter[] = [
   "delivered",
   "cancelled",
 ];
+
+const CANCELLABLE: OrderStatus[] = ["confirmed", "preparing", "ready"];
+
+const NEXT_ACTION: Partial<
+  Record<
+    OrderStatus,
+    {
+      status: TransitionOrderPayload["status"];
+      labelKey: string;
+      icon: typeof Check;
+    }
+  >
+> = {
+  confirmed: {
+    status: "preparing",
+    labelKey: "orders_mark_preparing",
+    icon: ChefHat,
+  },
+  preparing: {
+    status: "ready",
+    labelKey: "orders_mark_ready",
+    icon: CircleCheck,
+  },
+  ready: {
+    status: "delivered",
+    labelKey: "orders_mark_delivered",
+    icon: Check,
+  },
+};
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
   pending: "border-accent bg-accent/20 text-foreground",
@@ -57,27 +85,31 @@ const STATUS_CLASS: Record<OrderStatus, string> = {
 export function RestaurantOrders({
   locale,
   initialOrders,
+  selectedStatus,
 }: {
   locale: string;
   initialOrders: RestaurantOrder[];
+  selectedStatus: "all" | OrderStatus;
 }): React.JSX.Element {
   const t = useTranslations("Restaurateur");
   const orderT = useTranslations("Order");
   const [orders, setOrders] = useState(initialOrders);
-  const [filter, setFilter] = useState<Filter>("all");
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [reasonForm, setReasonForm] = useState<ReasonForm | null>(null);
   const [reasonDraft, setReasonDraft] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const filtered =
-    filter === "all"
-      ? orders
-      : orders.filter((order) => order.status === filter);
-
   function replaceOrder(updated: RestaurantOrder): void {
     setOrders((current) =>
-      current.map((order) => (order.id === updated.id ? updated : order)),
+      current.flatMap((order) => {
+        if (order.id !== updated.id) {
+          return [order];
+        }
+
+        return selectedStatus === "all" || updated.status === selectedStatus
+          ? [updated]
+          : [];
+      }),
     );
   }
 
@@ -152,26 +184,24 @@ export function RestaurantOrders({
         </p>
       )}
 
-      <div
-        role="group"
+      <nav
         aria-label={t("orders_filter_label")}
         className="flex flex-wrap gap-2"
       >
         {FILTERS.map((entry) => {
-          const count =
-            entry === "all"
-              ? orders.length
-              : orders.filter((order) => order.status === entry).length;
-          const selected = filter === entry;
+          const selected = selectedStatus === entry;
 
           return (
-            <button
+            <Link
               key={entry}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setFilter(entry)}
+              href={
+                entry === "all"
+                  ? `/${locale}/restaurateur/commandes`
+                  : `/${locale}/restaurateur/commandes?status=${entry}`
+              }
+              aria-current={selected ? "page" : undefined}
               className={[
-                "inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                "inline-flex min-h-11 items-center border px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 selected
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-foreground",
@@ -180,21 +210,12 @@ export function RestaurantOrders({
               {entry === "all"
                 ? t("orders_filter_all")
                 : orderT(`status_${entry}`)}
-              <span
-                data-testid={`restaurant-orders-count-${entry}`}
-                className={[
-                  "inline-flex min-w-6 items-center justify-center border px-1 text-xs tabular-nums",
-                  selected ? "border-primary-foreground/40" : "border-border",
-                ].join(" ")}
-              >
-                {count}
-              </span>
-            </button>
+            </Link>
           );
         })}
-      </div>
+      </nav>
 
-      {filtered.length === 0 ? (
+      {orders.length === 0 ? (
         <p
           data-testid="restaurant-orders-empty"
           className="border border-border bg-card p-5 text-sm leading-relaxed text-muted-foreground"
@@ -203,11 +224,13 @@ export function RestaurantOrders({
         </p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {filtered.map((order) => {
+          {orders.map((order) => {
             const busy = pendingId === order.id;
             const customerName =
               order.customer_name ?? t("orders_anonymous_customer");
             const isPickup = order.fulfillment_type === "pickup";
+            const nextAction = NEXT_ACTION[order.status];
+            const NextIcon = nextAction?.icon;
 
             return (
               <li
@@ -363,46 +386,22 @@ export function RestaurantOrders({
                     </>
                   ) : null}
 
-                  {order.status === "confirmed" ? (
+                  {nextAction !== undefined && NextIcon !== undefined ? (
                     <Button
                       type="button"
                       className="min-h-11"
                       disabled={busy}
-                      onClick={() => void transition(order, "preparing")}
-                      data-testid="restaurant-order-preparing"
+                      onClick={() =>
+                        void transition(order, nextAction.status)
+                      }
+                      data-testid={`restaurant-order-${nextAction.status}`}
                     >
-                      <ChefHat size={16} aria-hidden="true" />
-                      {t("orders_mark_preparing")}
+                      <NextIcon size={16} aria-hidden="true" />
+                      {t(nextAction.labelKey)}
                     </Button>
                   ) : null}
 
-                  {order.status === "preparing" ? (
-                    <Button
-                      type="button"
-                      className="min-h-11"
-                      disabled={busy}
-                      onClick={() => void transition(order, "ready")}
-                      data-testid="restaurant-order-ready"
-                    >
-                      <CircleCheck size={16} aria-hidden="true" />
-                      {t("orders_mark_ready")}
-                    </Button>
-                  ) : null}
-
-                  {order.status === "ready" ? (
-                    <Button
-                      type="button"
-                      className="min-h-11"
-                      disabled={busy}
-                      onClick={() => void transition(order, "delivered")}
-                      data-testid="restaurant-order-delivered"
-                    >
-                      <Check size={16} aria-hidden="true" />
-                      {t("orders_mark_delivered")}
-                    </Button>
-                  ) : null}
-
-                  {["confirmed", "preparing", "ready"].includes(order.status) ? (
+                  {CANCELLABLE.includes(order.status) ? (
                     <Button
                       type="button"
                       variant="outline"

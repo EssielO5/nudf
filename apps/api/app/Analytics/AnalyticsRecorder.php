@@ -81,12 +81,22 @@ final class AnalyticsRecorder
         ]);
     }
 
-    public function orderStatusChanged(Order $order, string $from, string $to): void
-    {
-        $this->recordStatusChange($order, AnalyticsEventType::OrderStatusChanged, [
+    public function orderStatusChanged(
+        Order $order,
+        string $from,
+        string $to,
+        ?string $action = null,
+    ): void {
+        $metadata = [
             'from' => $from,
             'to' => $to,
-        ]);
+        ];
+
+        if ($action !== null) {
+            $metadata['action'] = $action;
+        }
+
+        $this->recordStatusChange($order, AnalyticsEventType::OrderStatusChanged, $metadata);
     }
 
     /**

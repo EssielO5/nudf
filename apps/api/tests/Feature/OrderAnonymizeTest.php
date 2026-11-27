@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Concerns\CleansAnalyticsFixtures;
 use Tests\Concerns\SeedsTestDatabase;
@@ -57,7 +58,24 @@ class OrderAnonymizeTest extends TestCase
     public function test_old_guest_orders_are_anonymised_but_recent_and_client_orders_are_kept(): void
     {
         $old = $this->guestOrder(now()->subDays(400));
+        $old->forceFill(['cancellation_reason' => 'Annulée par le client.'])->saveQuietly();
+        $old->statusEvents()->create([
+            'action' => 'cancelled',
+            'from_status' => 'pending',
+            'to_status' => 'cancelled',
+            'actor_type' => 'client',
+            'reason' => 'Je pars en voyage et je ne peux plus retirer.',
+        ]);
+
         $recent = $this->guestOrder(now()->subDays(30));
+        $recent->forceFill(['cancellation_reason' => 'Motif récent.'])->saveQuietly();
+        $recent->statusEvents()->create([
+            'action' => 'cancelled',
+            'from_status' => 'pending',
+            'to_status' => 'cancelled',
+            'actor_type' => 'client',
+            'reason' => 'Motif récent conservé.',
+        ]);
 
         $client = $this->trackAnalyticsUser(User::factory()->create([
             'role' => 'client',
@@ -81,11 +99,24 @@ class OrderAnonymizeTest extends TestCase
         $this->assertNull($old->delivery_phone);
         $this->assertNull($old->delivery_address);
         $this->assertNull($old->delivery_notes);
+        $this->assertNull($old->cancellation_reason);
         $this->assertNotNull($old->reference);
+        $this->assertNull(
+            DB::table('order_status_events')
+                ->where('order_id', $old->id)
+                ->value('reason'),
+        );
 
         $recent->refresh();
         $this->assertSame('Commande invitée', $recent->customer_name);
         $this->assertSame('+2290111111111', $recent->delivery_phone);
+        $this->assertSame('Motif récent.', $recent->cancellation_reason);
+        $this->assertSame(
+            'Motif récent conservé.',
+            DB::table('order_status_events')
+                ->where('order_id', $recent->id)
+                ->value('reason'),
+        );
 
         $clientOrder->refresh();
         $this->assertSame('Client Connu', $clientOrder->customer_name);

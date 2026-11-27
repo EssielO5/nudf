@@ -36,10 +36,10 @@ export function OrderLookup({
   const [phone, setPhone] = useState("");
   const [trackedPhone, setTrackedPhone] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
-  const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<
     "track" | "refresh" | "cancel" | null
   >(null);
+  const pending = pendingAction !== null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -53,7 +53,6 @@ export function OrderLookup({
       return;
     }
 
-    setPending(true);
     setPendingAction("track");
     setError(null);
     setNotice(null);
@@ -75,7 +74,6 @@ export function OrderLookup({
         setError(orderErrorMessage(exception, t("track_error")));
       }
     } finally {
-      setPending(false);
       setPendingAction(null);
     }
   }
@@ -85,7 +83,6 @@ export function OrderLookup({
       return;
     }
 
-    setPending(true);
     setPendingAction("refresh");
     setError(null);
     setNotice(null);
@@ -101,7 +98,6 @@ export function OrderLookup({
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("track_error")));
     } finally {
-      setPending(false);
       setPendingAction(null);
     }
   }
@@ -111,7 +107,6 @@ export function OrderLookup({
       return;
     }
 
-    setPending(true);
     setPendingAction("cancel");
     setError(null);
     setNotice(null);
@@ -128,7 +123,6 @@ export function OrderLookup({
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("cancel_error")));
     } finally {
-      setPending(false);
       setPendingAction(null);
     }
   }

@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Models\Order;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -14,8 +15,9 @@ use Illuminate\Support\Facades\Log;
  * (ADR-028, revue sécurité #72).
  *
  * La commande reste la pièce comptable : référence, restaurant, lignes,
- * montants et statut sont conservés. Seuls le nom, le téléphone, l'adresse et
- * la note sont effacés. Les commandes liées à un compte client ne sont pas
+ * montants et statut sont conservés. Le nom, le téléphone, l'adresse, la note
+ * et le motif de refus ou d'annulation sont effacés, y compris dans
+ * `order_status_events`. Les commandes liées à un compte client ne sont pas
  * concernées : leur rétention suit la politique du compte.
  */
 final class AnonymizeGuestOrdersCommand extends Command
@@ -40,10 +42,20 @@ final class AnonymizeGuestOrdersCommand extends Command
                 $query->whereNotNull('customer_name')
                     ->orWhereNotNull('delivery_phone')
                     ->orWhereNotNull('delivery_address')
-                    ->orWhereNotNull('delivery_notes');
+                    ->orWhereNotNull('delivery_notes')
+                    ->orWhereNotNull('cancellation_reason');
             })
             ->chunkById(200, function ($orders) use (&$anonymised): void {
                 foreach ($orders as $order) {
+                    // Le motif de refus ou d'annulation peut contenir une PII
+                    // saisie par le client ou le restaurant : il disparaît au
+                    // même délai que les quatre champs historiques. L'action,
+                    // l'acteur et les statuts restent l'historique utile.
+                    DB::table('order_status_events')
+                        ->where('order_id', $order->id)
+                        ->whereNotNull('reason')
+                        ->update(['reason' => null]);
+
                     // `saveQuietly` évite un faux événement d'audit : cette
                     // opération est une purge système, pas une action métier.
                     $order->forceFill([
@@ -51,6 +63,7 @@ final class AnonymizeGuestOrdersCommand extends Command
                         'delivery_phone' => null,
                         'delivery_address' => null,
                         'delivery_notes' => null,
+                        'cancellation_reason' => null,
                     ])->saveQuietly();
 
                     $anonymised++;
