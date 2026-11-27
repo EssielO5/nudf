@@ -10,7 +10,6 @@ use App\Models\Category;
 use App\Models\Dish;
 use App\Models\Restaurant;
 use App\Models\User;
-use App\RateLimiting\RateLimitCounter;
 use App\Support\Media\ImageSanitizer;
 use App\Support\Media\MediaUrl;
 use App\Support\Media\PhotoKind;
@@ -270,7 +269,7 @@ class RestaurantPhotoTest extends TestCase
         $this->get($firstUrl)->assertNotFound();
 
         // L'URL signée sert le fichier réencodé, sans authentification, avec
-        // le cache immuable documenté pour les photos.
+        // le cache d'une heure et revalidation documenté pour les photos.
         $this->get($replacementUrl)
             ->assertOk()
             ->assertHeader('Content-Type', 'image/webp')
@@ -576,8 +575,10 @@ class RestaurantPhotoTest extends TestCase
         $this->assertStringNotContainsString('couverture', (string) $media->file_name);
     }
 
-    public function test_media_route_uses_the_public_read_budget(): void
+    public function test_media_route_has_its_own_budget_and_returns_429(): void
     {
+        config(['media.public_per_minute' => 2]);
+
         Sanctum::actingAs($this->owner);
 
         $upload = $this->postPhoto(
@@ -586,23 +587,24 @@ class RestaurantPhotoTest extends TestCase
         );
         $url = (string) $upload->json('restaurant.cover_image');
 
+        // Le budget média est distinct du budget des lectures JSON : un menu
+        // à cache froid ne peut pas affamer les autres lectures, et inversement.
         $this->get($url)
             ->assertOk()
-            ->assertHeader('X-RateLimit-Limit', '300');
+            ->assertHeader('X-RateLimit-Limit', '2');
 
-        // La photo et les lectures JSON partagent le budget public de 300.
         for ($i = 0; $i < 299; $i++) {
             $this->getJson('/api/v1/restaurants?per_page=1')->assertOk();
         }
 
+        $this->get($url)->assertOk();
+
         $this->get($url)
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'RATE_LIMITED')
-            ->assertHeader('X-RateLimit-Limit', '300')
+            ->assertHeader('X-RateLimit-Limit', '2')
             ->assertHeader('X-RateLimit-Remaining', '0')
             ->assertHeader('Retry-After');
-
-        $this->assertSame(1, RateLimitCounter::count('public-reads'));
     }
 
     public function test_media_not_referenced_by_the_public_column_is_revoked(): void
@@ -775,6 +777,176 @@ class RestaurantPhotoTest extends TestCase
         $this->assertSame(0, Media::where('model_id', $this->restaurant->id)
             ->where('collection_name', 'cover_staging')
             ->count());
+    }
+
+    public function test_upload_rejects_when_the_restaurant_storage_quota_is_reached(): void
+    {
+        $previousQuota = config('media.max_bytes_per_restaurant');
+        config(['media.max_bytes_per_restaurant' => 1]);
+
+        try {
+            Sanctum::actingAs($this->owner);
+
+            $this->postPhoto(
+                '/api/v1/restaurant/profile/cover',
+                UploadedFile::fake()->image('couverture.jpg', 400, 300),
+            )
+                ->assertStatus(422)
+                ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+                ->assertJsonStructure(['error' => ['details' => ['photo']]]);
+        } finally {
+            config(['media.max_bytes_per_restaurant' => $previousQuota]);
+        }
+
+        $this->assertNull($this->restaurant->fresh()->cover_image);
+        $this->assertSame(0, Media::where('model_id', $this->restaurant->id)->count());
+    }
+
+    public function test_audit_payload_does_not_store_signed_url_or_original_name(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->postPhoto(
+            '/api/v1/restaurant/profile/cover',
+            UploadedFile::fake()->image('couverture-secrete.jpg', 400, 300),
+        )->assertOk();
+
+        $event = AuditEvent::query()
+            ->where('type', 'restaurant_cover_uploaded')
+            ->where('subject_type', 'restaurant')
+            ->where('subject_id', $this->restaurant->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertInstanceOf(AuditEvent::class, $event);
+        $this->assertIsArray($event->after);
+
+        $payload = json_encode($event->after);
+        $this->assertIsString($payload);
+        $this->assertStringNotContainsString('signature', $payload);
+        $this->assertStringNotContainsString('couverture-secrete', $payload);
+        $this->assertArrayHasKey('media_uuid', $event->after);
+    }
+
+    public function test_upload_accepts_an_image_at_the_pixel_limit(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        // 5000 x 4000 = 20 Mpx, exactement la borne du garde-fou.
+        $this->postPhoto(
+            '/api/v1/restaurant/profile/logo',
+            UploadedFile::fake()->image('limite.jpg', 5000, 4000),
+        )->assertOk();
+
+        $media = $this->singleMedia($this->restaurant, 'logo');
+        [$width, $height] = $this->storedImageSize($media);
+
+        $this->assertSame(512, $width);
+        $this->assertSame(410, $height);
+    }
+
+    public function test_private_storage_is_not_served_without_a_signature(): void
+    {
+        // Le disque local ne sert plus de route /storage : les médias sont
+        // uniquement accessibles par la route signée.
+        $this->get('/storage/media/photo.webp')->assertNotFound();
+    }
+
+    public function test_media_resign_command_updates_urls_after_app_key_rotation(): void
+    {
+        $originalKey = config('app.key');
+        $this->assertIsString($originalKey);
+
+        try {
+            config(['app.key' => 'base64:'.base64_encode(str_repeat('a', 32))]);
+
+            Sanctum::actingAs($this->owner);
+
+            $upload = $this->postPhoto(
+                '/api/v1/restaurant/profile/cover',
+                UploadedFile::fake()->image('rotation.jpg', 400, 300),
+            )->assertOk();
+
+            $oldUrl = (string) $upload->json('restaurant.cover_image');
+            $this->get($oldUrl)->assertOk();
+
+            config(['app.key' => 'base64:'.base64_encode(str_repeat('b', 32))]);
+            $this->get($oldUrl)->assertNotFound();
+
+            $this->artisan('media:resign')->assertSuccessful();
+
+            $newUrl = MediaUrl::absolute($this->restaurant->fresh()->cover_image);
+
+            $this->assertIsString($newUrl);
+            $this->assertNotSame($oldUrl, $newUrl);
+            $this->get($newUrl)->assertOk();
+        } finally {
+            config(['app.key' => $originalKey]);
+        }
+    }
+
+    public function test_media_prune_command_removes_old_staging_media(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $processed = app(ImageSanitizer::class)->sanitize(
+            UploadedFile::fake()->image('brouillon.jpg', 200, 150),
+            PhotoKind::RestaurantCover,
+        );
+
+        try {
+            $media = $this->restaurant->addMedia($processed->path)
+                ->usingFileName($processed->fileName)
+                ->toMediaCollection('cover_staging');
+        } finally {
+            @unlink($processed->path);
+        }
+
+        $path = $media->getPathRelativeToRoot();
+        $this->assertTrue(Storage::disk('media')->exists($path));
+
+        DB::table('media')->where('id', $media->id)->update([
+            'created_at' => now()->subDays(2),
+        ]);
+
+        $this->artisan('media:prune')->assertSuccessful();
+
+        $this->assertFalse(Storage::disk('media')->exists($path));
+        $this->assertSame(0, Media::where('id', $media->id)->count());
+    }
+
+    public function test_upload_rejects_a_content_length_above_the_php_envelope(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->withServerVariables(['CONTENT_LENGTH' => 70 * 1024 * 1024])
+            ->post('/api/v1/restaurant/profile/cover', [
+                'photo' => UploadedFile::fake()->image('couverture.jpg', 400, 300),
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(413)
+            ->assertJsonPath('error.code', 'UPLOAD_FILE_TOO_LARGE');
+    }
+
+    public function test_profile_update_rejects_photo_fields(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'cover_image' => 'https://evil.example/cover.jpg',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['cover_image']]]);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'logo' => 'https://evil.example/logo.svg',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['logo']]]);
+
+        $this->assertNull($this->restaurant->fresh()->cover_image);
+        $this->assertNull($this->restaurant->fresh()->logo);
     }
 
     private function postPhoto(string $path, UploadedFile $file): TestResponse

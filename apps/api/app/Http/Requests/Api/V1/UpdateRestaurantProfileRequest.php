@@ -84,6 +84,9 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'city' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
             'cuisine_type' => ['sometimes', 'required', 'string', 'min:2', 'max:80'],
             'price_range' => ['sometimes', 'nullable', Rule::in(['1', '2', '3', '4'])],
+            // Les photos ont leurs propres routes multipart (ticket #63).
+            'cover_image' => ['prohibited'],
+            'logo' => ['prohibited'],
             'opening_hours' => [
                 'sometimes',
                 'required',
@@ -226,6 +229,8 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'cuisine_type.min' => 'Le type de cuisine doit contenir au moins 2 caractères.',
             'cuisine_type.max' => 'Le type de cuisine ne peut pas dépasser 80 caractères.',
             'price_range.in' => 'La fourchette de prix doit valoir 1, 2, 3 ou 4.',
+            'cover_image.prohibited' => 'La photo de couverture se gère par la route dédiée.',
+            'logo.prohibited' => 'Le logo se gère par la route dédiée.',
             'opening_hours.required' => 'Les horaires sont obligatoires.',
             'opening_hours.array' => 'Les horaires doivent contenir les sept jours de la semaine.',
             'id.prohibited' => 'L\'identifiant est déterminé par le serveur.',

@@ -37,8 +37,6 @@ class Restaurant extends Model implements HasMedia
         'country',
         'cuisine_type',
         'price_range',
-        'cover_image',
-        'logo',
         'opening_hours',
     ];
 
@@ -110,12 +108,23 @@ class Restaurant extends Model implements HasMedia
      */
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection('cover')->singleFile();
-        $this->addMediaCollection('logo')->singleFile();
+        // Seul le sanitizer écrit dans ces collections, et il produit du WebP.
+        // La contrainte est répétée au niveau du modèle pour qu'un futur
+        // import, seeder ou formulaire ne puisse pas y déposer un SVG ou un GIF.
+        $this->addMediaCollection('cover')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
+        $this->addMediaCollection('logo')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
         // Collections de préparation du remplacement atomique (ticket #63).
         // Elles ne sont jamais exposées par la route publique.
-        $this->addMediaCollection('cover_staging')->singleFile();
-        $this->addMediaCollection('logo_staging')->singleFile();
+        $this->addMediaCollection('cover_staging')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
+        $this->addMediaCollection('logo_staging')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
     }
 
     /**

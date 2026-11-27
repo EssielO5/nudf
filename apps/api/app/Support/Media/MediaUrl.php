@@ -17,21 +17,34 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * APP_URL ne casse pas les photos déjà publiées. La route vérifie la
  * signature avant de lire le fichier.
  *
- * La signature dépend de la clé applicative. Une rotation d'APP_KEY rend les
- * anciennes URLs invalides ; il faut alors les régénérer depuis les médias.
+ * La signature dérive de la clé applicative par HKDF, avec un domaine dédié :
+ * elle ne réutilise pas directement APP_KEY comme clé HMAC. Une rotation
+ * d'APP_KEY rend les anciennes URLs invalides ; `php artisan media:resign`
+ * les régénère depuis les médias.
  */
 final class MediaUrl
 {
     private const PREFIX = '/api/v1/media/';
+
+    private const KEY_INFO = 'nudf-media-url-v1';
 
     public static function relative(Media $media): string
     {
         $uuid = (string) $media->uuid;
         $fileName = (string) $media->file_name;
 
+        return self::path($media).'?signature='.self::signature($uuid, $fileName);
+    }
+
+    /**
+     * Chemin public sans signature, pour reconnaître la ligne référencée par
+     * une colonne lors d'une rotation de clé.
+     */
+    public static function path(Media $media): string
+    {
         return self::PREFIX
-            .rawurlencode($uuid).'/'.rawurlencode($fileName)
-            .'?signature='.self::signature($uuid, $fileName);
+            .rawurlencode((string) $media->uuid).'/'
+            .rawurlencode((string) $media->file_name);
     }
 
     /**
@@ -75,6 +88,6 @@ final class MediaUrl
             throw new RuntimeException('APP_KEY est requis pour signer les médias.');
         }
 
-        return $key;
+        return hash_hkdf('sha256', $key, 0, self::KEY_INFO);
     }
 }

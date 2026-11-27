@@ -106,6 +106,12 @@ class AppServiceProvider extends ServiceProvider
      *   obtient 300 req/min par visiteur (IP transmise par Next) et un plafond
      *   global anti-abus de 6000 req/min. Sans IP visiteur valide, seul le
      *   plafond global s'applique.
+     * - `public-media`     : 900 req/min/IP, photos signées. Budget séparé :
+     *   l'optimiseur Next charge les images depuis l'IP du serveur web, et un
+     *   menu à cache froid ne doit pas affamer les lectures JSON.
+     * - `uploads`          : 10 req/min/utilisateur et 30 req/min/IP pour les
+     *   uploads et suppressions de photos. Le décodage d'image est coûteux ;
+     *   le limiteur `api` de 60 req/min est trop large pour cette surface.
      * - `public-clicks`    : 60 req/min/IP pour le clic public.
      * - `magic-link-writes`: 60 req/min par restaurant signé, après validation
      *   de la signature : une rafale invalide ne consomme pas le quota.
@@ -147,6 +153,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(300)->by($request->ip());
         });
 
+        RateLimiter::for('public-media', function (Request $request) {
+            return Limit::perMinute(
+                max(1, (int) config('media.public_per_minute', 900)),
+            )->by($request->ip());
+        });
+
         RateLimiter::for('public-clicks', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
         });
@@ -170,6 +182,22 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
+        });
+
+        RateLimiter::for('uploads', function (Request $request) {
+            $limits = [
+                // Plafond par IP pour couvrir plusieurs comptes créés depuis
+                // le même poste.
+                Limit::perMinute(30)->by('uploads-ip:'.$request->ip()),
+            ];
+
+            $user = $request->user();
+
+            if ($user !== null) {
+                $limits[] = Limit::perMinute(10)->by('uploads-user:'.$user->getAuthIdentifier());
+            }
+
+            return $limits;
         });
     }
 }

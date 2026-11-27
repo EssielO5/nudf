@@ -212,6 +212,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 $message = $status === 503
                     ? 'Service temporairement indisponible.'
                     : 'Erreur interne. Réessayez.';
+            } elseif ($status === 413) {
+                // `ValidatePostSize` intercepte un corps au-delà de
+                // `post_max_size` avant la route : on garde le code du
+                // catalogue d'upload au lieu du générique HTTP_ERROR.
+                $code = 'UPLOAD_FILE_TOO_LARGE';
+                $message = 'Fichier trop volumineux.';
             } else {
                 $code = match ($status) {
                     403 => 'AUTH_FORBIDDEN',

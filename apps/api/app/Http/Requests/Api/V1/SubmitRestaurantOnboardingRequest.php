@@ -57,6 +57,9 @@ class SubmitRestaurantOnboardingRequest extends FormRequest
             'city' => ['required', 'string', 'min:2', 'max:120'],
             'cuisine_type' => ['required', 'string', 'min:2', 'max:80'],
             'price_range' => ['nullable', Rule::in(['1', '2', '3', '4'])],
+            // Les photos se gèrent après la création, par les routes dédiées.
+            'cover_image' => ['prohibited'],
+            'logo' => ['prohibited'],
             'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
             // Champs serveur : une tentative de les imposer est refusée plutôt
@@ -98,6 +101,8 @@ class SubmitRestaurantOnboardingRequest extends FormRequest
             'cuisine_type.min' => 'Le type de cuisine doit contenir au moins 2 caractères.',
             'cuisine_type.max' => 'Le type de cuisine ne peut pas dépasser 80 caractères.',
             'price_range.in' => 'La fourchette de prix doit valoir 1, 2, 3 ou 4.',
+            'cover_image.prohibited' => 'La photo de couverture se gère par la route dédiée.',
+            'logo.prohibited' => 'Le logo se gère par la route dédiée.',
             'lat.between' => 'La latitude doit être comprise entre -90 et 90.',
             'lng.between' => 'La longitude doit être comprise entre -180 et 180.',
             'lat.required_with' => 'La latitude et la longitude vont ensemble.',

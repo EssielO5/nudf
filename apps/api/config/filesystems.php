@@ -33,7 +33,10 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Aucun endpoint ne génère d'URL temporaire sur ce disque. Le
+            // laisser non servi supprime la route /storage signée qui
+            // exposerait autrement le même arbre que le disque média.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

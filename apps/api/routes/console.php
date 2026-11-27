@@ -33,3 +33,7 @@ Schedule::command('audit:prune-failed')->dailyAt('03:45')->withoutOverlapping();
 // Purge du journal d'erreurs au-delà de 90 jours (ADR-021, ticket #56).
 // Idempotente et sans chevauchement : une seconde exécution ne supprime rien.
 Schedule::command('errors:prune')->dailyAt('04:00')->withoutOverlapping();
+
+// Purge des brouillons de photos laissés par un crash (ticket #63).
+// Un staging n'est jamais public ; le supprimer ne casse aucune fiche.
+Schedule::command('media:prune')->dailyAt('04:15')->withoutOverlapping();

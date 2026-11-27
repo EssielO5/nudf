@@ -73,10 +73,12 @@ final class MediaController extends Controller
             $this->abortWithErrorCode('RESOURCE_NOT_FOUND', 'Média introuvable.', 404);
         }
 
+        // Le sanitizer et les collections imposent le WebP. Refuser tout autre
+        // type ferme la porte à un SVG ou un GIF déposé par un futur import.
         $mime = (string) $record->mime_type;
 
-        if (! str_starts_with($mime, 'image/')) {
-            $mime = 'application/octet-stream';
+        if ($mime !== 'image/webp') {
+            $this->abortWithErrorCode('RESOURCE_NOT_FOUND', 'Média introuvable.', 404);
         }
 
         return $disk->response($path, $record->file_name, [

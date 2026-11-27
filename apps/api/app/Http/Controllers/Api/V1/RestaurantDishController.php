@@ -102,7 +102,6 @@ final class RestaurantDishController extends Controller
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
                 'price' => $data['price'],
-                'image' => $data['image'] ?? null,
                 'ingredients' => $data['ingredients'] ?? [],
                 'allergens' => $data['allergens'] ?? [],
                 'is_available' => $data['is_available'] ?? true,

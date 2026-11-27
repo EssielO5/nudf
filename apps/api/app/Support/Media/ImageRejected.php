@@ -69,6 +69,18 @@ final class ImageRejected extends RuntimeException
         );
     }
 
+    public static function quotaExceeded(int $maxBytes): self
+    {
+        $megabytes = (int) round($maxBytes / 1024 / 1024);
+
+        return new self(
+            'VALIDATION_FAILED',
+            'Quota de photos atteint.',
+            422,
+            ['photo' => ['Le quota de photos du restaurant est atteint ('.$megabytes.' Mo). Supprimez une photo avant d\'en ajouter une autre.']],
+        );
+    }
+
     public static function missing(): self
     {
         return new self(

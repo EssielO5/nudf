@@ -65,6 +65,10 @@ final class ImageSanitizer
 
     public function sanitize(UploadedFile $file, PhotoKind $kind): ProcessedImage
     {
+        if (in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw ImageRejected::tooLarge($kind->maxBytes());
+        }
+
         if (! $file->isValid()) {
             throw ImageRejected::storageFailed();
         }
@@ -117,6 +121,10 @@ final class ImageSanitizer
         $contents = (string) file_get_contents($path);
         $source = @imagecreatefromstring($contents);
 
+        // La chaîne source peut peser 25 Mo : la libérer avant la rotation
+        // EXIF et le réencodage garde le pic mémoire sous la limite du conteneur.
+        unset($contents);
+
         if (! $source instanceof GdImage) {
             throw ImageRejected::invalidMime();
         }
@@ -165,6 +173,7 @@ final class ImageSanitizer
                 $base,
                 imagesx($source),
                 imagesy($source),
+                (int) $outputSize,
             );
         } catch (\Throwable $exception) {
             if ($targetPath !== null) {
@@ -283,20 +292,22 @@ final class ImageSanitizer
 
     private function temporaryWebpPath(): string
     {
+        // `tempnam` crée déjà le fichier en 0600 : on écrit directement dedans.
+        // L'ancienne séquence unlink puis touch rouvrait une course de lien
+        // symbolique dans un répertoire temporaire partagé.
         $temporary = tempnam(sys_get_temp_dir(), 'nudf-photo-');
 
         if ($temporary === false) {
             throw ImageRejected::storageFailed();
         }
 
-        @unlink($temporary);
-        $target = $temporary.'.webp';
+        if (! @chmod($temporary, 0600)) {
+            @unlink($temporary);
 
-        if (! touch($target)) {
             throw ImageRejected::storageFailed();
         }
 
-        return $target;
+        return $temporary;
     }
 
     private function hasSafeName(string $name): bool

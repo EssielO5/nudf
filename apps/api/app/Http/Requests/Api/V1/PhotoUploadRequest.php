@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\V1;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +21,47 @@ final class PhotoUploadRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Un corps au-delà de l'enveloppe PHP est vidé avant Laravel : la requête
+     * arriverait sans fichier et répondrait 422 au lieu du 413 du catalogue.
+     * Le contrôle sur `CONTENT_LENGTH` garde le contrat d'erreur.
+     */
+    protected function prepareForValidation(): void
+    {
+        $length = (int) $this->server('CONTENT_LENGTH', 0);
+
+        if ($length <= 0) {
+            return;
+        }
+
+        $limits = array_filter([
+            (int) ini_parse_quantity((string) ini_get('upload_max_filesize')),
+            (int) ini_parse_quantity((string) ini_get('post_max_size')),
+        ], static fn (int $value): bool => $value > 0);
+
+        if ($limits === []) {
+            return;
+        }
+
+        $max = min($limits);
+
+        if ($length <= $max) {
+            return;
+        }
+
+        $megabytes = max(1, (int) round($max / 1024 / 1024));
+
+        throw new HttpResponseException(response()->json([
+            'error' => [
+                'code' => 'UPLOAD_FILE_TOO_LARGE',
+                'message' => 'Fichier trop volumineux.',
+                'details' => [
+                    'photo' => ['La taille maximale est de '.$megabytes.' Mo.'],
+                ],
+            ],
+        ], 413));
     }
 
     /**

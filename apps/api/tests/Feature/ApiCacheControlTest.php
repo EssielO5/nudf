@@ -18,9 +18,9 @@ use Tests\TestCase;
  * Politique de cache HTTP des GET publics (#54).
  *
  * Seules les lectures publiques qui ne portent aucune donnée personnelle et
- * aucun compteur sont stockables : la liste et le menu. La fiche met à jour le
- * compteur de vues, le lien magique est un secret porteur et les statistiques
- * sont privées : tous restent en `no-store, private`.
+ * aucun compteur sont stockables : la liste, le menu et les photos signées. La
+ * fiche met à jour le compteur de vues, le lien magique est un secret porteur
+ * et les statistiques sont privées : tous restent en `no-store, private`.
  */
 class ApiCacheControlTest extends TestCase
 {
@@ -89,10 +89,11 @@ class ApiCacheControlTest extends TestCase
     }
 
     /**
-     * Un média signé est immuable : son URL change quand la photo change.
-     * Le cache long évite que Next réoptimise la même image à chaque visite.
+     * Un média signé change au remplacement, mais une suppression doit devenir
+     * opposable aux caches. Le TTL d'une heure avec revalidation garde le
+     * bénéfice du cache sans immobiliser une photo supprimée pendant un an.
      */
-    public function test_signed_media_response_is_publicly_cacheable_for_a_year(): void
+    public function test_signed_media_response_is_publicly_cacheable_for_an_hour(): void
     {
         $request = Request::create('/api/v1/media/00000000-0000-0000-0000-000000000000/photo.webp', 'GET');
         $request->setRouteResolver(fn (): Route => new Route(

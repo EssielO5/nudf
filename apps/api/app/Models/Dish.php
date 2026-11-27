@@ -21,7 +21,6 @@ class Dish extends Model implements HasMedia
         'name',
         'description',
         'price',
-        'image',
         'ingredients',
         'allergens',
         'is_available',
@@ -46,9 +45,14 @@ class Dish extends Model implements HasMedia
      */
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection('photo')->singleFile();
+        // Le sanitizer est le seul écrivain et produit du WebP.
+        $this->addMediaCollection('photo')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
         // Préparation du remplacement atomique (ticket #63), jamais publique.
-        $this->addMediaCollection('photo_staging')->singleFile();
+        $this->addMediaCollection('photo_staging')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/webp']);
     }
 
     /**

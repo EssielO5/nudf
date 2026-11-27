@@ -110,6 +110,19 @@ enum PhotoKind: string
         );
     }
 
+    /**
+     * Collections de préparation, jamais servies publiquement.
+     *
+     * @return list<string>
+     */
+    public static function stagingCollections(): array
+    {
+        return array_map(
+            static fn (self $kind): string => $kind->stagingCollection(),
+            self::cases(),
+        );
+    }
+
     public static function fromCollection(string $collection): ?self
     {
         foreach (self::cases() as $kind) {

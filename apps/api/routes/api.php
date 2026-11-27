@@ -60,7 +60,7 @@ Route::prefix('v1')->group(function (): void {
             'media' => '[0-9a-fA-F\-]{36}',
             'filename' => '[A-Za-z0-9._-]{1,140}',
         ])
-        ->middleware('throttle:public-reads')
+        ->middleware('throttle:public-media')
         ->name('api.v1.media.show');
 });
 
@@ -140,12 +140,16 @@ Route::prefix('v1/restaurant')
         // Photos de la fiche (ticket #63). Le POST remplace la photo unique :
         // l'ancien média et son fichier sont supprimés par la médiathèque.
         Route::post('profile/cover', [RestaurantProfileController::class, 'uploadCover'])
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.profile.cover.store');
         Route::delete('profile/cover', [RestaurantProfileController::class, 'deleteCover'])
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.profile.cover.destroy');
         Route::post('profile/logo', [RestaurantProfileController::class, 'uploadLogo'])
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.profile.logo.store');
         Route::delete('profile/logo', [RestaurantProfileController::class, 'deleteLogo'])
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.profile.logo.destroy');
 
         // Menu complet (ticket #62) : même invariant, aucune route ne porte
@@ -186,9 +190,11 @@ Route::prefix('v1/restaurant')
 
         Route::post('dishes/{dish}/image', [RestaurantDishController::class, 'uploadImage'])
             ->whereNumber('dish')
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.dishes.image.store');
         Route::delete('dishes/{dish}/image', [RestaurantDishController::class, 'deleteImage'])
             ->whereNumber('dish')
+            ->middleware('throttle:uploads')
             ->name('api.v1.restaurant.dishes.image.destroy');
 
         Route::get('menu', [RestaurantMenuController::class, 'show'])

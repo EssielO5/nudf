@@ -12,9 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
  * Cache HTTP des réponses API (#54).
  *
  * Seules les lectures publiques sans donnée personnelle ni effet de bord sont
- * stockables : la liste et le menu. La fiche met à jour `views_count`, le lien
- * magique est un secret porteur et les statistiques sont privées : tout le
- * reste sort en `no-store, private`, y compris les erreurs.
+ * stockables : la liste, le menu et les photos signées. La fiche met à jour
+ * `views_count`, le lien magique est un secret porteur et les statistiques
+ * sont privées : tout le reste sort en `no-store, private`, y compris les
+ * erreurs.
  *
  * Une réponse qui porte un utilisateur authentifié, un en-tête
  * `Authorization`, un cookie de requête ou de réponse, une géolocalisation
@@ -32,8 +33,13 @@ final class ApiCacheControl
 
     public const PRIVATE_CACHE = 'no-store, private';
 
-    /** Une photo signée ne change jamais : remplacer crée une nouvelle URL. */
-    public const PUBLIC_MEDIA_CACHE = 'immutable, max-age=31536000, public';
+    /**
+     * Une photo signée change de contenu au remplacement, et sa suppression
+     * doit devenir opposable aux caches. Un TTL d'une heure avec revalidation
+     * garde le bénéfice du cache sans immobiliser une photo supprimée pendant
+     * un an.
+     */
+    public const PUBLIC_MEDIA_CACHE = 'max-age=3600, must-revalidate, public';
 
     public const MEDIA_ROUTE = 'api.v1.media.show';
 

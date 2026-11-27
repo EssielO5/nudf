@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Support\Media;
 
 use App\Audit\AuditRecorder;
+use App\Models\Dish;
+use App\Models\Restaurant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
@@ -39,67 +42,88 @@ final class PhotoManager
             throw new \InvalidArgumentException('Le modèle doit gérer des médias.');
         }
 
-        $previous = $model->getFirstMedia($kind->collection());
-        $previousPayload = $previous === null ? null : $this->payload($previous);
+        $restaurant = $this->restaurantFor($model);
         $processed = $this->sanitizer->sanitize($file, $kind);
-        $staging = null;
 
         try {
-            $staging = $model->addMedia($processed->path)
-                ->usingName($processed->name)
-                ->usingFileName($processed->fileName)
-                ->withCustomProperties([
-                    'width' => $processed->width,
-                    'height' => $processed->height,
-                ])
-                ->toMediaCollection($kind->stagingCollection());
+            return DB::transaction(function () use ($model, $restaurant, $processed, $kind): Media {
+                // Un seul verrou par fiche sérialise les remplacements de la
+                // couverture, du logo et des plats : sans lui, deux uploads
+                // concurrents peuvent supprimer le staging de l'autre.
+                $locked = Restaurant::query()
+                    ->whereKey($restaurant->getKey())
+                    ->lockForUpdate()
+                    ->first();
 
-            $staging->collection_name = $kind->collection();
-            $staging->save();
-        } catch (Throwable $exception) {
-            $staging?->delete();
-            report($exception);
+                if (! $locked instanceof Restaurant) {
+                    throw ImageRejected::storageFailed();
+                }
 
-            throw ImageRejected::storageFailed();
+                $target = $model instanceof Restaurant ? $locked : $model;
+                $previous = $target->getFirstMedia($kind->collection());
+                $previousPayload = $previous === null ? null : $this->payload($previous);
+
+                $this->assertQuota($locked, $previous, $processed);
+
+                $staging = null;
+
+                try {
+                    $staging = $target->addMedia($processed->path)
+                        ->usingName($processed->name)
+                        ->usingFileName($processed->fileName)
+                        ->withCustomProperties([
+                            'width' => $processed->width,
+                            'height' => $processed->height,
+                        ])
+                        ->toMediaCollection($kind->stagingCollection());
+
+                    $staging->collection_name = $kind->collection();
+                    $staging->save();
+                } catch (Throwable $exception) {
+                    $this->deleteMediaQuietly($staging);
+                    report($exception);
+
+                    throw ImageRejected::storageFailed();
+                }
+
+                if (! $staging instanceof Media) {
+                    throw ImageRejected::storageFailed();
+                }
+
+                try {
+                    $target->forceFill([$kind->column() => MediaUrl::relative($staging)])->save();
+                } catch (Throwable $exception) {
+                    // La colonne publique n'a pas bougé : le nouveau média est
+                    // retiré et l'ancien fichier reste servi par son URL.
+                    $this->deleteMediaQuietly($staging);
+                    report($exception);
+
+                    throw ImageRejected::storageFailed();
+                }
+
+                if ($previous !== null && $previous->getKey() !== $staging->getKey()) {
+                    try {
+                        $previous->delete();
+                    } catch (Throwable $exception) {
+                        // La colonne pointe déjà sur le nouveau média : l'ancienne
+                        // URL sera refusée par le contrôle de colonne même si le
+                        // nettoyage du fichier a échoué.
+                        report($exception);
+                    }
+                }
+
+                $this->audit->record(
+                    $kind->uploadedEvent(),
+                    $target,
+                    $previousPayload,
+                    $this->payload($staging),
+                );
+
+                return $staging;
+            });
         } finally {
             @unlink($processed->path);
         }
-
-        if (! $staging instanceof Media) {
-            throw ImageRejected::storageFailed();
-        }
-
-        try {
-            $model->forceFill([$kind->column() => MediaUrl::relative($staging)])->save();
-        } catch (Throwable $exception) {
-            // La colonne publique n'a pas bougé : le nouveau média est retiré
-            // et l'ancien fichier reste servi par son ancienne URL.
-            $staging->delete();
-            report($exception);
-
-            throw ImageRejected::storageFailed();
-        }
-
-        if ($previous !== null && $previous->getKey() !== $staging->getKey()) {
-            try {
-                $previous->delete();
-            } catch (Throwable $exception) {
-                // La colonne pointe déjà sur le nouveau média : l'ancienne
-                // URL sera refusée par le contrôle de colonne même si le
-                // nettoyage du fichier a échoué. On ne fait pas échouer une
-                // mise à jour réussie pour un ménage raté.
-                report($exception);
-            }
-        }
-
-        $this->audit->record(
-            $kind->uploadedEvent(),
-            $model,
-            $previousPayload,
-            $this->payload($staging),
-        );
-
-        return $staging;
     }
 
     public function remove(Model $model, PhotoKind $kind): void
@@ -108,29 +132,115 @@ final class PhotoManager
             throw new \InvalidArgumentException('Le modèle doit gérer des médias.');
         }
 
-        $media = $model->getFirstMedia($kind->collection());
+        $restaurant = $this->restaurantFor($model);
 
-        if ($media === null) {
-            if ($model->getAttribute($kind->column()) !== null) {
-                $model->forceFill([$kind->column() => null])->save();
+        DB::transaction(function () use ($model, $restaurant, $kind): void {
+            $locked = Restaurant::query()
+                ->whereKey($restaurant->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked instanceof Restaurant) {
+                throw ImageRejected::storageFailed();
             }
 
+            $target = $model instanceof Restaurant ? $locked : $model;
+            $media = $target->getFirstMedia($kind->collection());
+
+            if ($media === null) {
+                if ($target->getAttribute($kind->column()) !== null) {
+                    $target->forceFill([$kind->column() => null])->save();
+                }
+
+                // Nettoie aussi un staging laissé par un crash antérieur.
+                $target->clearMediaCollection($kind->stagingCollection());
+
+                return;
+            }
+
+            $payload = $this->payload($media);
+
+            // La colonne est coupée avant le fichier : si la suppression du
+            // disque échoue, aucune URL publique ne pointe vers un fichier
+            // manquant.
+            $target->forceFill([$kind->column() => null])->save();
+            $target->clearMediaCollection($kind->collection());
+            $target->clearMediaCollection($kind->stagingCollection());
+
+            $this->audit->record(
+                $kind->deletedEvent(),
+                $target,
+                $payload,
+                null,
+            );
+        });
+    }
+
+    private function restaurantFor(Model $model): Restaurant
+    {
+        if ($model instanceof Restaurant) {
+            return $model;
+        }
+
+        if ($model instanceof Dish && $model->restaurant instanceof Restaurant) {
+            return $model->restaurant;
+        }
+
+        throw new \InvalidArgumentException('Le modèle doit appartenir à un restaurant.');
+    }
+
+    /**
+     * Vérifie le quota de la fiche sous le verrou de la transaction.
+     */
+    private function assertQuota(
+        Restaurant $restaurant,
+        ?Media $previous,
+        ProcessedImage $processed,
+    ): void {
+        $max = (int) config('media.max_bytes_per_restaurant', 0);
+
+        if ($max <= 0) {
             return;
         }
 
-        $payload = $this->payload($media);
+        $current = $this->currentBytes($restaurant);
+        $previousBytes = $previous?->size ?? 0;
 
-        // La colonne est coupée avant le fichier : si la suppression du disque
-        // échoue, aucune URL publique ne pointe vers un fichier manquant.
-        $model->forceFill([$kind->column() => null])->save();
-        $model->clearMediaCollection($kind->collection());
+        if (($current - $previousBytes + $processed->size) > $max) {
+            throw ImageRejected::quotaExceeded($max);
+        }
+    }
 
-        $this->audit->record(
-            $kind->deletedEvent(),
-            $model,
-            $payload,
-            null,
-        );
+    private function currentBytes(Restaurant $restaurant): int
+    {
+        $restaurantMorph = (new Restaurant)->getMorphClass();
+        $dishMorph = (new Dish)->getMorphClass();
+
+        return (int) Media::query()
+            ->whereIn('collection_name', PhotoKind::publicCollections())
+            ->where(function ($query) use ($restaurant, $restaurantMorph, $dishMorph): void {
+                $query->where(function ($query) use ($restaurant, $restaurantMorph): void {
+                    $query->where('model_type', $restaurantMorph)
+                        ->where('model_id', $restaurant->getKey());
+                })->orWhere(function ($query) use ($restaurant, $dishMorph): void {
+                    $query->where('model_type', $dishMorph)
+                        ->whereIn('model_id', $restaurant->dishes()->withTrashed()->select('id'));
+                });
+            })
+            ->sum('size');
+    }
+
+    private function deleteMediaQuietly(?Media $media): void
+    {
+        if ($media === null) {
+            return;
+        }
+
+        try {
+            $media->delete();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**
