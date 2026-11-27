@@ -296,10 +296,26 @@ class AnalyticsEventsTest extends TestCase
 
         // Le contrat exact ne laisse aucune place a un champ PII additionnel.
         $this->assertSame(
-            ['restaurant', 'period', 'from', 'to', 'currency', 'totals', 'daily'],
+            ['restaurant', 'period', 'from', 'to', 'currency', 'plan', 'totals', 'daily'],
             array_keys($payload),
         );
-        $this->assertSame(['id', 'name', 'slug'], array_keys($payload['restaurant']));
+        $this->assertSame(
+            [
+                'id',
+                'name',
+                'slug',
+                'onboarding_status',
+                'is_active',
+                'is_public',
+                'menu_updated_at',
+                'freshness_days',
+            ],
+            array_keys($payload['restaurant']),
+        );
+        $this->assertSame(
+            ['code', 'is_free', 'price', 'currency', 'billing'],
+            array_keys($payload['plan']),
+        );
         $this->assertSame(['views', 'clicks', 'orders', 'revenue'], array_keys($payload['totals']));
         $this->assertSame(
             ['date', 'views', 'clicks', 'orders', 'revenue'],
@@ -319,6 +335,11 @@ class AnalyticsEventsTest extends TestCase
             'client_id',
             'user_id',
             'customer_id',
+            'owner',
+            'owner_id',
+            'payment_id',
+            'card_number',
+            'billing_address',
         ]);
 
         $this->assertDoesNotMatchRegularExpression(

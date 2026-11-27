@@ -457,8 +457,9 @@ export type RestaurateurDishResponse = z.infer<
 >;
 
 /**
- * Statistiques privées du restaurateur (#48). Montants en centimes XOF.
- * Le contrat est aligné sur `GET /api/v1/restaurant/dashboard/stats`.
+ * Statistiques privées du restaurateur (#48, tableau de bord #64).
+ * Montants en centimes XOF. Le contrat est aligné sur
+ * `GET /api/v1/restaurant/dashboard/stats`.
  */
 export const RestaurantDailyStatSchema = z.object({
   date: z.string(),
@@ -469,16 +470,36 @@ export const RestaurantDailyStatSchema = z.object({
 });
 export type RestaurantDailyStat = z.infer<typeof RestaurantDailyStatSchema>;
 
+/**
+ * Plan du pilote affiché dans le tableau de bord. La liste des codes est
+ * fermée : aucune offre payante ne peut apparaître tant qu'elle n'est pas
+ * décidée. `billing: "none"` interdit toute facturation dans ce contrat.
+ */
+export const RestaurantStatsPlanSchema = z.object({
+  code: z.enum(["free"]),
+  is_free: z.literal(true),
+  price: z.literal(0),
+  currency: z.literal("XOF"),
+  billing: z.literal("none"),
+});
+export type RestaurantStatsPlan = z.infer<typeof RestaurantStatsPlanSchema>;
+
 export const RestaurantStatsResponseSchema = z.object({
   restaurant: z.object({
     id: z.number(),
     name: z.string(),
     slug: z.string(),
+    onboarding_status: RestaurantOnboardingStatusSchema,
+    is_active: z.boolean(),
+    is_public: z.boolean(),
+    menu_updated_at: z.string().nullable(),
+    freshness_days: z.number().int().nonnegative().nullable(),
   }),
   period: z.enum(["today", "7d", "30d"]),
   from: z.string(),
   to: z.string(),
   currency: z.literal("XOF"),
+  plan: RestaurantStatsPlanSchema,
   totals: z.object({
     views: z.number().int().nonnegative(),
     clicks: z.number().int().nonnegative(),

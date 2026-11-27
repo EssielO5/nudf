@@ -257,6 +257,105 @@ class RestaurantStatsEndpointTest extends TestCase
             ->assertJsonPath('daily.6.revenue', 2500);
     }
 
+    public function test_dashboard_adds_restaurant_status_and_menu_freshness(): void
+    {
+        Carbon::setTestNow('2026-11-26 10:00:00');
+
+        $verifiedAt = Carbon::parse('2026-11-24 09:00:00');
+
+        $this->restaurant->forceFill([
+            'onboarding_status' => 'approved',
+            'is_active' => true,
+            'menu_updated_at' => $verifiedAt,
+        ])->save();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats?period=today')
+            ->assertOk()
+            ->assertJsonPath('restaurant.onboarding_status', 'approved')
+            ->assertJsonPath('restaurant.is_active', true)
+            ->assertJsonPath('restaurant.is_public', true)
+            ->assertJsonPath('restaurant.menu_updated_at', $verifiedAt->toISOString())
+            ->assertJsonPath('restaurant.freshness_days', 2);
+    }
+
+    public function test_dashboard_exposes_a_pending_restaurant_as_private(): void
+    {
+        $this->restaurant->forceFill([
+            'onboarding_status' => 'pending',
+            'is_active' => true,
+        ])->save();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('restaurant.onboarding_status', 'pending')
+            ->assertJsonPath('restaurant.is_active', true)
+            ->assertJsonPath('restaurant.is_public', false)
+            ->assertJsonPath('restaurant.menu_updated_at', null)
+            ->assertJsonPath('restaurant.freshness_days', null);
+    }
+
+    public function test_dashboard_reports_the_free_pilot_plan_without_billing(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('plan.code', 'free')
+            ->assertJsonPath('plan.is_free', true)
+            ->assertJsonPath('plan.price', 0)
+            ->assertJsonPath('plan.currency', 'XOF')
+            ->assertJsonPath('plan.billing', 'none')
+            ->assertJsonMissingPath('plan.payment_id')
+            ->assertJsonMissingPath('plan.ends_at');
+
+        $this->assertSame(
+            ['code', 'is_free', 'price', 'currency', 'billing'],
+            array_keys((array) $response->json('plan')),
+        );
+    }
+
+    public function test_dashboard_never_exposes_owner_identity(): void
+    {
+        $this->owner->forceFill([
+            'name' => 'Proprietaire Secret',
+            'email' => 'proprietaire.secret@example.test',
+            'phone' => '+22900000000',
+        ])->save();
+
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonMissingPath('restaurant.owner')
+            ->assertJsonMissingPath('restaurant.owner_id')
+            ->assertJsonMissingPath('restaurant.email')
+            ->assertJsonMissingPath('restaurant.phone');
+
+        $content = (string) $response->getContent();
+
+        $this->assertStringNotContainsString('Proprietaire Secret', $content);
+        $this->assertStringNotContainsString('proprietaire.secret@example.test', $content);
+        $this->assertStringNotContainsString('+22900000000', $content);
+    }
+
+    public function test_dashboard_without_activity_returns_zero_totals(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('totals.views', 0)
+            ->assertJsonPath('totals.clicks', 0)
+            ->assertJsonPath('totals.orders', 0)
+            ->assertJsonPath('totals.revenue', 0)
+            ->assertJsonCount(7, 'daily')
+            ->assertJsonPath('plan.code', 'free');
+    }
+
     /**
      * Les statistiques sont privées : même servies à un utilisateur authentifié,
      * elles ne doivent jamais entrer dans un cache public (#54).

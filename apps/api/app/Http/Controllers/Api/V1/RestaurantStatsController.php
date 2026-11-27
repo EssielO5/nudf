@@ -24,6 +24,20 @@ class RestaurantStatsController extends Controller
 {
     use AbortsWithErrorCode;
 
+    /**
+     * Plan du pilote (ticket #64) : gratuit, sans facturation et sans donnée
+     * de paiement. Les offres payantes viendront avec la table `plans`.
+     *
+     * @var array{code: string, is_free: bool, price: int, currency: string, billing: string}
+     */
+    private const PILOT_PLAN = [
+        'code' => 'free',
+        'is_free' => true,
+        'price' => 0,
+        'currency' => 'XOF',
+        'billing' => 'none',
+    ];
+
     public function __invoke(RestaurantStatsRequest $request): JsonResponse
     {
         /** @var User $user */
@@ -75,11 +89,21 @@ class RestaurantStatsController extends Controller
                 'id' => $restaurant->id,
                 'name' => $restaurant->name,
                 'slug' => $restaurant->slug,
+                'onboarding_status' => $restaurant->onboarding_status?->value ?? 'pending',
+                'is_active' => (bool) $restaurant->is_active,
+                // Même règle que la fiche privée : le web n'a pas à recalculer
+                // la visibilité publique (ADR-027).
+                'is_public' => $restaurant->isPubliclyVisible(),
+                'menu_updated_at' => $restaurant->menu_updated_at?->toISOString(),
+                'freshness_days' => $restaurant->freshnessDays(),
             ],
             'period' => $request->period(),
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'currency' => 'XOF',
+            // Plan du pilote : gratuit et sans facturation. Aucun prix, moyen
+            // de paiement ou échéance n'entre dans cette réponse.
+            'plan' => self::PILOT_PLAN,
             'totals' => $totals,
             'daily' => $daily,
         ]);

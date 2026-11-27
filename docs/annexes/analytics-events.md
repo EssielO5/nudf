@@ -86,6 +86,12 @@ passé en `?restaurant=`. La Policy `RestaurantPolicy::viewStats` exige le rôle
 statistiques d'un autre. Une fiche désactivée répond 404 et un compte sans
 restaurant actif répond 403.
 
+Depuis le tableau de bord (#64), la réponse porte aussi le statut
+d'onboarding, la visibilité publique, la date de vérification du menu, son
+âge en jours et le plan `free` du pilote (`price: 0`, `billing: "none"`). Ces
+champs viennent de la fiche et d'aucune donnée de paiement : l'agrégat ne
+contient aucune PII.
+
 ## 5. Vie privée et rétention
 
 Les événements ne contiennent aucune PII : ils ne nécessitent pas de purge

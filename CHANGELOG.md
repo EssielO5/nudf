@@ -15,6 +15,38 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Tableau de bord et statistiques (#64)
+
+### Ajouté
+- Tableau de bord du restaurateur connecté sur `/restaurateur` : état de la
+  fiche et visibilité publique, fraîcheur du menu avec dernier jour de
+  vérification, quatre agrégats (vues, clics, commandes, revenus), plan `free`
+  du pilote sans facturation et actions rapides (vérifier le menu, modifier la
+  fiche, gérer le menu).
+- `GET /api/v1/restaurant/dashboard/stats` enrichi avec
+  `onboarding_status`, `is_active`, `is_public`, `menu_updated_at`,
+  `freshness_days` et `plan { code: "free", is_free: true, price: 0,
+  currency: "XOF", billing: "none" }`.
+- Vérification du menu depuis le tableau de bord par la session restaurateur,
+  sans lien magique ; le lien signé existant reste inchangé.
+- États de chargement et d'erreur dédiés, état vide des statistiques, mise en
+  page responsive et focus clavier visible.
+- Contrats Zod partagés des statistiques enrichies et du plan du pilote.
+- Tests Feature : champs de fiche et de fraîcheur, plan gratuit sans
+  facturation, PII absente, totaux à zéro, isolation et 401/403 déjà couverts.
+- Test E2E : connexion, tableau de bord, état vide, actions rapides,
+  vérification du menu, rechargement, clavier et contraste AA.
+
+### Sécurité
+- Aucune nouvelle table ni donnée de paiement, de carte ou d'abonnement
+  sensible dans la réponse ; le plan est un contrat fermé (`free`, prix 0,
+  facturation `none`).
+- Les agrégats restent sans PII et isolés par `RestaurantPolicy::viewStats` ;
+  un client, un admin ou un autre restaurateur ne lit rien.
+- Aucune lecture de statistiques n'est journalisée dans l'audit : lecture
+  privée de ses propres agrégats, sans mutation ni accès admin. Les mutations
+  (vérification du menu) restent auditées.
+
 ## [Non publié] : Menu complet du restaurateur (#62)
 
 ### Ajouté

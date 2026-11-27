@@ -6,13 +6,15 @@ interface AuthShellProps {
   intro?: string;
   children: ReactNode;
   footer?: ReactNode;
+  width?: "narrow" | "wide";
 }
 
 /**
  * Cadre commun des écrans d'authentification (ticket #59).
  *
  * Carte sable, bord net et accent hibiscus : la direction MAQUIS reste
- * reconnaissable, sans surcharger un formulaire mobile.
+ * reconnaissable, sans surcharger un formulaire mobile. `wide` laisse le
+ * tableau de bord respirer sans élargir les formulaires d'authentification.
  */
 export function AuthShell({
   eyebrow,
@@ -20,10 +22,15 @@ export function AuthShell({
   intro,
   children,
   footer,
+  width = "narrow",
 }: AuthShellProps): React.JSX.Element {
+  const widthClass = width === "wide" ? "max-w-4xl" : "max-w-md";
+
   return (
     <main className="container flex min-h-[calc(100vh-9rem)] items-center justify-center py-8 md:py-14">
-      <section className="w-full max-w-md border border-border bg-card p-5 shadow-[6px_6px_0_0_hsl(var(--primary))] sm:p-8">
+      <section
+        className={`w-full ${widthClass} border border-border bg-card p-5 shadow-[6px_6px_0_0_hsl(var(--primary))] sm:p-8`}
+      >
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-secondary">
           {eyebrow}
         </p>
