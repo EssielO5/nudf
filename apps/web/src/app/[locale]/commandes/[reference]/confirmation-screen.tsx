@@ -72,7 +72,9 @@ export function ConfirmationScreen({
             {t("confirmation_title")}
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {t("confirmation_intro", { name: order.customer_name })}
+            {t("confirmation_intro", {
+              name: order.customer_name ?? t("contact"),
+            })}
           </p>
         </div>
       </div>

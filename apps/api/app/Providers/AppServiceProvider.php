@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Observers\OrderAuditObserver;
+use App\Observers\OrderNotificationObserver;
 use App\Observers\OrderObserver;
 use App\Observers\RestaurantAuditObserver;
 use App\RateLimiting\SsrServiceKey;
@@ -46,6 +47,11 @@ class AppServiceProvider extends ServiceProvider
         // Journal d'analyse (ticket #48) : le cycle de vie de la commande est
         // observé au niveau modèle, sans dépendre d'un endpoint particulier.
         Order::observe(OrderObserver::class);
+
+        // Emails du cycle de commande (ticket #73) : nouvelle commande au
+        // restaurant, changements de statut au client lié à un compte. L'envoi
+        // est différé après le commit par l'observateur.
+        Order::observe(OrderNotificationObserver::class);
     }
 
     /**
@@ -188,6 +194,33 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('order-track-ip:'.$request->ip()),
                 Limit::perMinute(10)->by('order-track-ref:'.$request->ip().':'.$reference),
             ];
+        });
+
+        // Annulation invitée (ticket #73) : même preuve que le suivi, mais une
+        // écriture. Le budget reste par IP et par référence pour freiner les
+        // essais répétés sans ouvrir un levier d'énumération.
+        RateLimiter::for('order-cancel', function (Request $request) {
+            $reference = $request->input('reference');
+            $reference = is_string($reference) ? substr($reference, 0, 40) : '';
+            $reference = strtoupper(trim($reference));
+
+            return [
+                Limit::perMinute(10)->by('order-cancel-ip:'.$request->ip()),
+                Limit::perMinute(10)->by('order-cancel-ref:'.$request->ip().':'.$reference),
+            ];
+        });
+
+        // Cycle de commande restaurateur (ticket #73) : les lectures de la
+        // liste et du détail ont un budget plus large que les actions, qui
+        // engagent un changement d'état réel.
+        RateLimiter::for('restaurant-orders', function (Request $request) {
+            return Limit::perMinute(60)
+                ->by('restaurant-orders:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('order-actions', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by('order-actions:'.(optional($request->user())->id ?: $request->ip()));
         });
 
         RateLimiter::for('magic-link-writes', function (Request $request) {

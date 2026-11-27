@@ -152,6 +152,15 @@ final class OrderPlacer
                             ]);
                         }
 
+                        $order->statusEvents()->create([
+                            'action' => 'created',
+                            'from_status' => null,
+                            'to_status' => 'pending',
+                            'actor_type' => 'client',
+                            'actor_id' => $client?->getKey(),
+                            'reason' => null,
+                        ]);
+
                         return $order;
                     }),
                     'replayed' => false,
@@ -188,7 +197,7 @@ final class OrderPlacer
             ->whereNull('client_id')
             ->where('reference', Str::upper(trim($reference)))
             ->where('delivery_phone', PhoneNumber::normalize($phone))
-            ->with(['restaurant', 'items'])
+            ->with(['restaurant', 'items', 'statusEvents'])
             ->first();
     }
 
@@ -330,7 +339,7 @@ final class OrderPlacer
             );
         }
 
-        $order->load(['restaurant', 'items']);
+        $order->load(['restaurant', 'items', 'statusEvents']);
 
         return ['order' => $order, 'replayed' => true];
     }

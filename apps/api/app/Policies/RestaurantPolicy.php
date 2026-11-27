@@ -62,6 +62,14 @@ final class RestaurantPolicy
     }
 
     /**
+     * Liste et traitement des commandes du restaurant (ticket #73).
+     */
+    public function viewOrders(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
      * Vérification explicite du menu du jour (ticket #62, ADR-010).
      */
     public function verifyMenu(User $user, Restaurant $restaurant): bool

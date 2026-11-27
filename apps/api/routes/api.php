@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantDishController;
 use App\Http\Controllers\Api\V1\RestaurantMenuController;
 use App\Http\Controllers\Api\V1\RestaurantOnboardingController;
+use App\Http\Controllers\Api\V1\RestaurantOrderController;
 use App\Http\Controllers\Api\V1\RestaurantProfileController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
@@ -74,6 +75,9 @@ Route::prefix('v1')->group(function (): void {
     Route::post('orders/track', [OrderController::class, 'track'])
         ->middleware([RequireJson::class, 'throttle:order-track'])
         ->name('api.v1.orders.track');
+    Route::post('orders/cancel', [OrderController::class, 'cancel'])
+        ->middleware([RequireJson::class, 'throttle:order-cancel'])
+        ->name('api.v1.orders.cancel');
 });
 
 // Comptes et sessions (ticket #59, ADR-018 et ADR-026).
@@ -213,6 +217,34 @@ Route::prefix('v1/restaurant')
             ->name('api.v1.restaurant.menu.show');
         Route::post('menu/verify', [RestaurantMenuController::class, 'verify'])
             ->name('api.v1.restaurant.menu.verify');
+
+        // Cycle de commande (ticket #73, ADR-028) : liste, détail et actions
+        // du restaurant connecté. Le périmètre est la fiche du compte, donc
+        // aucune commande d'un autre restaurant n'est atteignable. Les
+        // lectures et les actions ont des budgets séparés.
+        Route::get('orders', [RestaurantOrderController::class, 'index'])
+            ->middleware('throttle:restaurant-orders')
+            ->name('api.v1.restaurant.orders.index');
+        Route::get('orders/{order}', [RestaurantOrderController::class, 'show'])
+            ->whereNumber('order')
+            ->middleware('throttle:restaurant-orders')
+            ->name('api.v1.restaurant.orders.show');
+        Route::post('orders/{order}/accept', [RestaurantOrderController::class, 'accept'])
+            ->whereNumber('order')
+            ->middleware('throttle:order-actions')
+            ->name('api.v1.restaurant.orders.accept');
+        Route::post('orders/{order}/reject', [RestaurantOrderController::class, 'reject'])
+            ->whereNumber('order')
+            ->middleware('throttle:order-actions')
+            ->name('api.v1.restaurant.orders.reject');
+        Route::post('orders/{order}/transition', [RestaurantOrderController::class, 'transition'])
+            ->whereNumber('order')
+            ->middleware('throttle:order-actions')
+            ->name('api.v1.restaurant.orders.transition');
+        Route::post('orders/{order}/cancel', [RestaurantOrderController::class, 'cancel'])
+            ->whereNumber('order')
+            ->middleware('throttle:order-actions')
+            ->name('api.v1.restaurant.orders.cancel');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle

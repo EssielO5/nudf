@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { RefreshCw, Search, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { Order } from "@nudf/shared-types";
@@ -9,16 +9,20 @@ import { AuthField } from "@/components/auth/auth-field";
 import { OrderSummary } from "@/components/orders/order-summary";
 import { ApiClientError } from "@/lib/api-error";
 import {
+  cancelOrder,
   normalizePhoneInput,
   orderErrorMessage,
   trackOrder,
 } from "@/lib/order-client";
 
 /**
- * Recherche d'une commande invitée par référence et téléphone (ticket #72).
+ * Recherche d'une commande invitée par référence et téléphone (tickets #72
+ * et #73).
  *
  * Le téléphone voyage dans le corps JSON, jamais dans l'URL. Un couple
- * inconnu reçoit le même message : aucune énumération de références.
+ * inconnu reçoit le même message : aucune énumération de références. Après
+ * le suivi, le client peut rafraîchir le statut et annuler tant que le
+ * restaurant n'a pas accepté.
  */
 export function OrderLookup({
   locale,
@@ -30,8 +34,14 @@ export function OrderLookup({
   const t = useTranslations("Order");
   const [reference, setReference] = useState(initialReference);
   const [phone, setPhone] = useState("");
+  const [trackedPhone, setTrackedPhone] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
   const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    "track" | "refresh" | "cancel" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
 
   async function handleSubmit(
@@ -44,15 +54,20 @@ export function OrderLookup({
     }
 
     setPending(true);
+    setPendingAction("track");
     setError(null);
+    setNotice(null);
+
+    const normalizedPhone = normalizePhoneInput(phone);
 
     try {
       setOrder(
         await trackOrder({
           reference: reference.trim(),
-          phone: normalizePhoneInput(phone),
+          phone: normalizedPhone,
         }),
       );
+      setTrackedPhone(normalizedPhone);
     } catch (exception: unknown) {
       if (exception instanceof ApiClientError && exception.status === 404) {
         setError(t("track_not_found"));
@@ -61,14 +76,139 @@ export function OrderLookup({
       }
     } finally {
       setPending(false);
+      setPendingAction(null);
+    }
+  }
+
+  async function handleRefresh(): Promise<void> {
+    if (order === null || trackedPhone === null || pending) {
+      return;
+    }
+
+    setPending(true);
+    setPendingAction("refresh");
+    setError(null);
+    setNotice(null);
+
+    try {
+      setOrder(
+        await trackOrder({
+          reference: order.reference,
+          phone: trackedPhone,
+        }),
+      );
+      setNotice(t("refresh_success"));
+    } catch (exception: unknown) {
+      setError(orderErrorMessage(exception, t("track_error")));
+    } finally {
+      setPending(false);
+      setPendingAction(null);
+    }
+  }
+
+  async function handleCancel(): Promise<void> {
+    if (order === null || trackedPhone === null || pending) {
+      return;
+    }
+
+    setPending(true);
+    setPendingAction("cancel");
+    setError(null);
+    setNotice(null);
+
+    try {
+      const cancelled = await cancelOrder({
+        reference: order.reference,
+        phone: trackedPhone,
+        reason: cancelReason.trim() === "" ? null : cancelReason.trim(),
+      });
+      setOrder(cancelled);
+      setCancelReason("");
+      setNotice(t("cancel_success"));
+    } catch (exception: unknown) {
+      setError(orderErrorMessage(exception, t("cancel_error")));
+    } finally {
+      setPending(false);
+      setPendingAction(null);
     }
   }
 
   if (order !== null) {
     return (
       <div className="flex flex-col gap-6">
+        {notice === null ? null : (
+          <p
+            role="status"
+            data-testid="order-notice"
+            className="border border-primary/40 bg-primary/5 p-3 text-sm text-foreground"
+          >
+            {notice}
+          </p>
+        )}
+
+        {error === null ? null : (
+          <p
+            role="alert"
+            className="border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+
         <OrderSummary order={order} locale={locale} />
+
+        {order.status === "pending" ? (
+          <section
+            aria-labelledby="order-cancel-title"
+            className="border border-border bg-card p-5"
+          >
+            <h2
+              id="order-cancel-title"
+              className="font-display text-xl font-bold"
+            >
+              {t("cancel_title")}
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {t("cancel_hint")}
+            </p>
+            <label
+              htmlFor="order-cancel-reason"
+              className="mt-4 block text-sm font-semibold"
+            >
+              {t("cancel_reason_label")}
+            </label>
+            <textarea
+              id="order-cancel-reason"
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              maxLength={500}
+              rows={2}
+              className="mt-1 w-full border border-border bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            />
+            <button
+              type="button"
+              onClick={handleCancel}
+              disabled={pending}
+              className="mt-3 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+            >
+              <XCircle size={16} aria-hidden="true" />
+              {pendingAction === "cancel"
+                ? t("cancel_pending")
+                : t("cancel_submit")}
+            </button>
+          </section>
+        ) : null}
+
         <div className="flex flex-wrap gap-4">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={pending}
+            className="inline-flex min-h-11 items-center gap-2 border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            {pendingAction === "refresh" ? t("refresh_pending") : t("refresh")}
+          </button>
           <Link
             href={`/${locale}/restaurants`}
             className="inline-flex min-h-11 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -77,7 +217,11 @@ export function OrderLookup({
           </Link>
           <button
             type="button"
-            onClick={() => setOrder(null)}
+            onClick={() => {
+              setOrder(null);
+              setNotice(null);
+              setError(null);
+            }}
             className="inline-flex min-h-11 items-center border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {t("track_again")}

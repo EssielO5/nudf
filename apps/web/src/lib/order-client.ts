@@ -1,7 +1,9 @@
 import {
+  CancelGuestOrderPayloadSchema,
   OrderResponseSchema,
   PlaceOrderPayloadSchema,
   TrackOrderPayloadSchema,
+  type CancelGuestOrderPayload,
   type Order,
   type PlaceOrderPayload,
   type TrackOrderPayload,
@@ -47,6 +49,16 @@ export async function trackOrder(payload: TrackOrderPayload): Promise<Order> {
   const parsed = TrackOrderPayloadSchema.parse(payload);
 
   return OrderResponseSchema.parse(await postJson("/orders/track", parsed))
+    .order;
+}
+
+/** Annule une commande invitée avant l'acceptation du restaurant (#73). */
+export async function cancelOrder(
+  payload: CancelGuestOrderPayload,
+): Promise<Order> {
+  const parsed = CancelGuestOrderPayloadSchema.parse(payload);
+
+  return OrderResponseSchema.parse(await postJson("/orders/cancel", parsed))
     .order;
 }
 

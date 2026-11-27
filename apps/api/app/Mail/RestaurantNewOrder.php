@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mail;
+
+use App\Models\Order;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+
+/**
+ * Nouvelle commande reçue par le restaurant (ticket #73).
+ *
+ * Le restaurant doit pouvoir accepter sous 10 minutes : le message donne la
+ * référence, le client joignable, les lignes et le mode de remise. Toutes les
+ * valeurs saisies par le client sont échappées avant le rendu HTML.
+ */
+final class RestaurantNewOrder extends Mailable
+{
+    public function __construct(public readonly Order $order) {}
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(
+            subject: 'Nouvelle commande '.$this->order->reference,
+        );
+    }
+
+    public function content(): Content
+    {
+        $order = $this->order;
+        $restaurant = $order->restaurant;
+        $items = $order->items
+            ->map(static fn ($item): string => sprintf(
+                '<li>%d x %s : %s</li>',
+                (int) $item->quantity,
+                e((string) $item->dish_name),
+                number_format((int) $item->total_price, 0, ',', ' ').' XOF',
+            ))
+            ->implode('');
+
+        $fulfillment = $order->fulfillment_type === 'pickup'
+            ? 'Retrait sur place'
+            : 'Livraison restaurant';
+
+        $address = $order->delivery_address === null
+            ? ''
+            : '<p><strong>Adresse :</strong> '.e((string) $order->delivery_address).'</p>';
+
+        $notes = $order->delivery_notes === null
+            ? ''
+            : '<p><strong>Note :</strong> '.e((string) $order->delivery_notes).'</p>';
+
+        return new Content(htmlString: sprintf(
+            '<p>Bonjour %s,</p>'
+            .'<p>Une nouvelle commande attend votre réponse sous 10 minutes.</p>'
+            .'<p><strong>Référence :</strong> %s</p>'
+            .'<p><strong>Client :</strong> %s<br><strong>Téléphone :</strong> %s</p>'
+            .'<p><strong>Mode :</strong> %s</p>'
+            .'%s%s'
+            .'<ul>%s</ul>'
+            .'<p><strong>Total :</strong> %s</p>'
+            .'<p>Acceptez ou refusez la commande depuis votre espace Nùdutin.</p>',
+            e((string) $restaurant->name),
+            e((string) $order->reference),
+            e((string) ($order->customer_name ?? 'Client invité')),
+            e((string) ($order->delivery_phone ?? 'Téléphone indisponible')),
+            e($fulfillment),
+            $address,
+            $notes,
+            $items,
+            number_format((int) $order->total, 0, ',', ' ').' XOF',
+        ));
+    }
+}

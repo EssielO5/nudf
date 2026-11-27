@@ -192,6 +192,31 @@ export async function RestaurantDashboard({
         initialFreshnessDays={freshnessDays}
       />
 
+      <section
+        aria-labelledby="dashboard-orders-title"
+        className="border border-primary/40 bg-primary/5 p-4 sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2
+              id="dashboard-orders-title"
+              className="font-display text-2xl font-bold text-foreground"
+            >
+              {t("orders_dashboard_title")}
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {t("orders_dashboard_body")}
+            </p>
+          </div>
+          <Link
+            href={`/${locale}/restaurateur/commandes`}
+            className="inline-flex min-h-11 shrink-0 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            {t("orders_dashboard_link")}
+          </Link>
+        </div>
+      </section>
+
       {/* Suivi #70 : le plan doit venir de `stats.plan` dès qu'une offre
           payante existe, pas seulement des traductions. */}
       <section

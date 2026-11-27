@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PaginationMetaSchema } from "./restaurants";
 
 /**
  * Contrat des commandes invitées (ticket #72, ADR-028).
@@ -50,8 +51,25 @@ export const OrderRestaurantSchema = z.object({
 });
 export type OrderRestaurant = z.infer<typeof OrderRestaurantSchema>;
 
+/**
+ * Action métier d'une transition (ticket #73). Le statut stocké garde le
+ * mapping ADR-028 ; l'action distingue un refus d'une annulation client.
+ */
+export const OrderStatusActionSchema = z.enum([
+  "created",
+  "accepted",
+  "preparing",
+  "ready",
+  "completed",
+  "rejected",
+  "cancelled",
+  "expired",
+]);
+export type OrderStatusAction = z.infer<typeof OrderStatusActionSchema>;
+
 export const OrderTimelineEntrySchema = z.object({
   status: OrderStatusSchema,
+  action: OrderStatusActionSchema.optional(),
   at: z.string(),
 });
 export type OrderTimelineEntry = z.infer<typeof OrderTimelineEntrySchema>;
@@ -63,11 +81,13 @@ export const OrderSchema = z.object({
   payment_method: z.string(),
   payment_status: z.string(),
   is_guest: z.boolean(),
-  customer_name: z.string(),
+  /** Nul après anonymisation au-delà de la rétention (ADR-028). */
+  customer_name: z.string().nullable(),
   /** Numéro masqué : la saisie locale reste la seule forme complète. */
-  customer_phone: z.string(),
+  customer_phone: z.string().nullable(),
   delivery_address: z.string().nullable(),
   delivery_notes: z.string().nullable(),
+  cancellation_reason: z.string().nullable(),
   subtotal: z.number().int().nonnegative(),
   delivery_fee: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
@@ -161,3 +181,65 @@ export const TrackOrderPayloadSchema = z
   })
   .strict();
 export type TrackOrderPayload = z.infer<typeof TrackOrderPayloadSchema>;
+
+/**
+ * Annulation invitée avant acceptation (ticket #73). Le motif est facultatif
+ * côté client ; le serveur en pose un par défaut.
+ */
+export const CancelGuestOrderPayloadSchema = z
+  .object({
+    reference: z
+      .string()
+      .trim()
+      .min(6)
+      .max(40)
+      .regex(/^[A-Za-z0-9-]+$/),
+    phone: PhoneSchema,
+    reason: z.string().trim().min(3).max(500).nullable().optional(),
+  })
+  .strict();
+export type CancelGuestOrderPayload = z.infer<
+  typeof CancelGuestOrderPayloadSchema
+>;
+
+/**
+ * Commande vue par son restaurant (ticket #73). L'identifiant interne et le
+ * téléphone complet ne sortent jamais d'une route privée.
+ */
+export const RestaurantOrderSchema = OrderSchema.extend({
+  id: z.number().int().positive(),
+  customer_phone: z.string().nullable(),
+  updated_at: z.string().nullable(),
+});
+export type RestaurantOrder = z.infer<typeof RestaurantOrderSchema>;
+
+export const RestaurantOrderResponseSchema = z.object({
+  order: RestaurantOrderSchema,
+});
+export type RestaurantOrderResponse = z.infer<
+  typeof RestaurantOrderResponseSchema
+>;
+
+export const RestaurantOrderListResponseSchema = z.object({
+  data: z.array(RestaurantOrderSchema),
+  meta: PaginationMetaSchema,
+});
+export type RestaurantOrderListResponse = z.infer<
+  typeof RestaurantOrderListResponseSchema
+>;
+
+export const RejectOrderPayloadSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type RejectOrderPayload = z.infer<typeof RejectOrderPayloadSchema>;
+
+export const TransitionOrderPayloadSchema = z
+  .object({
+    status: z.enum(["preparing", "ready", "delivered"]),
+  })
+  .strict();
+export type TransitionOrderPayload = z.infer<
+  typeof TransitionOrderPayloadSchema
+>;

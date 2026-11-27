@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  CancelGuestOrderPayloadSchema,
   OrderResponseSchema,
   PlaceOrderPayloadSchema,
+  RestaurantOrderSchema,
   TrackOrderPayloadSchema,
 } from "@nudf/shared-types";
 
@@ -24,6 +26,7 @@ const order = {
   customer_phone: "+229******89",
   delivery_address: "12 rue des Palmiers, Cotonou",
   delivery_notes: "Sans piment.",
+  cancellation_reason: null,
   subtotal: 500000,
   delivery_fee: 50000,
   total: 550000,
@@ -154,5 +157,56 @@ describe("contrat commande invitée", () => {
         phone: "+2290123456789",
       }),
     ).toThrow();
+  });
+
+  it("valide une annulation invitée et refuse les champs inconnus", () => {
+    expect(() =>
+      CancelGuestOrderPayloadSchema.parse({
+        reference: "NUD-20261127-ABCDEFGHIJ",
+        phone: "+2290123456789",
+        reason: "Je change d'avis.",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      CancelGuestOrderPayloadSchema.parse({
+        reference: "NUD-20261127-ABCDEFGHIJ",
+        phone: "+2290123456789",
+        status: "cancelled",
+      }),
+    ).toThrow();
+  });
+
+  it("distingue la commande restaurant par son identifiant interne", () => {
+    const parsed = RestaurantOrderSchema.parse({
+      ...order,
+      id: 42,
+      customer_phone: "+2290123456789",
+      updated_at: "2026-11-27T10:05:00.000Z",
+    });
+
+    expect(parsed.id).toBe(42);
+    expect(parsed.customer_phone).toBe("+2290123456789");
+  });
+
+  it("accepte un motif d'annulation affiché au client", () => {
+    const parsed = OrderResponseSchema.parse({
+      order: {
+        ...order,
+        status: "cancelled",
+        cancellation_reason: "Rupture de stock.",
+        timeline: [
+          { status: "pending", action: "created", at: "2026-11-27T10:00:00.000Z" },
+          {
+            status: "cancelled",
+            action: "rejected",
+            at: "2026-11-27T10:03:00.000Z",
+          },
+        ],
+      },
+    });
+
+    expect(parsed.order.cancellation_reason).toBe("Rupture de stock.");
+    expect(parsed.order.timeline[1]?.action).toBe("rejected");
   });
 });

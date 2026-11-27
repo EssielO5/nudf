@@ -42,3 +42,8 @@ Schedule::command('media:prune')->dailyAt('04:15')->withoutOverlapping();
 // La commande et ses montants restent la pièce comptable ; seuls nom,
 // téléphone, adresse et note sont effacés après la rétention.
 Schedule::command('orders:anonymize')->dailyAt('04:30')->withoutOverlapping();
+
+// Annulation des commandes sans réponse restaurant (ticket #73, ADR-028).
+// Le délai de 10 minutes est lu dans `orders.acceptance_timeout_minutes` ;
+// chaque ligne est verrouillée pour ne pas courir avec une acceptation.
+Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();

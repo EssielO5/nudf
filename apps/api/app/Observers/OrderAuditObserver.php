@@ -26,10 +26,22 @@ final class OrderAuditObserver
     public function updated(Order $order): void
     {
         if ($order->wasChanged('status')) {
+            $to = (string) $order->status;
+            $context = [];
+
+            // Le motif peut contenir des données personnelles : l'audit garde
+            // seulement sa présence et sa longueur (même règle que
+            // l'onboarding, revue sécurité #73).
+            if ($to === 'cancelled' && $order->cancellation_reason !== null) {
+                $context['reason_present'] = true;
+                $context['reason_length'] = mb_strlen((string) $order->cancellation_reason);
+            }
+
             $this->audit->orderStatusChanged(
                 $order,
                 (string) $order->getOriginal('status'),
-                (string) $order->status,
+                $to,
+                $context,
             );
         }
 

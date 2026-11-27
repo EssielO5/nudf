@@ -17,4 +17,18 @@ return [
 
     'guest_pii_retention_days' => (int) env('ORDERS_GUEST_PII_RETENTION_DAYS', 365),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Délai d'acceptation restaurant
+    |--------------------------------------------------------------------------
+    |
+    | Une commande cash reste en attente d'acceptation pendant ce délai
+    | (10 minutes par défaut, ticket #73). Passé ce délai, `orders:expire`
+    | l'annule et le client est informé. Le paiement en ligne du lot 5
+    | réutilisera la même règle avant remboursement éventuel.
+    |
+    */
+
+    'acceptance_timeout_minutes' => (int) env('ORDERS_ACCEPTANCE_TIMEOUT_MINUTES', 10),
+
 ];

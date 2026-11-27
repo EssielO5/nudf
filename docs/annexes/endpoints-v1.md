@@ -132,7 +132,7 @@ absent ou email vide), aucun email n'est envoyé et la commande continue.
 
 ---
 
-## 2 bis. Commandes invitées (implémenté #72, ADR-028)
+## 2 bis. Commandes invitées (implémenté #72, cycle #73, ADR-028)
 
 Routes publiques stateless, sans session ni cookie, corps JSON obligatoire.
 Aucun compte n'est nécessaire. Le paiement en ligne n'est pas encore ouvert :
@@ -144,14 +144,23 @@ livraison.
 |---|---|---|---|---|
 | POST | `/api/v1/orders` | 🌐 | `{ restaurant_id, fulfillment_type: pickup\|restaurant_delivery, customer_name, customer_phone, delivery_address?, delivery_notes?, payment_method: cash, idempotency_key, items: [{ dish_id, quantity, unit_price? }] }` | `{ order }` (201 création, 200 rejeu de la même clé) ; `unit_price` est un prix attendu, jamais utilisé pour le calcul ; 404 `RESTAURANT_NOT_FOUND`, 403 `RESTAURANT_INACTIVE` ou `RESTAURANT_UNVERIFIED`, 404 `DISH_NOT_FOUND`, 422 `ORDER_RESTAURANT_MISMATCH`, 409 `DISH_UNAVAILABLE`, 409 `ORDER_DISH_PRICE_CHANGED`, 409 `ORDER_IDEMPOTENCY_CONFLICT`, 422 `PAYMENT_METHOD_UNAVAILABLE`, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 | POST | `/api/v1/orders/track` | 🌐 | `{ reference, phone }` | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une référence inconnue ou un téléphone différent, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/orders/cancel` | 🌐 | `{ reference, phone, reason? }` | `{ order }` ; annulation autorisée uniquement avant acceptation ; 404 `ORDER_NOT_FOUND` si le couple ne correspond pas, 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 
 `order` expose `reference`, `status`, `fulfillment_type`, `payment_method`,
 `payment_status`, `is_guest`, `customer_name`, `customer_phone` masqué,
-`delivery_address`, `delivery_notes`, `subtotal`, `delivery_fee`, `total`,
-`currency` (`XOF`), `restaurant` (`id`, `name`, `slug`, `phone`, `address`,
-`city`, `delivery_fee`), `items` (`dish_id`, `dish_name`, `quantity`,
-`unit_price`, `total_price`), `timeline` et `created_at`. Il ne porte aucun
-identifiant interne, aucune clé d'idempotence et aucun téléphone en clair.
+`delivery_address`, `delivery_notes`, `cancellation_reason`, `subtotal`,
+`delivery_fee`, `total`, `currency` (`XOF`), `restaurant` (`id`, `name`,
+`slug`, `phone`, `address`, `city`, `delivery_fee`), `items` (`dish_id`,
+`dish_name`, `quantity`, `unit_price`, `total_price`), `timeline` et
+`created_at`. Il ne porte aucun identifiant interne, aucune clé d'idempotence et
+aucun téléphone en clair. `customer_name` et `customer_phone` deviennent nuls
+après l'anonymisation au-delà de la rétention (ADR-028).
+
+`timeline` liste les transitions dans l'ordre, sous la forme
+`{ status, action, at }`. `action` distingue `created`, `accepted`,
+`preparing`, `ready`, `completed`, `rejected`, `cancelled` et `expired`, alors
+que `status` reste la valeur de l'ENUM historique. Le motif d'annulation est
+affiché dans `cancellation_reason`.
 
 Le serveur recalcule `subtotal` (prix du plat multiplié par la quantité),
 `delivery_fee` (frais du restaurant en livraison, 0 en retrait) et `total`.
@@ -269,13 +278,34 @@ L'objet `onboardingRestaurant` expose `id`, `name`, `slug`, `description`,
 `onboarding_reason`, `onboarding_reviewed_at`, `created_at` et `updated_at`.
 Il n'expose jamais l'identifiant du compte admin qui a tranché.
 
-### Commandes
+### Commandes (implémenté #73, ADR-028)
+
+Le périmètre est toujours la fiche du compte connecté : aucune route ne porte
+d'identifiant de restaurant. Une commande d'un autre restaurant répond 404
+`ORDER_NOT_FOUND`, jamais 403, pour ne pas révéler son existence. Chaque action
+est validée par `OrderLifecycle` dans une transaction verrouillée et tracée
+dans `order_status_events`, `audit_events` et `analytics_events`.
 
 | Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/restaurant/orders` | 🏪 | `?status=&from=&to=&page=&per_page=` | `{ data: [order], meta }` |
-| GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | - | `{ order, items, client }` |
-| PATCH | `/api/v1/restaurant/orders/{id}/status` | 🏪 | `{ status: confirmed\|preparing\|ready\|delivered\|cancelled }` | `{ order }` ; transition valide uniquement |
+| GET  | `/api/v1/restaurant/orders` | 🏪 | `?status=pending\|confirmed\|preparing\|ready\|delivered\|cancelled&from=AAAA-MM-JJ&to=AAAA-MM-JJ&page=&per_page=` | `{ data: [order], meta }` ; tri des plus récentes aux plus anciennes ; `per_page` 1..100 (défaut 20) ; 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+| GET  | `/api/v1/restaurant/orders/{id}` | 🏪 | - | `{ order }` avec client, téléphone complet, lignes, montants, mode et frise ; 404 `ORDER_NOT_FOUND` hors périmètre |
+| POST | `/api/v1/restaurant/orders/{id}/accept` | 🏪 | - | `{ order }` ; `pending` vers `confirmed` ; 409 `ORDER_INVALID_TRANSITION` |
+| POST | `/api/v1/restaurant/orders/{id}/reject` | 🏪 | `{ reason }` (3 à 500 caractères) | `{ order }` ; `pending` vers `cancelled`, motif obligatoire ; 422 `VALIDATION_FAILED`, 409 `ORDER_INVALID_TRANSITION` |
+| POST | `/api/v1/restaurant/orders/{id}/transition` | 🏪 | `{ status: preparing\|ready\|delivered }` | `{ order }` ; séquence stricte `confirmed` vers `preparing`, `preparing` vers `ready`, `ready` vers `delivered` ; 422 hors liste, 409 `ORDER_INVALID_TRANSITION` |
+| POST | `/api/v1/restaurant/orders/{id}/cancel` | 🏪 | `{ reason }` (3 à 500 caractères) | `{ order }` ; annulation après acceptation, depuis `confirmed`, `preparing` ou `ready` ; 422 `VALIDATION_FAILED`, 409 `ORDER_INVALID_TRANSITION` |
+
+Une commande `pending` sans réponse depuis `orders.acceptance_timeout_minutes`
+(10 minutes par défaut) est annulée par la commande planifiée `orders:expire`,
+avec l'action `expired`, un acteur `system` et le motif « Délai d'acceptation
+dépassé. ». L'expiration et l'acceptation se sérialisent sur le verrou de la
+ligne : une seule transition aboutit.
+
+Le client lié à un compte reçoit un email à chaque changement de statut ; la
+commande invitée n'a pas d'adresse email et son suivi reste référence +
+téléphone (ADR-028). Le restaurant reçoit chaque nouvelle commande et les
+annulations. Le suivi et l'historique d'une commande liée à un compte client
+restent livrés par le ticket #74, sans rouvrir la route publique.
 
 ### Menu privé, catégories et plats (implémenté #62)
 

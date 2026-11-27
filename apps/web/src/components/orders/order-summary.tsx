@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, MapPin, Phone } from "lucide-react";
+import { BadgeCheck, Clock, MapPin, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Order } from "@nudf/shared-types";
-import { formatPriceFcfa } from "@/lib/format";
+import { formatDateTime, formatPriceFcfa } from "@/lib/format";
 
 /**
  * Récapitulatif d'une commande, partagé par la confirmation et le suivi
@@ -137,6 +137,55 @@ export function OrderSummary({
           </div>
         </dl>
       </section>
+
+      {order.timeline.length === 0 ? null : (
+        <section
+          aria-labelledby="order-timeline-title"
+          className="border border-border bg-card p-5"
+        >
+          <h2 id="order-timeline-title" className="font-display text-xl font-bold">
+            {t("timeline_title")}
+          </h2>
+          <ol className="mt-3 flex flex-col gap-3">
+            {order.timeline.map((entry, index) => (
+              <li
+                key={`${entry.status}-${entry.at}-${index}`}
+                className="flex items-start gap-2 text-sm"
+                data-testid="order-timeline-entry"
+              >
+                <Clock
+                  size={15}
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-muted-foreground"
+                />
+                <div>
+                  <p className="font-semibold">
+                    {entry.action === undefined
+                      ? t(`status_${entry.status}`)
+                      : t(`action_${entry.action}`)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDateTime(entry.at, locale)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {order.cancellation_reason === null ? null : (
+        <section
+          aria-label={t("cancellation_reason")}
+          data-testid="order-cancellation-reason"
+          className="border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        >
+          <p className="font-bold text-destructive">{t("cancellation_reason")}</p>
+          <p className="mt-1 break-words text-foreground">
+            {order.cancellation_reason}
+          </p>
+        </section>
+      )}
 
       <section className="border border-primary/40 bg-primary/5 p-4 text-sm">
         <p className="flex items-start gap-2">

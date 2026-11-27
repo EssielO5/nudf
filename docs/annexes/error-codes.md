@@ -98,8 +98,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 |---|---|---|---|
 | `ORDER_NOT_FOUND` | 404 | Commande introuvable. | |
 | `ORDER_EMPTY` | 422 | La commande doit contenir au moins un plat. | |
-| `ORDER_INVALID_TRANSITION` | 409 | Transition de statut non autorisée. | `pending → confirmed → preparing → ready → delivered` |
-| `ORDER_CANCEL_TOO_LATE` | 409 | Cette commande ne peut plus être annulée. | statut ≥ `preparing` |
+| `ORDER_INVALID_TRANSITION` | 409 | Transition de statut non autorisée. | Séquence stricte `pending → confirmed → preparing → ready → delivered` ; refus restaurant depuis `pending` ; annulation restaurant depuis `confirmed`, `preparing` ou `ready` ; expiration système depuis `pending` (#73) |
+| `ORDER_CANCEL_TOO_LATE` | 409 | Cette commande ne peut plus être annulée. Contactez le restaurant. | Annulation client refusée dès que la commande est `confirmed`, `preparing` ou `ready` (#73) |
 | `ORDER_DISH_PRICE_CHANGED` | 409 | Le prix d'un plat a changé. Veuillez reconfirmer. | Le prix attendu du client diffère du prix courant ; le serveur ne l'utilise jamais (#72) |
 | `ORDER_RESTAURANT_MISMATCH` | 422 | Tous les plats doivent provenir du même restaurant. | Un plat d'un autre restaurant est refusé (#72) |
 | `ORDER_IDEMPOTENCY_CONFLICT` | 409 | Cette clé d'idempotence est déjà utilisée par une autre commande. | Même clé, autre téléphone ou autre restaurant ; aucune donnée de la commande existante n'est renvoyée (#72) |

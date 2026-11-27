@@ -15,6 +15,47 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Cycle de commande restaurant et suivi client (#73)
+
+### Ajouté
+- Écran restaurant `/{locale}/restaurateur/commandes` : liste filtrée par
+  statut, détail client, téléphone, plats, mode et total, avec les actions
+  accepter, refuser, préparer, prête et terminée.
+- API restaurant : `GET /api/v1/restaurant/orders`,
+  `GET /api/v1/restaurant/orders/{id}`, `POST .../accept`, `.../reject`,
+  `.../transition` et `.../cancel`. Le périmètre est la fiche du compte, et
+  une commande d'un autre restaurant répond 404.
+- API publique : `POST /api/v1/orders/cancel` pour annuler avant acceptation,
+  avec la même preuve référence + téléphone que le suivi.
+- Table `order_status_events` : action, statut avant et après, acteur et motif
+  pour chaque transition.
+- `orders.cancellation_reason` : motif de refus ou d'annulation affiché au
+  client et au restaurant.
+- Commande planifiée `orders:expire` : une commande `pending` sans réponse
+  depuis 10 minutes (`ORDERS_ACCEPTANCE_TIMEOUT_MINUTES`) est annulée
+  automatiquement, avec verrou de ligne pour ne pas courir avec une
+  acceptation.
+- Emails : nouvelle commande au restaurant, changements de statut au client
+  lié à un compte, annulations au restaurant. Le contenu HTML échappe les
+  textes saisis par le client.
+- Frise de suivi dans le récapitulatif client : actions `created`, `accepted`,
+  `preparing`, `ready`, `completed`, `rejected`, `cancelled`, `expired`, plus
+  le motif d'annulation et le rafraîchissement du statut.
+
+### Sécurité
+- Policy `OrderPolicy` sur la lecture et le changement de statut, isolation
+  stricte entre restaurants, tests 401, 403, 404 et 422.
+- Transitions validées côté serveur dans une transaction verrouillée ;
+  `ORDER_INVALID_TRANSITION` et `ORDER_CANCEL_TOO_LATE` couvrent les refus.
+- Audit et analyse de chaque transition via les observateurs existants ;
+  l'audit ne conserve jamais le texte du motif, seulement sa présence et sa
+  longueur.
+- Rate limits dédiés `order-cancel` (10/min/IP et 10/min par référence),
+  `restaurant-orders` (60/min par utilisateur) et `order-actions`
+  (30/min par utilisateur).
+- Aucune PII dans les journaux d'erreur : l'échec d'un email ne journalise que
+  le statut et la classe d'exception.
+
 ## [Non publié] : Revue sécurité #72
 
 ### Corrigé

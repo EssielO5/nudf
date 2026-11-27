@@ -45,6 +45,7 @@ class Order extends Model
         'prepared_at',
         'delivered_at',
         'cancelled_at',
+        'cancellation_reason',
     ];
 
     protected function casts(): array
@@ -76,6 +77,14 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    /**
+     * Transitions de statut, dans l'ordre chronologique (ticket #73).
+     */
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(OrderStatusEvent::class)->orderBy('id');
     }
 
     /**

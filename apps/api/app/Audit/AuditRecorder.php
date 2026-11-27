@@ -97,13 +97,16 @@ final class AuditRecorder
         );
     }
 
-    public function orderStatusChanged(Order $order, string $from, string $to): void
+    /**
+     * @param  array<string, mixed>  $after
+     */
+    public function orderStatusChanged(Order $order, string $from, string $to, array $after = []): void
     {
         $this->record(
             AuditEventType::OrderStatusChanged,
             $order,
             ['status' => $from],
-            ['status' => $to],
+            ['status' => $to] + $after,
         );
     }
 

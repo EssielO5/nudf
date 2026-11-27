@@ -149,6 +149,30 @@ export function formatVerificationDate(iso: string): string {
 }
 
 /**
+ * Date et heure à Cotonou : "27 nov. 2026, 14:05". Utilisée par la frise de
+ * commande (ticket #73) ; une valeur illisible reste vide.
+ */
+export function formatDateTime(
+  iso: string | null,
+  locale = "fr-FR",
+): string {
+  if (iso === null) {
+    return "";
+  }
+
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Porto-Novo",
+  }).format(date);
+}
+
+/**
  * Frais de livraison éditables : centimes vers FCFA avec deux décimales.
  *
  * L'affichage doit préserver un montant en centimes non multiple de 100. Un

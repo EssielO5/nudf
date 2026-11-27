@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Orders;
+
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Machine à états du cycle de commande (ticket #73, ADR-028).
+ *
+ * Les statuts stockés restent ceux de l'ENUM historique :
+ * `pending -> confirmed -> preparing -> ready -> delivered`, avec
+ * `cancelled` en sortie. Les actions métier (acceptation, refus, annulation,
+ * expiration) vivent dans `order_status_events`, avec leur acteur et leur
+ * motif.
+ *
+ * Toute transition verrouille la ligne et revérifie l'état courant dans la
+ * même transaction : une acceptation et l'expiration automatique ne peuvent
+ * pas produire deux transitions contradictoires.
+ */
+final class OrderLifecycle
+{
+    public const EXPIRED_REASON = 'Délai d\'acceptation dépassé.';
+
+    public const CLIENT_CANCELLED_REASON = 'Annulation demandée par le client.';
+
+    /**
+     * Transitions autorisées par action, sous la forme
+     * `action => [statut courant => statut cible]`.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const TRANSITIONS = [
+        'accepted' => ['pending' => 'confirmed'],
+        'rejected' => ['pending' => 'cancelled'],
+        'preparing' => ['confirmed' => 'preparing'],
+        'ready' => ['preparing' => 'ready'],
+        'completed' => ['ready' => 'delivered'],
+        'restaurant_cancelled' => [
+            'confirmed' => 'cancelled',
+            'preparing' => 'cancelled',
+            'ready' => 'cancelled',
+        ],
+        'client_cancelled' => ['pending' => 'cancelled'],
+        'expired' => ['pending' => 'cancelled'],
+    ];
+
+    public function accept(Order $order, User $restaurantUser): Order
+    {
+        return $this->apply(
+            $order,
+            'accepted',
+            'restaurant',
+            (int) $restaurantUser->getKey(),
+        );
+    }
+
+    public function reject(Order $order, User $restaurantUser, string $reason): Order
+    {
+        return $this->apply(
+            $order,
+            'rejected',
+            'restaurant',
+            (int) $restaurantUser->getKey(),
+            $reason,
+        );
+    }
+
+    public function transition(Order $order, User $restaurantUser, string $target): Order
+    {
+        $action = match ($target) {
+            'preparing' => 'preparing',
+            'ready' => 'ready',
+            'delivered' => 'completed',
+            default => throw new OrderRejected(
+                'ORDER_INVALID_TRANSITION',
+                'Transition de statut non autorisée.',
+                409,
+            ),
+        };
+
+        return $this->apply(
+            $order,
+            $action,
+            'restaurant',
+            (int) $restaurantUser->getKey(),
+        );
+    }
+
+    public function cancelByRestaurant(Order $order, User $restaurantUser, string $reason): Order
+    {
+        return $this->apply(
+            $order,
+            'restaurant_cancelled',
+            'restaurant',
+            (int) $restaurantUser->getKey(),
+            $reason,
+        );
+    }
+
+    public function cancelByClient(Order $order, ?string $reason = null): Order
+    {
+        return $this->apply(
+            $order,
+            'client_cancelled',
+            'client',
+            null,
+            $reason,
+            clientCancellation: true,
+        );
+    }
+
+    public function expire(Order $order): Order
+    {
+        return $this->apply(
+            $order,
+            'expired',
+            'system',
+            null,
+            self::EXPIRED_REASON,
+        );
+    }
+
+    private function apply(
+        Order $order,
+        string $action,
+        string $actorType,
+        ?int $actorId,
+        ?string $reason = null,
+        bool $clientCancellation = false,
+    ): Order {
+        return DB::transaction(function () use (
+            $order,
+            $action,
+            $actorType,
+            $actorId,
+            $reason,
+            $clientCancellation,
+        ): Order {
+            $locked = Order::whereKey($order->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                throw new OrderRejected(
+                    'ORDER_NOT_FOUND',
+                    'Commande introuvable.',
+                    404,
+                );
+            }
+
+            $from = (string) $locked->status;
+            $target = self::TRANSITIONS[$action][$from] ?? null;
+
+            if ($target === null) {
+                if ($clientCancellation
+                    && in_array($from, ['confirmed', 'preparing', 'ready'], true)) {
+                    throw new OrderRejected(
+                        'ORDER_CANCEL_TOO_LATE',
+                        'Cette commande ne peut plus être annulée. Contactez le restaurant.',
+                        409,
+                    );
+                }
+
+                throw new OrderRejected(
+                    'ORDER_INVALID_TRANSITION',
+                    'Transition de statut non autorisée.',
+                    409,
+                    ['status' => $from],
+                );
+            }
+
+            $reason = $this->normaliseReason($action, $reason, $from);
+
+            $attributes = ['status' => $target];
+
+            if ($target === 'confirmed') {
+                $attributes['confirmed_at'] = now();
+            }
+
+            if ($target === 'ready') {
+                $attributes['prepared_at'] = now();
+            }
+
+            if ($target === 'delivered') {
+                $attributes['delivered_at'] = now();
+            }
+
+            if ($target === 'cancelled') {
+                $attributes['cancelled_at'] = now();
+                $attributes['cancellation_reason'] = $reason;
+            }
+
+            $locked->forceFill($attributes)->save();
+
+            $locked->statusEvents()->create([
+                // `client_cancelled` et `restaurant_cancelled` partagent
+                // l'action lisible `cancelled` ; l'acteur les distingue.
+                'action' => str_ends_with($action, '_cancelled') ? 'cancelled' : $action,
+                'from_status' => $from,
+                'to_status' => $target,
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+                'reason' => $reason,
+            ]);
+
+            return $locked->load(['restaurant', 'items', 'statusEvents']);
+        });
+    }
+
+    private function normaliseReason(
+        string $action,
+        ?string $reason,
+        string $from,
+    ): ?string {
+        if ($action === 'expired') {
+            return self::EXPIRED_REASON;
+        }
+
+        if ($action === 'client_cancelled') {
+            return $reason === null || trim($reason) === ''
+                ? self::CLIENT_CANCELLED_REASON
+                : trim($reason);
+        }
+
+        return $reason === null ? null : trim($reason);
+    }
+}
