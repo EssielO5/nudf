@@ -47,6 +47,47 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   privée de ses propres agrégats, sans mutation ni accès admin. Les mutations
   (vérification du menu) restent auditées.
 
+## [Non publié] : Photos du restaurant et des plats (#63)
+
+### Ajouté
+- Téléversement, remplacement et suppression de la photo de couverture et du
+  logo (`POST`/`DELETE /api/v1/restaurant/profile/cover` et `/logo`), ainsi
+  que de la photo d'un plat (`POST`/`DELETE /api/v1/restaurant/dishes/{id}/image`).
+- `GET /api/v1/media/{uuid}/{fichier}` : lecture publique d'une photo par URL
+  signée permanente, depuis un disque privé, avec cache immuable d'un an.
+- Section « Photos » dans l'espace restaurateur (aperçu, remplacement,
+  suppression) et contrôle de photo sur chaque ligne de plat du menu.
+- Fiche publique : couverture réelle prioritaire sur la photo de démonstration,
+  logo dans l'en-tête et vignette de plat dans les trois variantes de menu.
+- Contrat partagé : `RestaurantProfileSchema` expose `cover_image` et `logo`.
+- Tests Feature : upload, remplacement, suppression, réencodage WebP,
+  métadonnées supprimées, orientation EXIF, contrat public, isolation entre
+  restaurants, audit, 413, 415, 422 et 401/403.
+- Test E2E : upload des trois photos, affichage public, suppression et
+  disparition côté public.
+
+### Sécurité
+- Type MIME réel lu par `finfo`, taille et dimensions vérifiées, SVG et GIF
+  refusés, double extension dangereuse et nom de fichier non sûr rejetés.
+- Toute image acceptée est décodée puis réencodée en WebP : EXIF, commentaires
+  et charges embarquées disparaissent ; une image de plus de 30 mégapixels est
+  refusée avant décodage.
+- Fichiers sur le disque privé `media` (`storage/app/private/media`), jamais
+  sous `public/` ; l'URL est signée en HMAC et vérifiée avant lecture. Une
+  signature absente ou invalide répond 404, sans révéler le média.
+- Policies `updateProfile` et `DishPolicy::update` : un plat d'un autre
+  restaurant répond 404 `DISH_NOT_FOUND`.
+- Audit de chaque upload, remplacement et suppression avec les métadonnées du
+  média, jamais le nom d'origine ni l'URL signée.
+- L'image de la fiche et du plat n'est plus interdite dans les charges JSON :
+  elle se gère uniquement par ces routes multipart.
+
+### Performance
+- Réencodage WebP et bornes de taille (2000 px couverture, 512 px logo,
+  1600 px plat), `sizes` explicites, `priority` sur la couverture et cache
+  `minimumCacheTTL` d'un an dans Next. Mesure Lighthouse et CLS consignée dans
+  `docs/perf/photos-2026-11-27.md`.
+
 ## [Non publié] : Menu complet du restaurateur (#62)
 
 ### Ajouté

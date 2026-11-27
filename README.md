@@ -56,7 +56,7 @@ Détail produit : `DECISIONS/ADR-001-nudf-cadrage.md` (fait foi).
 | API | Laravel 12, PHP 8.4, Sanctum, Spatie (Permission, QueryBuilder, MediaLibrary, ActivityLog) | ADR-003, ADR-008 |
 | Données | PostgreSQL 16 + PostGIS (`geography`), Redis 7 | ADR-004 |
 | Monorepo | pnpm workspaces + Turborepo, CI GitHub Actions | ADR-006 |
-| Services | FedaPay (paiements, sandbox d'abord), Cloudinary et Pusher plus tard, Sentry non retenu au lancement | ADR-003, ADR-019, ADR-021 |
+| Services | FedaPay (paiements, sandbox d'abord), Cloudinary et Pusher plus tard, Sentry non retenu au lancement ; photos sur disque privé et URL signée en local | ADR-003, ADR-019, ADR-021 |
 
 ## Démarrage rapide
 

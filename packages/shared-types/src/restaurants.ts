@@ -208,6 +208,9 @@ export const RestaurantProfileSchema = z.object({
   country: z.string(),
   cuisine_type: z.string().nullable(),
   price_range: z.string().nullable(),
+  /** URL signée de la couverture et du logo (ticket #63), null sans photo. */
+  cover_image: z.string().nullable(),
+  logo: z.string().nullable(),
   opening_hours: OpeningHoursSchema,
   onboarding_status: RestaurantOnboardingStatusSchema,
   is_active: z.boolean(),

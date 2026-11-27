@@ -66,7 +66,9 @@ async function sessionFetch(
     headers: {
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
-      ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+      // Le navigateur pose lui-même le Content-Type et la frontière du
+      // multipart. Forcer application/json casserait l'upload de photos.
+      ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
       ...(token === null ? {} : { "X-XSRF-TOKEN": token }),
       ...init.headers,
     },
@@ -91,6 +93,33 @@ export async function sessionWrite(
   const response = await sessionFetch(path, {
     method,
     ...(body === null ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw apiErrorFrom(response, data);
+  }
+
+  return data;
+}
+
+/**
+ * Upload multipart authentifié (ticket #63).
+ *
+ * Le `FormData` traverse la même poignée de main CSRF que les écritures JSON,
+ * sans en-tête Content-Type manuel.
+ */
+export async function sessionUpload(
+  path: string,
+  file: File,
+  field = "photo",
+): Promise<unknown> {
+  const body = new FormData();
+  body.append(field, file);
+
+  const response = await sessionFetch(path, {
+    method: "POST",
+    body,
   });
   const data = await response.json().catch(() => null);
 

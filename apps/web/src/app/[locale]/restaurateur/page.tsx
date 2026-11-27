@@ -22,6 +22,7 @@ import { MenuManager } from "./menu-manager";
 import { OnboardingForm } from "./onboarding-form";
 import { OnboardingStatus } from "./onboarding-status";
 import { ProfileForm } from "./profile-form";
+import { RestaurantPhotos } from "./restaurant-photos";
 
 interface RestaurateurPageProps {
   params: Promise<{ locale: string }>;
@@ -178,6 +179,9 @@ export default async function RestaurateurPage({
                   </div>
                 </section>
 
+                <div className="border-t border-border pt-6">
+                  <RestaurantPhotos restaurant={profile} />
+                </div>
 
                 <section
                   id="menu"

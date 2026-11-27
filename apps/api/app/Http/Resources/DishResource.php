@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Media\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,7 +18,7 @@ class DishResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'price' => (int) $this->price,
-            'image' => $this->image,
+            'image' => MediaUrl::absolute($this->image),
             'ingredients' => $this->ingredients ?? [],
             'allergens' => $this->allergens ?? [],
             'is_available' => (bool) $this->is_available,

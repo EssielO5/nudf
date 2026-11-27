@@ -32,6 +32,12 @@ final class ApiCacheControl
 
     public const PRIVATE_CACHE = 'no-store, private';
 
+    /** Une photo signée ne change jamais : remplacer crée une nouvelle URL. */
+    public const PUBLIC_MEDIA_CACHE = 'immutable, max-age=31536000, public';
+
+    /** Route de lecture des photos (ticket #63). */
+    private const MEDIA_ROUTE = 'api.v1.media.show';
+
     /** Routes GET publiques sans donnée personnelle ni compteur. */
     private const PUBLIC_READ_ROUTES = [
         'api.v1.restaurants.index',
@@ -45,6 +51,19 @@ final class ApiCacheControl
 
     public static function apply(Response $response, Request $request): Response
     {
+        // Une photo signée est immuable et identique pour tous : le cache long
+        // évite que Next réoptimise la même image à chaque visite. Une erreur
+        // (404 de signature) retombe dans la règle privée ci-dessous.
+        if (
+            $request->isMethodCacheable()
+            && $response->isSuccessful()
+            && $request->route()?->getName() === self::MEDIA_ROUTE
+        ) {
+            $response->headers->set('Cache-Control', self::PUBLIC_MEDIA_CACHE);
+
+            return $response;
+        }
+
         $cacheable = $request->isMethodCacheable()
             && $response->isSuccessful()
             && $request->user() === null

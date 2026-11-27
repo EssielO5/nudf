@@ -11,11 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Restaurant extends Model
+class Restaurant extends Model implements HasMedia
 {
     /** @use HasFactory<RestaurantFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, InteractsWithMedia, SoftDeletes;
 
     /**
      * Champs métier modifiables par un formulaire.
@@ -98,6 +100,18 @@ class Restaurant extends Model
         $this->onboarding_reason = $reason;
         $this->onboarding_reviewed_at = now();
         $this->onboarding_reviewed_by = (int) $admin->getKey();
+    }
+
+    /**
+     * Photos de la fiche (ticket #63) : une seule couverture et un seul logo.
+     *
+     * Le disque est privé (`config/media-library.php`) et l'URL publique
+     * passe par la route signée `api.v1.media.show`.
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('cover')->singleFile();
+        $this->addMediaCollection('logo')->singleFile();
     }
 
     public function getRouteKeyName(): string

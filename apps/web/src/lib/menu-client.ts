@@ -15,9 +15,10 @@ import {
   type MenuCategoryPayload,
   type MenuDishAvailabilityPayload,
   type MenuDishPayload,
+  type RestaurantDish,
   type RestaurantMenuVerifyResponse,
 } from "@nudf/shared-types";
-import { sessionWrite } from "@/lib/session-client";
+import { sessionUpload, sessionWrite } from "@/lib/session-client";
 
 /**
  * Écritures du menu restaurateur connecté (ticket #62).
@@ -118,4 +119,21 @@ export async function verifyMenu(): Promise<RestaurantMenuVerifyResponse> {
   return RestaurantMenuVerifyResponseSchema.parse(
     await sessionWrite("/api/v1/restaurant/menu/verify", "POST", null),
   );
+}
+
+/** Remplace la photo d'un plat (ticket #63). */
+export async function uploadDishPhoto(
+  id: number,
+  file: File,
+): Promise<RestaurantDish> {
+  return DishResponseSchema.parse(
+    await sessionUpload(`/api/v1/restaurant/dishes/${id}/image`, file),
+  ).dish;
+}
+
+/** Supprime la photo d'un plat (ticket #63). */
+export async function deleteDishPhoto(id: number): Promise<RestaurantDish> {
+  return DishResponseSchema.parse(
+    await sessionWrite(`/api/v1/restaurant/dishes/${id}/image`, "DELETE", null),
+  ).dish;
 }

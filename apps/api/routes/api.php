@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\RestaurantCategoryController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantDishController;
@@ -50,6 +51,17 @@ Route::prefix('v1')->group(function (): void {
         ->where('slug', '[A-Za-z0-9\-]+')
         ->middleware([RequireJson::class, 'throttle:public-clicks'])
         ->name('api.v1.restaurants.click');
+
+    // Photos (ticket #63) : disque privé, URL signée permanente. La signature
+    // est vérifiée dans le contrôleur, pas par le middleware `signed` de
+    // Laravel, pour rester stable quand APP_URL change.
+    Route::get('media/{media}/{filename}', MediaController::class)
+        ->where([
+            'media' => '[0-9a-fA-F\-]{36}',
+            'filename' => '[A-Za-z0-9._-]{1,140}',
+        ])
+        ->middleware('throttle:public-media')
+        ->name('api.v1.media.show');
 });
 
 // Comptes et sessions (ticket #59, ADR-018 et ADR-026).
@@ -125,6 +137,17 @@ Route::prefix('v1/restaurant')
         Route::put('profile', [RestaurantProfileController::class, 'update'])
             ->name('api.v1.restaurant.profile.update');
 
+        // Photos de la fiche (ticket #63). Le POST remplace la photo unique :
+        // l'ancien média et son fichier sont supprimés par la médiathèque.
+        Route::post('profile/cover', [RestaurantProfileController::class, 'uploadCover'])
+            ->name('api.v1.restaurant.profile.cover.store');
+        Route::delete('profile/cover', [RestaurantProfileController::class, 'deleteCover'])
+            ->name('api.v1.restaurant.profile.cover.destroy');
+        Route::post('profile/logo', [RestaurantProfileController::class, 'uploadLogo'])
+            ->name('api.v1.restaurant.profile.logo.store');
+        Route::delete('profile/logo', [RestaurantProfileController::class, 'deleteLogo'])
+            ->name('api.v1.restaurant.profile.logo.destroy');
+
         // Menu complet (ticket #62) : même invariant, aucune route ne porte
         // d'identifiant de restaurant. `order` est déclaré avant `{category}`
         // pour ne jamais être capturé comme un identifiant.
@@ -160,6 +183,13 @@ Route::prefix('v1/restaurant')
         Route::delete('dishes/{dish}', [RestaurantDishController::class, 'destroy'])
             ->whereNumber('dish')
             ->name('api.v1.restaurant.dishes.destroy');
+
+        Route::post('dishes/{dish}/image', [RestaurantDishController::class, 'uploadImage'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.image.store');
+        Route::delete('dishes/{dish}/image', [RestaurantDishController::class, 'deleteImage'])
+            ->whereNumber('dish')
+            ->name('api.v1.restaurant.dishes.image.destroy');
 
         Route::get('menu', [RestaurantMenuController::class, 'show'])
             ->name('api.v1.restaurant.menu.show');

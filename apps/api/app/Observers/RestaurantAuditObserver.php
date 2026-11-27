@@ -32,6 +32,10 @@ final class RestaurantAuditObserver
         'card_variant',
         'menu_variant',
         'is_demo',
+        // Les photos ont leurs propres événements (ticket #63) : l'observer
+        // générique ne doit pas doubler un upload ou une suppression.
+        'cover_image',
+        'logo',
         // Le statut d'onboarding a ses propres événements (ticket #60) :
         // l'observer générique ne doit pas produire un doublon.
         'onboarding_status',

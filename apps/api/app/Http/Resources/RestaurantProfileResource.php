@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Support\Media\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,8 @@ final class RestaurantProfileResource extends JsonResource
             'country' => $this->country,
             'cuisine_type' => $this->cuisine_type,
             'price_range' => $this->price_range,
+            'cover_image' => MediaUrl::absolute($this->cover_image),
+            'logo' => MediaUrl::absolute($this->logo),
             'opening_hours' => $this->opening_hours === []
                 ? (object) []
                 : $this->opening_hours,

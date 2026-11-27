@@ -7,6 +7,8 @@ interface RestaurantVisualProps {
   name: string;
   /** Cuisine utilisée pour réutiliser une photo de démonstration (#49). */
   cuisine?: string | null;
+  /** Couverture téléversée par le restaurateur (#63). Prioritaire sur la démo. */
+  imageUrl?: string | null;
   size?: "md" | "lg" | "xl";
   className?: string;
   priority?: boolean;
@@ -22,6 +24,7 @@ export function RestaurantVisual({
   slug,
   name,
   cuisine = null,
+  imageUrl = null,
   size = "md",
   className,
   priority = false,
@@ -41,7 +44,7 @@ export function RestaurantVisual({
       )}
     >
       <Image
-        src={restaurantImage(slug, cuisine)}
+        src={imageUrl ?? restaurantImage(slug, cuisine)}
         alt={size === "xl" ? `Photo de ${name}` : ""}
         aria-hidden={size === "xl" ? undefined : true}
         fill

@@ -129,7 +129,8 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: 8.4
-          extensions: pgsql, redis
+          # gd : réencodage WebP des photos (ticket #63).
+          extensions: pgsql, redis, gd
           coverage: none
           tools: composer
 

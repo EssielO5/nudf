@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Dish } from "@nudf/shared-types";
 import { formatPriceFcfa } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -40,24 +41,40 @@ export function MenuDishList({
               dish.is_available ? "" : "opacity-60",
             )}
           >
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="min-w-0 break-words font-display text-lg font-bold leading-tight">
-                {dish.name}
-              </p>
-              <p className="shrink-0 text-sm font-bold">
-                {formatPriceFcfa(dish.price)}
-              </p>
+            <div className="flex items-start gap-3">
+              {dish.image === null ? null : (
+                <Image
+                  src={dish.image}
+                  alt=""
+                  width={64}
+                  height={64}
+                  sizes="64px"
+                  loading="lazy"
+                  className="h-16 w-16 shrink-0 border border-border object-cover"
+                  id={`public-dish-photo-${dish.id}`}
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-4">
+                  <p className="min-w-0 break-words font-display text-lg font-bold leading-tight">
+                    {dish.name}
+                  </p>
+                  <p className="shrink-0 text-sm font-bold">
+                    {formatPriceFcfa(dish.price)}
+                  </p>
+                </div>
+                {dish.description !== null ? (
+                  <p className="mt-1 max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
+                    {dish.description}
+                  </p>
+                ) : null}
+                {details.length > 0 ? (
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
+                    {details.join(" · ")}
+                  </p>
+                ) : null}
+              </div>
             </div>
-            {dish.description !== null ? (
-              <p className="mt-1 max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
-                {dish.description}
-              </p>
-            ) : null}
-            {details.length > 0 ? (
-              <p className="mt-1 break-words text-xs text-muted-foreground">
-                {details.join(" · ")}
-              </p>
-            ) : null}
           </li>
         );
       })}

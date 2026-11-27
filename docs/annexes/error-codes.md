@@ -167,9 +167,15 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
-| `UPLOAD_FILE_TOO_LARGE` | 413 | Fichier trop volumineux. | Max 5 Mo images, 25 Mo logo/cover |
-| `UPLOAD_INVALID_MIME` | 415 | Type de fichier non supporté. | jpg, png, webp, avif |
-| `UPLOAD_FAILED` | 502 | Échec de l'upload. Réessayez. | Cloudinary |
+| `UPLOAD_FILE_TOO_LARGE` | 413 | Fichier trop volumineux. | 5 Mo pour un plat, 25 Mo pour la couverture et le logo |
+| `UPLOAD_INVALID_MIME` | 415 | Type de fichier non supporté. | Type MIME réel jpg, png, webp ou avif ; SVG et GIF refusés |
+| `UPLOAD_FAILED` | 502 | Échec de l'upload. Réessayez. | Disque média privé indisponible (ticket #63) |
+
+Un nom de fichier à double extension dangereuse, une image de plus de 30
+mégapixels ou une résolution source invalide répondent 422
+`VALIDATION_FAILED` avec `details.photo`. Les images acceptées sont réencodées
+en WebP et servies par une URL signée ; aucun chemin public ne donne accès au
+fichier d'origine.
 
 ---
 

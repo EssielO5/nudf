@@ -2,9 +2,10 @@ import {
   OpeningHoursPayloadSchema,
   RestaurantProfileResponseSchema,
   type OpeningHoursPayload,
+  type RestaurantProfile,
   type RestaurantProfileResponse,
 } from "@nudf/shared-types";
-import { sessionWrite } from "@/lib/session-client";
+import { sessionUpload, sessionWrite } from "@/lib/session-client";
 
 /**
  * Écriture du profil restaurateur (ticket #61).
@@ -38,4 +39,25 @@ export async function updateRestaurantProfile(
       opening_hours: openingHours,
     }),
   );
+}
+
+export type RestaurantPhotoKind = "cover" | "logo";
+
+/** Remplace la couverture ou le logo (ticket #63). */
+export async function uploadRestaurantPhoto(
+  kind: RestaurantPhotoKind,
+  file: File,
+): Promise<RestaurantProfile> {
+  return RestaurantProfileResponseSchema.parse(
+    await sessionUpload(`/api/v1/restaurant/profile/${kind}`, file),
+  ).restaurant;
+}
+
+/** Supprime la couverture ou le logo (ticket #63). */
+export async function deleteRestaurantPhoto(
+  kind: RestaurantPhotoKind,
+): Promise<RestaurantProfile> {
+  return RestaurantProfileResponseSchema.parse(
+    await sessionWrite(`/api/v1/restaurant/profile/${kind}`, "DELETE", null),
+  ).restaurant;
 }

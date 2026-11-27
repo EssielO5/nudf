@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
@@ -85,6 +86,35 @@ class ApiCacheControlTest extends TestCase
         $this->getJson('/api/v1/restaurants/le-palais-beninois')
             ->assertOk()
             ->assertHeader('Cache-Control', ApiCacheControl::PRIVATE_CACHE);
+    }
+
+    /**
+     * Un média signé est immuable : son URL change quand la photo change.
+     * Le cache long évite que Next réoptimise la même image à chaque visite.
+     */
+    public function test_signed_media_response_is_publicly_cacheable_for_a_year(): void
+    {
+        $request = Request::create('/api/v1/media/00000000-0000-0000-0000-000000000000/photo.webp', 'GET');
+        $request->setRouteResolver(fn (): Route => new Route(
+            ['GET'],
+            'api/v1/media/{media}/{filename}',
+            ['as' => 'api.v1.media.show'],
+        ));
+        $request->setUserResolver(fn () => null);
+
+        $response = ApiCacheControl::apply(
+            new StreamedResponse(
+                static function (): void {},
+                200,
+                ['Content-Type' => 'image/webp'],
+            ),
+            $request,
+        );
+
+        $this->assertSame(
+            ApiCacheControl::PUBLIC_MEDIA_CACHE,
+            $response->headers->get('Cache-Control'),
+        );
     }
 
     public function test_signed_magic_link_read_is_never_publicly_cacheable(): void

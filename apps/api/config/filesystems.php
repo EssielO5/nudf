@@ -47,6 +47,20 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Photos restaurant et plats (ticket #63). Disque privé : aucun lien
+         * symbolique public, aucun fichier servi par /storage. La lecture
+         * passe uniquement par la route signée `api.v1.media.show`.
+         */
+        'media' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/media'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

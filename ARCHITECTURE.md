@@ -44,6 +44,13 @@ Utilisateur (mobile/PWA)               Restaurateur (mobile/PWA)               A
 ```
 
 Dev local : `docker-compose.yml` (postgres+PostGIS, redis, mailhog) - cf. `README.md`.
+
+Photos restaurant et plats (ticket #63) : le MVP local stocke les fichiers sur le
+disque privé `media` (`storage/app/private/media`, configurable par
+`MEDIA_DISK`), jamais sous `public/`, et les sert par une URL signée
+`/api/v1/media/{uuid}/{fichier}`. Cloudinary reste la cible de déploiement
+(ADR-003), à brancher au lot de mise en service ; les URLs signées ne changent
+pas de contrat.
 **Sources de vérité :** ADR-003 (stack) · ADR-015 (frontend Next 15.5, React 19, next-intl 4) · ADR-004 (données) · ADR-005 (API) · ADR-006 (monorepo+CI/CD) · ADR-007/007a/007b (sécurité) · ADR-008 (PHP 8.4) · ADR-017 à ADR-022 (chantier transactionnel, paiements, abonnement, observabilité, sécurité).
 
 Le chantier transactionnel ajoute des commandes, des paiements FedaPay et un

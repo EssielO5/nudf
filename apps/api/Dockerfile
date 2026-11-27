@@ -8,12 +8,21 @@ RUN apt-get update \
         unzip \
         libpq-dev \
         libzip-dev \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libwebp-dev \
+        libavif-dev \
+    && docker-php-ext-configure gd \
+        --with-jpeg \
+        --with-webp \
+        --with-avif \
     && docker-php-ext-install \
         pdo_pgsql \
         pgsql \
         bcmath \
         exif \
         zip \
+        gd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -28,6 +37,7 @@ RUN composer install \
 
 COPY docker/php-opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
 COPY docker/php-security.ini /usr/local/etc/php/conf.d/zz-security.ini
+COPY docker/php-upload.ini /usr/local/etc/php/conf.d/zz-upload.ini
 
 COPY . .
 

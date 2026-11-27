@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { RestaurantDish } from "@nudf/shared-types";
 import { Button } from "@/components/ui/button";
 import { formatPriceFcfa } from "@/lib/format";
+import { DishPhotoControl } from "./dish-photo-control";
 
 interface MenuDishRowProps {
   dish: RestaurantDish;
@@ -13,6 +14,7 @@ interface MenuDishRowProps {
   onToggle: (dish: RestaurantDish) => void;
   onEdit: (dish: RestaurantDish) => void;
   onDelete: (dish: RestaurantDish) => void;
+  onPhotoUpdated: (dish: RestaurantDish) => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function MenuDishRow({
   onToggle,
   onEdit,
   onDelete,
+  onPhotoUpdated,
 }: MenuDishRowProps): React.JSX.Element {
   const t = useTranslations("Restaurateur");
   const stateLabel = pending
@@ -38,21 +41,28 @@ export function MenuDishRow({
 
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 border-b border-border py-3">
-      <div className="min-w-0 flex-1">
-        <p className="break-words font-display text-base font-bold leading-tight">
-          {dish.name}
-        </p>
-        {dish.description === null ? null : (
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {dish.description}
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <DishPhotoControl
+          dish={dish}
+          disabled={actionsDisabled || pending}
+          onUpdated={onPhotoUpdated}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-display text-base font-bold leading-tight">
+            {dish.name}
           </p>
-        )}
-        <p className="mt-1 text-sm font-bold">{formatPriceFcfa(dish.price)}</p>
-        {dish.allergens.length === 0 ? null : (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("menu_allergens_label")} : {dish.allergens.join(", ")}
-          </p>
-        )}
+          {dish.description === null ? null : (
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {dish.description}
+            </p>
+          )}
+          <p className="mt-1 text-sm font-bold">{formatPriceFcfa(dish.price)}</p>
+          {dish.allergens.length === 0 ? null : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("menu_allergens_label")} : {dish.allergens.join(", ")}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1">

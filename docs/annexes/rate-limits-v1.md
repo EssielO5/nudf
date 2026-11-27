@@ -19,6 +19,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 |---|---|---|---|
 | `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
+| `public-media` | 600 req/min par IP | photos signées, une page de menu peut en demander plusieurs dizaines | `GET /api/v1/media/{uuid}/{fichier}` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
@@ -132,6 +133,7 @@ Règles :
 | `GET /api/v1/restaurants?fresh=1` | `no-store, private` | promesse de fraîcheur (ADR-016) |
 | `GET /api/v1/restaurants/{slug}/menu` | idem que la liste | menu public, sans donnée personnelle |
 | `GET /api/v1/restaurants/{slug}` | `no-store, private` | incrémente `views_count` : effet de bord |
+| `GET /api/v1/media/{uuid}/{fichier}` | `immutable, max-age=31536000, public` | photo signée, immuable ; remplacer crée une nouvelle URL |
 | `GET /api/v1/r/{restaurant}` | `no-store, private` | lien porteur signé, URLs d'action secrètes |
 | `GET /api/v1/restaurant/dashboard/stats` | `no-store, private` | statistiques privées |
 | écritures et erreurs | `no-store, private` | aucune réponse d'action n'est stockable |
@@ -171,8 +173,9 @@ docker compose exec -T api php artisan tinker --execute="echo Cache::get('metric
 
 Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
-`public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
-`api`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`public-reads`, `public-clicks`, `public-media`, `magic-link-writes`,
+`sanctum-csrf`, `auth`, `api`. Seuil d'alerte proposé pour le monitoring du lot
+6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de

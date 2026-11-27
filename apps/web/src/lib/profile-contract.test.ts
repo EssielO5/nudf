@@ -23,6 +23,8 @@ const profile = {
   country: "BJ",
   cuisine_type: "Béninoise",
   price_range: "2",
+  cover_image: null,
+  logo: null,
   opening_hours: {
     lundi: { open: "11:00", close: "23:00" },
     dimanche: { open: null, close: null },

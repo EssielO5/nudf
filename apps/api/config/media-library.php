@@ -33,7 +33,7 @@ return [
      * The disk on which to store added files and derived images by default. Choose
      * one or more of the disks you've configured in config/filesystems.php.
      */
-    'disk_name' => env('MEDIA_DISK', 'public'),
+    'disk_name' => env('MEDIA_DISK', 'media'),
 
     /*
      * The disk on which to store conversions (thumbnails, etc.) and responsive images
@@ -50,7 +50,8 @@ return [
      * The maximum file size of an item in bytes.
      * Adding a larger file will result in an exception.
      */
-    'max_file_size' => 1024 * 1024 * 10, // 10MB
+    // Le contrat autorise 25 Mo pour la couverture et le logo (ticket #63).
+    'max_file_size' => 25 * 1024 * 1024,
 
     /*
      * Uploads whose file name contains any of these extensions will be rejected.
@@ -72,7 +73,7 @@ return [
      * in `shell.php.jpg`) is rejected even if the final extension is allowed.
      * Leave `null` to disable allowlisting.
      */
-    'allowed_extensions' => null,
+    'allowed_extensions' => ['jpg', 'jpeg', 'png', 'webp', 'avif'],
 
     /*
      * This queue connection will be used to generate derived and responsive images.

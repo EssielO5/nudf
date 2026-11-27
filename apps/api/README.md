@@ -73,7 +73,8 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 - Redis
 - Mail (mailhog en local)
 - Pusher (broadcasting configuré, non consommé)
-- Cloudinary (stockage images, prévu)
+- Cloudinary (stockage images, prévu au déploiement)
+- Disque privé `media` + URL signée (photos locales, ticket #63)
 - Sentry (variables présentes, package non installé au lancement - ADR-021)
 - FedaPay (paiement, sandbox par défaut)
 

@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Audit\AuditEventType;
 use App\Audit\AuditRecorder;
 use App\Http\Controllers\Concerns\BuildsAuditDiff;
+use App\Http\Controllers\Concerns\HandlesPhotoUploads;
 use App\Http\Controllers\Concerns\ResolvesOwnedRestaurant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ListRestaurantDishesRequest;
+use App\Http\Requests\Api\V1\PhotoUploadRequest;
 use App\Http\Requests\Api\V1\RestaurantDishAvailabilityRequest;
 use App\Http\Requests\Api\V1\RestaurantDishRequest;
 use App\Http\Resources\RestaurantDishResource;
@@ -17,8 +19,11 @@ use App\Models\Category;
 use App\Models\Dish;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Support\Media\PhotoKind;
+use App\Support\Media\PhotoManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -33,9 +38,13 @@ use Illuminate\Support\Facades\Gate;
 final class RestaurantDishController extends Controller
 {
     use BuildsAuditDiff;
+    use HandlesPhotoUploads;
     use ResolvesOwnedRestaurant;
 
-    public function __construct(private readonly AuditRecorder $audit) {}
+    public function __construct(
+        private readonly AuditRecorder $audit,
+        private readonly PhotoManager $photos,
+    ) {}
 
     public function index(ListRestaurantDishesRequest $request): JsonResponse
     {
@@ -227,6 +236,46 @@ final class RestaurantDishController extends Controller
         );
 
         return response()->json(['ok' => true]);
+    }
+
+    public function uploadImage(PhotoUploadRequest $request, string $dish): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $restaurant = $this->resolveOwnedRestaurantFor($user, 'viewAny', Dish::class);
+        $model = $this->findDishOrFail($restaurant, (int) $dish, $user, 'update');
+        $file = $request->file('photo');
+
+        if (! $file instanceof UploadedFile) {
+            $this->abortWithErrorCode(
+                'VALIDATION_FAILED',
+                'Choisissez une photo.',
+                422,
+                ['photo' => ['Choisissez une photo.']],
+            );
+        }
+
+        $this->withPhotoErrors(
+            fn () => $this->photos->replace($model, $file, PhotoKind::DishPhoto),
+        );
+
+        return response()->json([
+            'dish' => new RestaurantDishResource($model->fresh()),
+        ]);
+    }
+
+    public function deleteImage(Request $request, string $dish): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $restaurant = $this->resolveOwnedRestaurantFor($user, 'viewAny', Dish::class);
+        $model = $this->findDishOrFail($restaurant, (int) $dish, $user, 'update');
+
+        $this->photos->remove($model, PhotoKind::DishPhoto);
+
+        return response()->json([
+            'dish' => new RestaurantDishResource($model->fresh()),
+        ]);
     }
 
     private function findDishOrFail(

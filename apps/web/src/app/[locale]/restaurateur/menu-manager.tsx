@@ -457,6 +457,12 @@ export function MenuManager({
     }
   }
 
+  function handlePhotoUpdated(dish: RestaurantDish): void {
+    clearFeedback();
+    setCategories((current) => withDish(current, dish, locale));
+    setNotice({ kind: "success", text: t("dish_photo_saved") });
+  }
+
   async function handleAvailability(dish: RestaurantDish): Promise<void> {
     if (pendingDishes.has(dish.id)) {
       return;
@@ -718,6 +724,7 @@ export function MenuManager({
                     onToggle={handleAvailability}
                     onEdit={(item) => startDish(item.category_id, item)}
                     onDelete={handleDeleteDish}
+                    onPhotoUpdated={handlePhotoUpdated}
                   />
                 ))}
               </ul>
@@ -759,6 +766,7 @@ export function MenuManager({
                   onToggle={handleAvailability}
                   onEdit={(item) => startDish(null, item)}
                   onDelete={handleDeleteDish}
+                  onPhotoUpdated={handlePhotoUpdated}
                 />
               ))}
             </ul>

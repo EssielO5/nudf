@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Dish extends Model
+class Dish extends Model implements HasMedia
 {
     /** @use HasFactory<DishFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, InteractsWithMedia, SoftDeletes;
 
     protected $fillable = [
         'restaurant_id',
@@ -37,6 +39,14 @@ class Dish extends Model
             'is_featured' => 'boolean',
             'preparation_time' => 'integer',
         ];
+    }
+
+    /**
+     * Photo du plat (ticket #63) : une seule image, sur le disque privé.
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('photo')->singleFile();
     }
 
     public function restaurant(): BelongsTo

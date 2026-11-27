@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Star } from "lucide-react";
@@ -115,6 +116,7 @@ export default async function RestaurantPage({
           slug={restaurant.slug}
           name={restaurant.name}
           cuisine={restaurant.cuisine_type}
+          imageUrl={restaurant.cover_image}
           size="xl"
           priority
           sizes="100vw"
@@ -129,6 +131,18 @@ export default async function RestaurantPage({
         />
         <div className="container absolute inset-x-0 bottom-0 pb-5 md:pb-7">
           <div className="flex flex-wrap items-center gap-3">
+            {restaurant.logo === null ? null : (
+              <span className="relative h-14 w-14 shrink-0 overflow-hidden border border-primary-foreground/40 bg-primary-foreground/10">
+                <Image
+                  src={restaurant.logo}
+                  alt=""
+                  fill
+                  sizes="56px"
+                  className="object-contain"
+                  id="public-restaurant-logo"
+                />
+              </span>
+            )}
             <h1 className="font-display text-4xl font-bold leading-none sm:text-5xl md:text-6xl">
               {restaurant.name}
             </h1>

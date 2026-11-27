@@ -24,6 +24,15 @@ enum AuditEventType: string
     case DishCreated = 'dish_created';
     case DishUpdated = 'dish_updated';
     case DishDeleted = 'dish_deleted';
+    // Photos du restaurant et des plats (ticket #63) : l'upload, le
+    // remplacement et la suppression ont chacun leur type. Le payload porte
+    // les métadonnées du média, jamais le nom d'origine ni l'URL signée.
+    case RestaurantCoverUploaded = 'restaurant_cover_uploaded';
+    case RestaurantCoverDeleted = 'restaurant_cover_deleted';
+    case RestaurantLogoUploaded = 'restaurant_logo_uploaded';
+    case RestaurantLogoDeleted = 'restaurant_logo_deleted';
+    case DishPhotoUploaded = 'dish_photo_uploaded';
+    case DishPhotoDeleted = 'dish_photo_deleted';
     case RestaurantUpdated = 'restaurant_updated';
     // Onboarding restaurateur (ticket #60, ADR-027) : la soumission et chaque
     // décision admin ont leur propre type, jamais un `admin_action` générique.

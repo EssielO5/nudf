@@ -246,12 +246,13 @@ aucun IDOR. Une catégorie ou un plat d'un autre restaurant répond 404
 | PUT    | `/api/v1/restaurant/categories/{id}` | 🏪 | `{ name?, description?, display_order? }` | `{ category }` ; 404 `CATEGORY_NOT_FOUND` si hors resto, 409 `CATEGORY_DUPLICATE_NAME` si le nom existe déjà (même supprimé) |
 | DELETE | `/api/v1/restaurant/categories/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete ; 409 `CATEGORY_HAS_DISHES` si la catégorie contient encore un plat actif |
 | GET    | `/api/v1/restaurant/dishes` | 🏪 | `?category_id=&page=&per_page=` | `{ data: [dish], meta }` ; `per_page` 1..100 (défaut 30) ; 404 `CATEGORY_NOT_FOUND` si le filtre vise une catégorie hors resto |
-| POST   | `/api/v1/restaurant/dishes` | 🏪 | `{ category_id, name, description?, price, ingredients?, allergens?, is_available?, is_featured?, preparation_time? }` | `{ dish }` (201) ; `price` en centimes, entier 1..100000000 ; `category_id` obligatoire, car un plat sans catégorie ne serait pas visible dans le menu public ; 404 `CATEGORY_NOT_FOUND` si la catégorie est hors resto ; `image` reste interdit jusqu'au ticket #63 |
+| POST   | `/api/v1/restaurant/dishes` | 🏪 | `{ category_id, name, description?, price, ingredients?, allergens?, is_available?, is_featured?, preparation_time? }` | `{ dish }` (201) ; `price` en centimes, entier 1..100000000 ; `category_id` obligatoire, car un plat sans catégorie ne serait pas visible dans le menu public ; 404 `CATEGORY_NOT_FOUND` si la catégorie est hors resto ; `image` est refusé dans le JSON, la photo passe par `POST /dishes/{id}/image` (ticket #63) |
 | GET    | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ dish }` ; `category_id` inclus |
 | PUT    | `/api/v1/restaurant/dishes/{id}` | 🏪 | mêmes champs que POST, tous optionnels, mais `category_id` ne peut pas redevenir `null` | `{ dish }` ; 404 `DISH_NOT_FOUND` si hors resto |
 | PATCH  | `/api/v1/restaurant/dishes/{id}/availability` | 🏪 | `{ is_available: bool }` | `{ dish }` ; valeur explicite, idempotente, auditée |
 | DELETE | `/api/v1/restaurant/dishes/{id}` | 🏪 | - | `{ ok: true }` (200) ; soft delete |
-| POST   | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | `multipart/form-data` | `{ dish }` ; upload Cloudinary, livré au ticket #63 |
+| POST   | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | `multipart/form-data`, champ `photo` | `{ dish }` ; remplace la photo unique ; 404 `DISH_NOT_FOUND` si le plat est hors resto ; 413 `UPLOAD_FILE_TOO_LARGE`, 415 `UPLOAD_INVALID_MIME`, 422 `VALIDATION_FAILED` (`details.photo`) |
+| DELETE | `/api/v1/restaurant/dishes/{id}/image` | 🏪 | - | `{ dish }` avec `image: null` ; idempotent ; 404 `DISH_NOT_FOUND` si le plat est hors resto |
 
 Les listes `ingredients` et `allergens` sont bornées (30 et 15 entrées), chaque
 libellé est court et sans doublon. Les allergènes sont limités aux codes
@@ -286,14 +287,48 @@ livré l'upload contrôlé. Une charge utile hors contrat répond 422
 |---|---|---|---|---|
 | GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant: profileRestaurant }` ; 404 `RESTAURANT_NOT_FOUND` si le compte n'a pas encore de fiche |
 | PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, opening_hours? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une seule sauvegarde auditée |
-| POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data` | `{ restaurant }` |
-| POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data` | `{ restaurant }` |
+| POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace le logo unique |
+| DELETE | `/api/v1/restaurant/profile/logo` | 🏪 | - | `{ restaurant }` avec `logo: null` ; idempotent |
+| POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace la couverture unique |
+| DELETE | `/api/v1/restaurant/profile/cover` | 🏪 | - | `{ restaurant }` avec `cover_image: null` ; idempotent |
 
 L'objet `profileRestaurant` expose `id`, `name`, `slug`, `description`, `phone`,
 `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
-`opening_hours`, `onboarding_status`, `is_active`, `is_public` (calculé par le
-serveur : `approved` et actif) et `updated_at`. Il n'expose jamais `owner_id`,
-le réviseur admin ni la localisation.
+`cover_image`, `logo`, `opening_hours`, `onboarding_status`, `is_active`,
+`is_public` (calculé par le serveur : `approved` et actif) et `updated_at`. Il
+n'expose jamais `owner_id`, le réviseur admin ni la localisation.
+
+### Photos (implémenté #63)
+
+Les photos sont contrôlées par contenu, jamais par le type MIME déclaré. Les
+formats acceptés sont JPEG, PNG, WebP et AVIF. La limite est de 25 Mo pour la
+couverture et le logo, 5 Mo pour un plat. Toute image acceptée est décodée puis
+réencodée en WebP (qualité 82, côté maximal 2000 px pour la couverture, 512 px
+pour le logo, 1600 px pour un plat) : les métadonnées EXIF, commentaires et
+charges embarquées disparaissent, et l'orientation du téléphone est appliquée.
+Le SVG, le GIF, un nom à double extension dangereuse (`photo.php.jpg`) et une
+image de plus de 30 mégapixels sont refusés.
+
+Le fichier est stocké sur le disque privé `media` (`storage/app/private/media`),
+jamais sous `public/`. La colonne `cover_image`, `logo` ou `image` garde une URL
+relative signée (`/api/v1/media/{uuid}/{fichier}?signature=...`), rendue absolue
+par la ressource. La route publique vérifie la signature HMAC et le nom du
+fichier avant de streamer le disque ; une signature absente ou invalide répond
+404, sans révéler l'existence du média. Un upload, un remplacement et une
+suppression écrivent `restaurant_cover_uploaded`, `restaurant_cover_deleted`,
+`restaurant_logo_uploaded`, `restaurant_logo_deleted`, `dish_photo_uploaded` ou
+`dish_photo_deleted` avec les métadonnées du média (jamais le nom d'origine).
+
+| Méthode | Path | Auth | Corps / Query | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/media/{uuid}/{fichier}` | publique, signature | `?signature=` HMAC | fichier `image/webp` ; `Cache-Control: immutable, max-age=31536000, public` ; 404 si signature ou fichier invalide |
+
+Les erreurs d'upload suivent `docs/annexes/error-codes.md` : 413
+`UPLOAD_FILE_TOO_LARGE`, 415 `UPLOAD_INVALID_MIME`, 422 `VALIDATION_FAILED`
+(nom ou dimensions) et 502 `UPLOAD_FAILED` si le disque échoue. Les deux routes
+de photo de fiche utilisent la Policy `updateProfile`, celles d'un plat la
+Policy `update` de `DishPolicy` : un plat d'un autre restaurant répond 404
+`DISH_NOT_FOUND`.
 
 Le nom modifié ne change pas le slug : les liens publics déjà partagés restent
 valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,

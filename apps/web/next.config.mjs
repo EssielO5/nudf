@@ -26,6 +26,34 @@ const withPwa = withPwaInit({
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+/**
+ * Photos servies par l'API (ticket #63). L'optimiseur Next ne charge que
+ * l'origine configurée et le chemin signé : une URL d'image arbitraire reste
+ * refusée. Le repli local keep le développement et les e2e alignés sur
+ * `NEXT_PUBLIC_API_URL`.
+ */
+function apiImagePattern() {
+  try {
+    const api = new URL(
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000",
+    );
+
+    return {
+      protocol: api.protocol.replace(":", ""),
+      hostname: api.hostname,
+      ...(api.port === "" ? {} : { port: api.port }),
+      pathname: "/api/v1/media/**",
+    };
+  } catch {
+    return {
+      protocol: "http",
+      hostname: "localhost",
+      port: "8000",
+      pathname: "/api/v1/media/**",
+    };
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -48,6 +76,13 @@ const nextConfig = {
     // Évite les candidats 3840px inutiles (et le 400 du service worker) :
     // les photos sources font 1200-1800 px de large.
     deviceSizes: [390, 640, 768, 1024, 1280, 1440, 1600],
+    // Les URLs média sont signées et immuables : remplacer une photo crée
+    // une nouvelle URL. Le cache de l'optimiseur peut donc durer un an.
+    minimumCacheTTL: 31536000,
+    remotePatterns: [apiImagePattern()],
+    // Aucun SVG n'est accepté à l'upload ; le laisser bloqué par défaut
+    // évite qu'une future source distante contourne cette règle.
+    dangerouslyAllowSVG: false,
   },
   /**
    * Écran restaurateur (#34) : le lien magique est un secret porteur. La page
