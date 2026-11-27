@@ -192,6 +192,8 @@ export async function RestaurantDashboard({
         initialFreshnessDays={freshnessDays}
       />
 
+      {/* Suivi #70 : le plan doit venir de `stats.plan` dès qu'une offre
+          payante existe, pas seulement des traductions. */}
       <section
         aria-labelledby="dashboard-plan-title"
         className="border border-border bg-card p-4 sm:p-5"

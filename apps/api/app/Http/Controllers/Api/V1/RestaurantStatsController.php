@@ -26,7 +26,8 @@ class RestaurantStatsController extends Controller
 
     /**
      * Plan du pilote (ticket #64) : gratuit, sans facturation et sans donnée
-     * de paiement. Les offres payantes viendront avec la table `plans`.
+     * de paiement. Les offres payantes viendront avec la table `plans`
+     * (suivi #70).
      *
      * @var array{code: string, is_free: bool, price: int, currency: string, billing: string}
      */

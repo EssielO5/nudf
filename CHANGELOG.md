@@ -40,12 +40,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Sécurité
 - Aucune nouvelle table ni donnée de paiement, de carte ou d'abonnement
   sensible dans la réponse ; le plan est un contrat fermé (`free`, prix 0,
-  facturation `none`).
+  facturation `none`). Toute offre payante passera par la table `plans`
+  (ADR-020), avec un nouveau contrat et une revue paiement (suivi #70).
 - Les agrégats restent sans PII et isolés par `RestaurantPolicy::viewStats` ;
   un client, un admin ou un autre restaurateur ne lit rien.
 - Aucune lecture de statistiques n'est journalisée dans l'audit : lecture
   privée de ses propres agrégats, sans mutation ni accès admin. Les mutations
-  (vérification du menu) restent auditées.
+  (vérification du menu) restent auditées. Décision à réévaluer si un accès
+  admin est ajouté (suivi #70).
+- Le nettoyage E2E refuse `nudutin.audit_prune` hors `APP_ENV=local` ou
+  `testing` : une spec ne peut plus effacer des traces d'audit réelles.
 
 ## [Non publié] : Photos du restaurant et des plats (#63)
 

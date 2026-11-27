@@ -109,12 +109,9 @@ export function clearApiCache(): void {
   ]);
 }
 
-/**
- * Exécute une expression PHP dans l'API locale, sans prompt. Réservé aux
- * scénarios e2e qui doivent prouver un cas limite (XSS, contenu trop long) :
- * la spec restaure toujours la donnée initiale dans un `finally`.
- */
-export function runApiTinker(expression: string): string {
+const ALLOWED_AUDIT_CLEANUP_ENVIRONMENTS = new Set(["local", "testing"]);
+
+function runApiTinkerRaw(expression: string): string {
   return execDockerWithRetry([
     "compose",
     "exec",
@@ -126,4 +123,26 @@ export function runApiTinker(expression: string): string {
     "--execute",
     expression,
   ]).trim();
+}
+
+/**
+ * Exécute une expression PHP dans l'API locale, sans prompt. Réservé aux
+ * scénarios e2e qui doivent poser ou nettoyer une fixture.
+ *
+ * Une expression qui utilise `nudutin.audit_prune` n'est acceptée qu'en
+ * local/testing : une spec ne doit jamais effacer des traces d'audit
+ * réelles.
+ */
+export function runApiTinker(expression: string): string {
+  if (expression.includes("nudutin.audit_prune")) {
+    const environment = runApiTinkerRaw("echo app()->environment();");
+
+    if (!ALLOWED_AUDIT_CLEANUP_ENVIRONMENTS.has(environment)) {
+      throw new Error(
+        `Nettoyage d'audit refusé hors local/testing (APP_ENV=${environment}).`,
+      );
+    }
+  }
+
+  return runApiTinkerRaw(expression);
 }
