@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   PlaceOrderPayloadSchema,
@@ -36,6 +37,21 @@ interface CheckoutFields {
 }
 
 /**
+ * Repère d'étape du formulaire (ticket #76). Purement visuel : le titre de
+ * section reste le nom accessible, et la numérotation suit l'ordre réel.
+ */
+function StepMarker({ step }: { step: number }): React.JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid h-7 w-7 shrink-0 place-items-center border border-primary bg-background font-mono text-xs font-bold tabular-nums text-primary"
+    >
+      {step}
+    </span>
+  );
+}
+
+/**
  * Checkout invité (ticket #72, ADR-028).
  *
  * Le client saisit son nom, son téléphone, le retrait ou la livraison, une
@@ -66,9 +82,37 @@ export function CheckoutScreen({
   const idempotencyKey = useRef<string | null>(null);
 
   if (!hydrated) {
+    // Squelette calqué sur le formulaire : le titre, l'intro et les blocs
+    // réservent la hauteur, la bascule d'hydratation ne décale pas la page.
     return (
-      <main className="container py-10">
-        <p className="text-sm text-muted-foreground">{cartT("loading")}</p>
+      <main className="container py-10" aria-busy="true">
+        <h1 className="font-display text-4xl font-extrabold">{t("title")}</h1>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {cartT("loading")}
+        </p>
+        <div
+          aria-hidden="true"
+          className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]"
+        >
+          <div className="min-w-0 space-y-6">
+            <div className="h-56 border border-border bg-card" />
+            <div className="h-52 border border-border bg-card" />
+            <div className="h-48 border border-border bg-card" />
+            <div className="h-32 border border-primary/40 bg-primary/5" />
+            <div className="h-11 w-48 bg-secondary" />
+          </div>
+          <aside className="h-fit border border-border bg-card p-5">
+            <div className="h-6 w-1/2 bg-secondary" />
+            <div className="mt-4 h-4 w-full bg-secondary/70" />
+            <div className="mt-2 h-4 w-3/4 bg-secondary/70" />
+            <div className="mt-4 h-10 w-full border-t border-border bg-secondary/40" />
+            <div className="mt-3 h-4 w-full bg-secondary/70" />
+            <div className="mt-3 h-4 w-2/3 bg-secondary/70" />
+          </aside>
+        </div>
+        <p className="sr-only" role="status">
+          {cartT("loading")}
+        </p>
       </main>
     );
   }
@@ -196,12 +240,20 @@ export function CheckoutScreen({
         {t("intro", { restaurant: cart.restaurant.name })}
       </p>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <form onSubmit={handleSubmit} noValidate className="min-w-0">
+      <div className="motion-page mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={pending}
+          className="min-w-0"
+        >
           <section aria-labelledby="checkout-contact" className="border border-border bg-card p-5">
-            <h2 id="checkout-contact" className="font-display text-xl font-bold">
-              {t("contact_title")}
-            </h2>
+            <div className="flex items-center gap-3">
+              <StepMarker step={1} />
+              <h2 id="checkout-contact" className="font-display text-xl font-bold">
+                {t("contact_title")}
+              </h2>
+            </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <AuthField
                 id="checkout-name"
@@ -232,12 +284,13 @@ export function CheckoutScreen({
           </section>
 
           <fieldset className="mt-6 border border-border bg-card p-5">
-            <legend className="px-1 font-display text-xl font-bold">
+            <legend className="inline-flex items-center gap-3 px-1 font-display text-xl font-bold">
+              <StepMarker step={2} />
               {t("fulfillment_title")}
             </legend>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label
-                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 ${
+                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 transition-colors ${
                   fields.fulfillment === "pickup"
                     ? "border-primary bg-primary/5"
                     : "border-border"
@@ -261,7 +314,7 @@ export function CheckoutScreen({
                 </span>
               </label>
               <label
-                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 ${
+                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 transition-colors ${
                   fields.fulfillment === "restaurant_delivery"
                     ? "border-primary bg-primary/5"
                     : "border-border"
@@ -295,7 +348,7 @@ export function CheckoutScreen({
             </div>
 
             {fields.fulfillment === "restaurant_delivery" ? (
-              <div className="mt-4">
+              <div data-testid="checkout-address-step" className="motion-step mt-4">
                 <AuthField
                   id="checkout-address"
                   name="address"
@@ -312,9 +365,12 @@ export function CheckoutScreen({
           </fieldset>
 
           <section aria-labelledby="checkout-note" className="mt-6 border border-border bg-card p-5">
-            <h2 id="checkout-note" className="font-display text-xl font-bold">
-              {t("notes_title")}
-            </h2>
+            <div className="flex items-center gap-3">
+              <StepMarker step={3} />
+              <h2 id="checkout-note" className="font-display text-xl font-bold">
+                {t("notes_title")}
+              </h2>
+            </div>
             <label
               htmlFor="checkout-notes"
               className="mt-3 block text-sm font-semibold"
@@ -346,9 +402,12 @@ export function CheckoutScreen({
             aria-labelledby="checkout-payment"
             className="mt-6 border border-primary/40 bg-primary/5 p-5"
           >
-            <h2 id="checkout-payment" className="font-display text-xl font-bold">
-              {t("payment_title")}
-            </h2>
+            <div className="flex items-center gap-3">
+              <StepMarker step={4} />
+              <h2 id="checkout-payment" className="font-display text-xl font-bold">
+                {t("payment_title")}
+              </h2>
+            </div>
             <p className="mt-2 text-sm leading-relaxed">{t("cash_notice")}</p>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               {t("online_disabled")}
@@ -358,7 +417,7 @@ export function CheckoutScreen({
           {error === null ? null : (
             <p
               role="alert"
-              className="mt-4 border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+              className="motion-step mt-4 border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
             >
               {error}
             </p>
@@ -368,8 +427,12 @@ export function CheckoutScreen({
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex min-h-11 items-center justify-center bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+              data-testid="checkout-submit"
+              className="inline-flex min-h-11 items-center justify-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
             >
+              {pending ? (
+                <Loader2 size={16} aria-hidden="true" className="animate-spin" />
+              ) : null}
               {pending ? t("submitting") : t("submit")}
             </button>
             <Link

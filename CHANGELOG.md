@@ -15,6 +15,39 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Animations et finition du parcours (#76)
+
+### Ajouté
+- Retour d'ajout au panier non bloquant : pastille « Ajouté au panier »
+  pendant 1,8 s, compteur d'en-tête animé et annonce live conservée.
+- Grammaire de mouvement partagée dans `globals.css` : page qui se pose,
+  étapes qui apparaissent, confirmation d'ajout et rail de statut. Tout passe
+  par `transform` et `opacity`, et `prefers-reduced-motion` coupe le mouvement.
+- Panier et checkout : squelettes stables, le panier réservant la hauteur de
+  l'état vide et le checkout celle du formulaire. Le checkout numérote ses
+  quatre étapes et anime l'adresse de livraison quand elle apparaît.
+- Confirmation : référence mise en avant, copie accessible au clavier et au
+  lecteur d'écran, statut coloré. Le suivi gagne un rail de progression
+  (attente, acceptée, préparation, prête, terminée) qui bat une fois au
+  changement de statut et annonce le nouveau statut en live.
+- Le bouton de rafraîchissement du suivi garde le focus avec `aria-disabled`
+  au lieu de `disabled`.
+- Tests : Vitest sur `orderProgressFor`, Playwright ajout, panier, checkout,
+  confirmation, suivi, mouvement réduit, contenus longs et HTML, copie de la
+  référence.
+- Mesure : `docs/perf/animations-2026-11-27.md` (Lighthouse mobile 90 sur la
+  fiche publique, 96-97 sur le panier vide, CLS 0 sur le parcours).
+
+### Sécurité
+- Aucun HTML utilisateur injecté : les animations ne reçoivent que des classes
+  fixes et la référence serveur.
+- Aucune dépendance ajoutée ; le First Load JS partagé reste à 105 kB.
+- Aucune commande, aucun téléphone et aucune adresse dans une animation ou un
+  journal ; la copie ne transmet que la référence.
+- Tests négatifs : contenu long et HTML restent du texte, aucune exécution ;
+  `prefers-reduced-motion` supprime le mouvement, le clavier et les annonces
+  restent intacts.
+
 ## [Non publié] : Revue sécurité #73
 
 ### Corrigé

@@ -65,13 +65,13 @@ export function ConfirmationScreen({
         <CheckCircle2
           size={32}
           aria-hidden="true"
-          className="mt-1 shrink-0 text-primary"
+          className="motion-stamp mt-1 shrink-0 text-primary"
         />
         <div>
           <h1 className="font-display text-4xl font-extrabold">
             {t("confirmation_title")}
           </h1>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
             {t("confirmation_intro", {
               name: order.customer_name ?? t("contact"),
             })}
@@ -79,7 +79,10 @@ export function ConfirmationScreen({
         </div>
       </div>
 
-      <div className="mt-8 max-w-3xl">
+      <div
+        data-testid="confirmation-summary"
+        className="motion-page mt-8 max-w-3xl"
+      >
         <OrderSummary order={order} locale={locale} />
       </div>
 

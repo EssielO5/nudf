@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ShoppingBag, Trash2 } from "lucide-react";
+import { Check, ShoppingBag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Dish } from "@nudf/shared-types";
 import { QuantityStepper } from "@/components/cart/quantity-stepper";
@@ -39,12 +39,25 @@ export function AddToCartButton({
   const [switchOpen, setSwitchOpen] = useState(false);
   const [lineLimit, setLineLimit] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [feedback, setFeedback] = useState(0);
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const line = lineFor(cart, dish.id);
   const target = restaurant;
   const item = cartDishFrom(dish);
+
+  // Le repère visuel d'ajout vit moins de deux secondes, sans voler le focus
+  // ni bloquer les boutons de quantité. Le texte reste dans la région live.
+  useEffect(() => {
+    if (feedback === 0) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setFeedback(0), 1900);
+
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
 
   useEffect(() => {
     if (!switchOpen) {
@@ -117,6 +130,7 @@ export function AddToCartButton({
 
     setLineLimit(false);
     setAnnouncement(t("added", { name: dish.name }));
+    setFeedback((count) => count + 1);
   }
 
   function confirmSwitch(): void {
@@ -124,6 +138,7 @@ export function AddToCartButton({
     setSwitchOpen(false);
     setLineLimit(false);
     setAnnouncement(t("added", { name: dish.name }));
+    setFeedback((count) => count + 1);
   }
 
   if (!hydrated) {
@@ -135,7 +150,19 @@ export function AddToCartButton({
   }
 
   return (
-    <div className="flex min-w-0 flex-col items-end gap-2">
+    <div className="relative flex min-w-0 flex-col items-end gap-2">
+      {feedback === 0 ? null : (
+        <span
+          key={feedback}
+          aria-hidden="true"
+          data-testid="cart-added-feedback"
+          className="motion-added pointer-events-none absolute right-full top-0 z-20 mr-2 inline-flex items-center gap-1.5 whitespace-nowrap border border-primary bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground"
+        >
+          <Check size={13} aria-hidden="true" />
+          {t("added_feedback")}
+        </span>
+      )}
+
       {line === null ? (
         <button
           type="button"

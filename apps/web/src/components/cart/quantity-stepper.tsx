@@ -41,7 +41,11 @@ export function QuantityStepper({
       >
         <Minus size={14} aria-hidden="true" />
       </button>
-      <span className="min-w-8 text-center text-sm font-bold" aria-live="polite">
+      <span
+        key={quantity}
+        className="motion-cart-pop min-w-8 text-center text-sm font-bold tabular-nums"
+        aria-live="polite"
+      >
         {quantity}
       </span>
       <button

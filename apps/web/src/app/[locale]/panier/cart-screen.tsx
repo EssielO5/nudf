@@ -23,13 +23,12 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
   const [confirmClear, setConfirmClear] = useState(false);
 
   if (!hydrated) {
+    // Le squelette réserve la hauteur de l'état vide : une ouverture directe
+    // du panier garde un CLS quasi nul (mesure docs/perf/animations-*.md).
     return (
-      <main className="container flex flex-col items-start py-10">
+      <main className="container flex flex-col items-start py-10" aria-busy="true">
         <h1 className="font-display text-4xl font-extrabold">{t("title")}</h1>
-        <div
-          className="mt-8 flex min-h-[18rem] w-full items-center justify-center border border-dashed border-border p-8"
-          aria-busy="true"
-        >
+        <div className="mt-8 flex min-h-[18rem] w-full items-center justify-center border border-dashed border-border p-8">
           <p className="text-sm text-muted-foreground">{t("loading")}</p>
         </div>
       </main>
@@ -40,7 +39,7 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
     return (
       <main className="container flex flex-col items-start py-10">
         <h1 className="font-display text-4xl font-extrabold">{t("title")}</h1>
-        <div className="mt-8 flex w-full flex-col items-start gap-4 border border-dashed border-border p-8">
+        <div className="motion-page mt-8 flex w-full flex-col items-start gap-4 border border-dashed border-border p-8">
           <ShoppingBag size={40} aria-hidden="true" className="text-muted-foreground" />
           <h2 className="font-display text-2xl font-bold">{t("empty_title")}</h2>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -68,7 +67,10 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
         })}
       </p>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div
+        data-testid="cart-content"
+        className="motion-page mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]"
+      >
         <section aria-labelledby="cart-lines-title" className="min-w-0">
           <h2 id="cart-lines-title" className="sr-only">
             {t("lines_title")}
@@ -82,7 +84,7 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
                 {line.image === null ? (
                   <div
                     aria-hidden="true"
-                    className="grid h-20 w-20 shrink-0 place-items-center border border-border bg-secondary text-muted-foreground"
+                    className="grid h-20 w-20 shrink-0 place-items-center border border-border bg-muted text-secondary"
                   >
                     <ShoppingBag size={24} />
                   </div>
@@ -147,7 +149,7 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
               {t("add_more")}
             </Link>
             {confirmClear ? (
-              <div className="flex items-center gap-2">
+              <div className="motion-step flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {

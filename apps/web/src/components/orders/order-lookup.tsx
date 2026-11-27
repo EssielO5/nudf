@@ -88,13 +88,17 @@ export function OrderLookup({
     setNotice(null);
 
     try {
-      setOrder(
-        await trackOrder({
-          reference: order.reference,
-          phone: trackedPhone,
-        }),
+      const next = await trackOrder({
+        reference: order.reference,
+        phone: trackedPhone,
+      });
+
+      setNotice(
+        next.status === order.status
+          ? t("refresh_success")
+          : t("status_changed", { status: t(`status_${next.status}`) }),
       );
-      setNotice(t("refresh_success"));
+      setOrder(next);
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("track_error")));
     } finally {
@@ -129,12 +133,13 @@ export function OrderLookup({
 
   if (order !== null) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="motion-page flex flex-col gap-6">
         {notice === null ? null : (
           <p
+            key={notice}
             role="status"
             data-testid="order-notice"
-            className="border border-primary/40 bg-primary/5 p-3 text-sm text-foreground"
+            className="motion-step border border-primary/40 bg-primary/5 p-3 text-sm text-foreground"
           >
             {notice}
           </p>
@@ -143,7 +148,7 @@ export function OrderLookup({
         {error === null ? null : (
           <p
             role="alert"
-            className="border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+            className="motion-step border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
           >
             {error}
           </p>
@@ -182,8 +187,10 @@ export function OrderLookup({
             <button
               type="button"
               onClick={handleCancel}
-              disabled={pending}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+              aria-disabled={pending}
+              className={`mt-3 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                pending ? "cursor-wait opacity-70" : ""
+              }`}
             >
               <XCircle size={16} aria-hidden="true" />
               {pendingAction === "cancel"
@@ -197,8 +204,10 @@ export function OrderLookup({
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={pending}
-            className="inline-flex min-h-11 items-center gap-2 border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+            aria-disabled={pending}
+            className={`inline-flex min-h-11 items-center gap-2 border border-border px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+              pending ? "cursor-wait opacity-70" : ""
+            }`}
           >
             <RefreshCw size={16} aria-hidden="true" />
             {pendingAction === "refresh" ? t("refresh_pending") : t("refresh")}

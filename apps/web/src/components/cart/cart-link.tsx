@@ -29,7 +29,9 @@ export function CartLink({ locale }: { locale: string }): React.JSX.Element {
       <span className="hidden sm:inline">{t("nav")}</span>
       {hydrated && count > 0 ? (
         <span
-          className="grid h-5 min-w-5 place-items-center bg-accent px-1 text-[0.6875rem] font-bold text-accent-foreground"
+          key={count}
+          data-testid="cart-count"
+          className="motion-cart-pop grid h-5 min-w-5 place-items-center bg-accent px-1 text-[0.6875rem] font-bold tabular-nums text-accent-foreground"
           aria-hidden="true"
         >
           {count}
