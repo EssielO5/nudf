@@ -156,18 +156,32 @@ test("le client annule avant acceptation et voit le motif", async ({
   request,
 }) => {
   const reference = await createGuestOrder(request);
+  const xssReason = '<img src=x onerror="window.__xss=1">';
+
+  let dialogOpened = false;
+  page.on("dialog", async (dialog) => {
+    dialogOpened = true;
+    await dialog.dismiss();
+  });
 
   await page.goto(`/fr/suivi?reference=${encodeURIComponent(reference)}`);
   await page.getByLabel("Téléphone").fill(CUSTOMER_PHONE);
   await page.getByRole("button", { name: "Suivre ma commande" }).click();
 
-  await page.getByLabel("Motif (facultatif)").fill("Je change d'avis.");
+  await page.getByLabel("Motif (facultatif)").fill(xssReason);
   await page.getByRole("button", { name: "Annuler ma commande" }).click();
 
   await expect(page.getByText("Annulée").first()).toBeVisible();
   await expect(page.getByTestId("order-cancellation-reason")).toContainText(
-    "Je change d'avis.",
+    xssReason,
   );
+
+  const executed = await page.evaluate(
+    () => (window as unknown as { __xss?: number }).__xss,
+  );
+
+  expect(executed).toBeUndefined();
+  expect(dialogOpened).toBe(false);
 });
 
 test("les textes du client restent du texte dans le back-office", async ({
@@ -176,8 +190,21 @@ test("les textes du client restent du texte dans le back-office", async ({
 }) => {
   const xssName = 'E2E Cycle <img src=x onerror="window.__xss=1">';
   const xssNote = "<script>window.__xss=1</script>";
+  const xssReason =
+    '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
 
   await createGuestOrder(request, xssName, xssNote);
+
+  const cancelledReference = await createGuestOrder(request);
+  const cancelled = await request.post(`${API_URL}/api/v1/orders/cancel`, {
+    data: {
+      reference: cancelledReference,
+      phone: CUSTOMER_PHONE,
+      reason: xssReason,
+    },
+    headers: { Accept: "application/json" },
+  });
+  expect(cancelled.status()).toBe(200);
 
   let dialogOpened = false;
   page.on("dialog", async (dialog) => {
@@ -190,6 +217,11 @@ test("les textes du client restent du texte dans le back-office", async ({
 
   await expect(page.getByText(xssName).first()).toBeVisible();
   await expect(page.getByText(xssNote).first()).toBeVisible();
+
+  const cancelledCard = page
+    .getByTestId("restaurant-order-card")
+    .filter({ hasText: cancelledReference });
+  await expect(cancelledCard).toContainText(xssReason);
 
   const executed = await page.evaluate(
     () => (window as unknown as { __xss?: number }).__xss,

@@ -30,6 +30,10 @@ Schedule::command('audit:prune')->dailyAt('03:30')->withoutOverlapping();
 // remboursement ne doivent pas disparaître avec elle.
 Schedule::command('audit:prune-failed')->dailyAt('03:45')->withoutOverlapping();
 
+// Les emails en file en échec contiennent l'adresse du destinataire (PII) :
+// même rétention courte que les jobs d'audit, sans toucher aux paiements.
+Schedule::command('mail:prune-failed')->dailyAt('03:50')->withoutOverlapping();
+
 // Purge du journal d'erreurs au-delà de 90 jours (ADR-021, ticket #56).
 // Idempotente et sans chevauchement : une seconde exécution ne supprime rien.
 Schedule::command('errors:prune')->dailyAt('04:00')->withoutOverlapping();

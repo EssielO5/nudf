@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Rules\NoControlCharacters;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -34,7 +35,7 @@ abstract class OrderReasonRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => ['required', 'string', 'min:3', 'max:500'],
+            'reason' => ['required', 'string', 'min:3', 'max:500', new NoControlCharacters],
         ];
     }
 }

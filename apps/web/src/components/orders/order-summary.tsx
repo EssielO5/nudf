@@ -80,7 +80,9 @@ export function OrderSummary({
           )}
           <div>
             <dt className="text-muted-foreground">{t("contact")}</dt>
-            <dd className="font-medium">{order.customer_name}</dd>
+            <dd className="font-medium">
+              {order.customer_name ?? t("contact")}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">{t("payment")}</dt>

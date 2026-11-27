@@ -31,6 +31,15 @@ class Order extends Model
      */
     public ?string $lifecycleAction = null;
 
+    /**
+     * Acteur métier de la transition en cours (`client`, `restaurant` ou
+     * `system`), posé par `OrderLifecycle` avant la sauvegarde. Comme
+     * `lifecycleAction`, il n'est pas persisté : les observateurs l'ajoutent
+     * au contexte d'audit sans confondre l'acteur authentifié avec l'acteur
+     * métier.
+     */
+    public ?string $lifecycleActor = null;
+
     protected $fillable = [
         'reference',
         'idempotency_key',

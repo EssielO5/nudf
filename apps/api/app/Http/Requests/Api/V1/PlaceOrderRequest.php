@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Rules\NoControlCharacters;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,13 @@ class PlaceOrderRequest extends FormRequest
         return [
             'restaurant_id' => ['required', 'integer', 'min:1'],
             'fulfillment_type' => ['required', Rule::in(['pickup', 'restaurant_delivery'])],
-            'customer_name' => ['required', 'string', 'min:2', 'max:120'],
+            'customer_name' => [
+                'required',
+                'string',
+                'min:2',
+                'max:120',
+                new NoControlCharacters,
+            ],
             'customer_phone' => ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
             'delivery_address' => [
                 'exclude_if:fulfillment_type,pickup',
@@ -55,11 +62,12 @@ class PlaceOrderRequest extends FormRequest
                 'string',
                 'min:5',
                 'max:255',
+                new NoControlCharacters,
                 Rule::requiredIf(
                     fn (): bool => $this->input('fulfillment_type') === 'restaurant_delivery',
                 ),
             ],
-            'delivery_notes' => ['nullable', 'string', 'max:500'],
+            'delivery_notes' => ['nullable', 'string', 'max:500', new NoControlCharacters],
             'payment_method' => ['required', 'string', 'max:40'],
             'idempotency_key' => [
                 'required',
@@ -89,6 +97,7 @@ class PlaceOrderRequest extends FormRequest
             'prepared_at' => ['prohibited'],
             'delivered_at' => ['prohibited'],
             'cancelled_at' => ['prohibited'],
+            'cancellation_reason' => ['prohibited'],
             'items.*.dish_name' => ['prohibited'],
             'items.*.total_price' => ['prohibited'],
             'items.*.name' => ['prohibited'],
@@ -146,6 +155,7 @@ class PlaceOrderRequest extends FormRequest
             'prepared_at.prohibited' => 'La date de préparation est déterminée par le serveur.',
             'delivered_at.prohibited' => 'La date de remise est déterminée par le serveur.',
             'cancelled_at.prohibited' => 'La date d\'annulation est déterminée par le serveur.',
+            'cancellation_reason.prohibited' => 'Le motif d\'annulation est déterminé par le serveur.',
             'items.*.dish_name.prohibited' => 'Le nom du plat est recopié par le serveur.',
             'items.*.total_price.prohibited' => 'Le total d\'une ligne est calculé par le serveur.',
             'items.*.name.prohibited' => 'Le nom du plat est recopié par le serveur.',

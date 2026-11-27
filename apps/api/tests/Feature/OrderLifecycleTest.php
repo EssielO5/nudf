@@ -181,6 +181,7 @@ class OrderLifecycleTest extends TestCase
         $this->assertEquals([
             'status' => 'confirmed',
             'action' => 'accepted',
+            'actor' => 'restaurant',
         ], $audit->after);
 
         $analytics = DB::table('analytics_events')
@@ -196,7 +197,7 @@ class OrderLifecycleTest extends TestCase
             json_decode((string) $analytics->metadata, true),
         );
 
-        Mail::assertSent(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
+        Mail::assertQueued(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
             return $mail->order->id === $order->id && $mail->status === 'confirmed';
         });
     }
@@ -238,11 +239,12 @@ class OrderLifecycleTest extends TestCase
 
         $audit = $this->auditEvent($order, 'order_status_changed');
         $this->assertSame('rejected', $audit->after['action']);
+        $this->assertSame('restaurant', $audit->after['actor']);
         $this->assertTrue($audit->after['reason_present']);
         $this->assertArrayNotHasKey('reason', $audit->after);
         $this->assertStringNotContainsString('Rupture de stock', (string) json_encode($audit->after));
 
-        Mail::assertSent(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
+        Mail::assertQueued(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
             return $mail->order->id === $order->id && $mail->status === 'cancelled';
         });
     }
@@ -506,6 +508,7 @@ class OrderLifecycleTest extends TestCase
         $audit = $this->auditEvent($order, 'order_status_changed');
         $this->assertSame('system', $audit->actor_type);
         $this->assertSame('cancelled', $audit->after['action']);
+        $this->assertSame('client', $audit->after['actor']);
         $this->assertTrue($audit->after['reason_present']);
     }
 
@@ -652,6 +655,14 @@ class OrderLifecycleTest extends TestCase
 
         $recent = $this->makeOrder();
 
+        // Une commande déjà acceptée ne doit jamais être annulée par
+        // l'expiration, même si son horodatage de création est ancien.
+        $accepted = $this->makeOrder(['status' => 'confirmed']);
+        $accepted->forceFill(['created_at' => now()->subMinutes(11)])->saveQuietly();
+
+        $preparing = $this->makeOrder(['status' => 'preparing']);
+        $preparing->forceFill(['created_at' => now()->subMinutes(11)])->saveQuietly();
+
         Mail::fake();
 
         $this->artisan('orders:expire')->assertSuccessful();
@@ -672,10 +683,13 @@ class OrderLifecycleTest extends TestCase
         $audit = $this->auditEvent($clientOrder, 'order_status_changed');
         $this->assertSame('system', $audit->actor_type);
         $this->assertSame('expired', $audit->after['action']);
+        $this->assertSame('system', $audit->after['actor']);
 
         $this->assertSame('pending', $recent->fresh()->status);
+        $this->assertSame('confirmed', $accepted->fresh()->status);
+        $this->assertSame('preparing', $preparing->fresh()->status);
 
-        Mail::assertSent(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($clientOrder): bool {
+        Mail::assertQueued(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($clientOrder): bool {
             return $mail->order->id === $clientOrder->id && $mail->status === 'cancelled';
         });
     }
@@ -686,7 +700,7 @@ class OrderLifecycleTest extends TestCase
 
         $order = $this->makeOrder(['client_id' => $this->client->id]);
 
-        Mail::assertSent(RestaurantNewOrder::class, static function (RestaurantNewOrder $mail) use ($order): bool {
+        Mail::assertQueued(RestaurantNewOrder::class, static function (RestaurantNewOrder $mail) use ($order): bool {
             return $mail->order->id === $order->id;
         });
 
@@ -694,7 +708,7 @@ class OrderLifecycleTest extends TestCase
 
         $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/accept')->assertOk();
 
-        Mail::assertSent(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
+        Mail::assertQueued(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($order): bool {
             return $mail->order->id === $order->id
                 && $mail->status === 'confirmed';
         });
@@ -712,13 +726,103 @@ class OrderLifecycleTest extends TestCase
             'delivery_notes' => $note,
         ]);
 
-        $mail = Mail::sent(RestaurantNewOrder::class)->first();
+        $mail = Mail::queued(RestaurantNewOrder::class)->first();
 
         $this->assertNotNull($mail);
         $mail->assertSeeInHtml($name);
         $mail->assertSeeInHtml($note);
         $mail->assertDontSeeInHtml($name, false);
         $mail->assertDontSeeInHtml($note, false);
+    }
+
+    public function test_status_email_escapes_the_cancellation_reason(): void
+    {
+        Mail::fake();
+
+        $order = $this->makeOrder(['client_id' => $this->client->id]);
+        $reason = '<script>alert(1)</script><img src=x onerror=alert(2)>';
+
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/reject', [
+            'reason' => $reason,
+        ])->assertOk();
+
+        $mail = Mail::queued(OrderStatusUpdate::class)
+            ->first(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'cancelled'
+                && $mail->forRestaurant === false);
+
+        $this->assertNotNull($mail);
+        $mail->assertSeeInHtml($reason);
+        $mail->assertDontSeeInHtml($reason, false);
+    }
+
+    public function test_guest_cancellation_reason_is_escaped_in_the_restaurant_email(): void
+    {
+        Mail::fake();
+
+        $order = $this->makeOrder();
+        $reason = '<img src=x onerror=alert(1)>';
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+            'reason' => $reason,
+        ])->assertOk();
+
+        $mail = Mail::queued(OrderStatusUpdate::class)
+            ->first(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'cancelled'
+                && $mail->forRestaurant === true);
+
+        $this->assertNotNull($mail);
+        $mail->assertSeeInHtml($reason);
+        $mail->assertDontSeeInHtml($reason, false);
+    }
+
+    public function test_cancellation_reason_rejects_control_characters(): void
+    {
+        $order = $this->makeOrder();
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+            'reason' => "Je change\0d'avis.",
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['reason']]]);
+
+        $this->assertSame('pending', $order->fresh()->status);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/reject', [
+            'reason' => "Rupture\0de stock.",
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['reason']]]);
+
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_order_mailables_survive_queue_serialization(): void
+    {
+        $order = $this->makeOrder(['client_id' => $this->client->id]);
+
+        $statusMail = new OrderStatusUpdate($order, 'cancelled');
+        $newOrderMail = new RestaurantNewOrder($order);
+
+        $restoredStatus = unserialize(serialize($statusMail));
+        $restoredNewOrder = unserialize(serialize($newOrderMail));
+
+        $this->assertInstanceOf(OrderStatusUpdate::class, $restoredStatus);
+        $this->assertInstanceOf(RestaurantNewOrder::class, $restoredNewOrder);
+        $this->assertSame($order->id, $restoredStatus->order->id);
+        $this->assertSame($order->id, $restoredNewOrder->order->id);
+        $this->assertSame('cancelled', $restoredStatus->status);
     }
 
     public function test_public_tracking_returns_the_timeline_without_internal_ids(): void

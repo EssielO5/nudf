@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Rules\NoControlCharacters;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -41,7 +42,7 @@ class CancelGuestOrderRequest extends FormRequest
         return [
             'reference' => ['required', 'string', 'min:6', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
             'phone' => ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
-            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500', new NoControlCharacters],
         ];
     }
 

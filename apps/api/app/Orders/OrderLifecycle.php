@@ -202,6 +202,7 @@ final class OrderLifecycle
             $locked->lifecycleAction = str_ends_with($action, '_cancelled')
                 ? 'cancelled'
                 : $action;
+            $locked->lifecycleActor = $actorType;
             $locked->forceFill($attributes)->save();
 
             $locked->statusEvents()->create([

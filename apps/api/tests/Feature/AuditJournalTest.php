@@ -9,6 +9,7 @@ use App\Audit\AuditEventType;
 use App\Audit\AuditRecorder;
 use App\Console\Commands\PruneAuditCommand;
 use App\Console\Commands\PruneFailedAuditJobsCommand;
+use App\Console\Commands\PruneFailedMailJobsCommand;
 use App\Jobs\WriteAuditEvent;
 use App\Models\AuditEvent;
 use App\Models\Dish;
@@ -706,6 +707,29 @@ class AuditJournalTest extends TestCase
         );
     }
 
+    public function test_failed_mail_jobs_are_pruned_without_touching_other_failed_jobs(): void
+    {
+        Carbon::setTestNow('2026-11-23 12:00:00');
+
+        $oldMail = $this->insertFailedJob('Illuminate\\Mail\\SendQueuedMailable', now()->subHours(49));
+        $recentMail = $this->insertFailedJob('Illuminate\\Mail\\SendQueuedMailable', now()->subHours(47));
+        $oldOther = $this->insertFailedJob('App\\Jobs\\OtherJob', now()->subHours(49));
+
+        $this->assertSame(0, Artisan::call('mail:prune-failed'));
+
+        $this->assertDatabaseMissing('failed_jobs', ['uuid' => $oldMail]);
+        $this->assertDatabaseHas('failed_jobs', ['uuid' => $recentMail]);
+        $this->assertDatabaseHas('failed_jobs', ['uuid' => $oldOther]);
+    }
+
+    public function test_failed_mail_jobs_retention_cannot_be_shortened(): void
+    {
+        $this->assertFalse(
+            (new PruneFailedMailJobsCommand)->getDefinition()->hasOption('hours'),
+            'La purge des emails en échec ne doit pas pouvoir raccourcir la rétention.',
+        );
+    }
+
     public function test_purge_is_scheduled_without_overlapping(): void
     {
         $events = collect(app(Schedule::class)->events());
@@ -725,6 +749,14 @@ class AuditJournalTest extends TestCase
         $this->assertNotNull($failed, 'La purge des jobs d\'audit en échec doit être planifiée.');
         $this->assertSame('45 3 * * *', $failed->expression);
         $this->assertTrue($failed->withoutOverlapping);
+
+        $failedMail = $events->first(
+            fn ($event) => str_contains((string) $event->command, 'mail:prune-failed'),
+        );
+
+        $this->assertNotNull($failedMail, 'La purge des emails en échec doit être planifiée.');
+        $this->assertSame('50 3 * * *', $failedMail->expression);
+        $this->assertTrue($failedMail->withoutOverlapping);
 
         $this->assertFalse(
             $events->contains(fn ($event) => str_contains((string) $event->command, 'queue:prune-failed')),

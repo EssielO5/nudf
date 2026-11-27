@@ -283,6 +283,30 @@ class GuestOrderTest extends TestCase
         $this->assertSame(0, Order::where('restaurant_id', $this->restaurant->id)->count());
     }
 
+    public function test_server_rejects_a_client_provided_cancellation_reason(): void
+    {
+        $this->postJson('/api/v1/orders', $this->payload([
+            'cancellation_reason' => 'Motif forgé par le client.',
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['cancellation_reason']]]);
+
+        $this->assertSame(0, Order::where('restaurant_id', $this->restaurant->id)->count());
+    }
+
+    public function test_server_rejects_control_characters_in_free_text(): void
+    {
+        $this->postJson('/api/v1/orders', $this->payload([
+            'delivery_notes' => "Sans piment\0et sans oignon.",
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['delivery_notes']]]);
+
+        $this->assertSame(0, Order::where('restaurant_id', $this->restaurant->id)->count());
+    }
+
     public function test_server_rejects_invalid_quantities(): void
     {
         foreach ([0, -1, 21] as $quantity) {

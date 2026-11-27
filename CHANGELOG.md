@@ -15,6 +15,38 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité #73
+
+### Corrigé
+- Les emails du cycle de commande sont mis en file après le commit
+  (`ShouldQueue` non requis, `Mail::queue`) : un SMTP lent ne bloque plus la
+  requête ni `orders:expire`. Les échecs d'envoi passent par `failed_jobs` et
+  par `failed()` des mailables ; les journaux ne contiennent aucune PII.
+- Purge `mail:prune-failed` des emails en file en échec après 48 heures : le
+  payload contient l'adresse du destinataire, sans toucher aux échecs de
+  paiement ou de remboursement.
+- Le motif d'annulation ou de refus est couvert par des tests XSS : HTML de
+  `OrderStatusUpdate`, écran client et écran restaurant. Les textes restent
+  échappés par `e()` et rendus comme du texte par React.
+- `PlaceOrderRequest` interdit `cancellation_reason`, champ serveur ajouté par
+  #73.
+- L'audit des transitions porte l'acteur métier (`client`, `restaurant` ou
+  `system`) dans le contexte, en plus de l'acteur authentifié.
+- Les champs libres des commandes rejettent les caractères de contrôle et un
+  encodage invalide (règle `NoControlCharacters`) : plus de 500 PostgreSQL sur
+  un octet nul.
+- Le test d'expiration vérifie qu'une commande ancienne déjà acceptée ou en
+  préparation n'est jamais annulée.
+- Le récapitulatif client affiche un libellé de repli quand le nom a été
+  anonymisé.
+- E2E : le motif d'annulation malveillant reste du texte dans le suivi client
+  et dans le back-office restaurant.
+
+### Reste
+- L'anti-spam de la commande invitée (CAPTCHA, OTP SMS, quota par restaurant
+  ou par numéro, déduplication) reste une décision produit suivie par #77.
+  `Mail::queue` protège la disponibilité, pas la boîte du restaurant.
+
 ## [Non publié] : Cycle de commande restaurant et suivi client (#73)
 
 ### Ajouté

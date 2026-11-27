@@ -20,9 +20,12 @@ use Throwable;
  * pas d'adresse email : son suivi reste la référence et le téléphone
  * (ADR-028), aucune PII supplémentaire n'est inventée.
  *
- * L'envoi est différé après le commit : un rollback ne produit pas d'email
- * pour une commande inexistante. L'échec d'un email ne doit jamais annuler une
- * transition déjà enregistrée.
+ * L'envoi est mis en file après le commit : un rollback ne produit pas d'email
+ * pour une commande inexistante, et un serveur SMTP lent ne bloque ni la
+ * requête ni la commande planifiée. L'échec d'un email ne doit jamais annuler
+ * une transition déjà enregistrée. Les échecs d'envoi sont portés par
+ * `failed_jobs` (purgés après 48 h par `mail:prune-failed`) et journalisés par
+ * la mailable, sans PII.
  */
 final class OrderNotificationObserver
 {
@@ -113,11 +116,13 @@ final class OrderNotificationObserver
     private function send(string $email, RestaurantNewOrder|OrderStatusUpdate $mail): void
     {
         try {
-            Mail::to($email)->send($mail);
+            Mail::to($email)->queue($mail);
         } catch (Throwable $exception) {
             // Aucun nom, téléphone ou adresse dans le journal : seule la
-            // transition et la classe d'erreur sont utiles au support.
+            // transition et la classe d'erreur sont utiles au support. Un
+            // échec d'envoi côté worker passe par `failed()` de la mailable.
             Log::warning('orders.mail_failed', [
+                'stage' => 'queue',
                 'status' => (string) $mail->order->status,
                 'exception' => $exception::class,
             ]);

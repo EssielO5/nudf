@@ -41,6 +41,14 @@ final class OrderAuditObserver
                 $context['action'] = $order->lifecycleAction;
             }
 
+            // L'acteur métier (client, restaurant ou système) est distinct de
+            // l'acteur authentifié de l'audit : une annulation invitée n'a pas
+            // d'utilisateur connecté et resterait sinon indistinguable d'une
+            // action système.
+            if ($order->lifecycleActor !== null) {
+                $context['actor'] = $order->lifecycleActor;
+            }
+
             $this->audit->orderStatusChanged(
                 $order,
                 (string) $order->getOriginal('status'),

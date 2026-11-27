@@ -8,6 +8,9 @@ use App\Models\Order;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Changement de statut d'une commande (ticket #73).
@@ -18,11 +21,25 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 final class OrderStatusUpdate extends Mailable
 {
+    use SerializesModels;
+
     public function __construct(
         public readonly Order $order,
         public readonly string $status,
         public readonly bool $forRestaurant = false,
     ) {}
+
+    /**
+     * Échec d'envoi côté worker : aucun nom, téléphone ou adresse au journal.
+     */
+    public function failed(Throwable $exception): void
+    {
+        Log::warning('orders.mail_failed', [
+            'stage' => 'send',
+            'status' => $this->status,
+            'exception' => $exception::class,
+        ]);
+    }
 
     public function envelope(): Envelope
     {

@@ -9,6 +9,9 @@ use App\Orders\AcceptanceWindow;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Nouvelle commande reçue par le restaurant (ticket #73).
@@ -19,7 +22,21 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 final class RestaurantNewOrder extends Mailable
 {
+    use SerializesModels;
+
     public function __construct(public readonly Order $order) {}
+
+    /**
+     * Échec d'envoi côté worker : aucun nom, téléphone ou adresse au journal.
+     */
+    public function failed(Throwable $exception): void
+    {
+        Log::warning('orders.mail_failed', [
+            'stage' => 'send',
+            'status' => (string) $this->order->status,
+            'exception' => $exception::class,
+        ]);
+    }
 
     public function envelope(): Envelope
     {
