@@ -38,12 +38,17 @@ const FILTERS: Array<"all" | OrderStatus> = [
 
 const CANCELLABLE: OrderStatus[] = ["confirmed", "preparing", "ready"];
 
+type NextActionLabel =
+  | "orders_mark_preparing"
+  | "orders_mark_ready"
+  | "orders_mark_delivered";
+
 const NEXT_ACTION: Partial<
   Record<
     OrderStatus,
     {
       status: TransitionOrderPayload["status"];
-      labelKey: string;
+      labelKey: NextActionLabel;
       icon: typeof Check;
     }
   >

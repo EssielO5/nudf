@@ -1,5 +1,6 @@
 import {
   RestaurantOrderListResponseSchema,
+  type OrderStatus,
   type RestaurantOrderListResponse,
 } from "@nudf/shared-types";
 import { getSessionJson } from "@/lib/auth-server";
@@ -12,8 +13,7 @@ import { getSessionJson } from "@/lib/auth-server";
  * fonctions ne transmettent aucun identifiant de restaurant.
  */
 export interface RestaurantOrderFilters {
-  status?: string;
-  page?: number;
+  status?: OrderStatus;
   per_page?: number;
 }
 
@@ -23,7 +23,6 @@ export async function getMyOrders(
   return RestaurantOrderListResponseSchema.parse(
     await getSessionJson("/api/v1/restaurant/orders", {
       status: filters.status,
-      page: filters.page,
       per_page: filters.per_page,
     }),
   );

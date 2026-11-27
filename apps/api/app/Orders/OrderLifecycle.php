@@ -226,14 +226,7 @@ final class OrderLifecycle
      */
     private function assertWithinAcceptanceWindow(Order $order): void
     {
-        if ($order->created_at === null) {
-            return;
-        }
-
-        $minutes = max(1, (int) config('orders.acceptance_timeout_minutes', 10));
-        $deadline = $order->created_at->copy()->addMinutes($minutes);
-
-        if ($deadline->lessThanOrEqualTo(now())) {
+        if (AcceptanceWindow::isExpired($order)) {
             throw new OrderRejected(
                 'ORDER_INVALID_TRANSITION',
                 'Le délai d\'acceptation est dépassé.',

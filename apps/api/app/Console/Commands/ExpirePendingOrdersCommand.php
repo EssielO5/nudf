@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\Order;
+use App\Orders\AcceptanceWindow;
 use App\Orders\OrderLifecycle;
 use App\Orders\OrderRejected;
 use Illuminate\Console\Command;
@@ -25,7 +26,7 @@ final class ExpirePendingOrdersCommand extends Command
 
     public function handle(OrderLifecycle $lifecycle): int
     {
-        $minutes = max(1, (int) config('orders.acceptance_timeout_minutes', 10));
+        $minutes = AcceptanceWindow::minutes();
         $cutoff = now()->subMinutes($minutes);
         $expired = 0;
 

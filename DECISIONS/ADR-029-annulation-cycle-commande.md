@@ -5,6 +5,7 @@ Date         : 2026-11-27
 Statut       : Accepté
 Immuable     : Oui (cf. APC §15 + ADR-000c)
 Source       : ticket #73, ADR-017, ADR-019, ADR-021, ADR-022, ADR-028
+Amende       : ADR-028 §8 (troisième route publique) et §10 (métadonnée d'action)
 ```
 
 # ADR-029 - Annulation invitée et cycle de commande restaurant
@@ -25,6 +26,16 @@ Le client invité n'a ni compte ni email (ADR-028). L'expiration à 10 minutes
 et les transitions sont déjà annoncées par la spec du MVP transactionnel.
 
 ## Décision
+
+### 0. Articulation avec ADR-028
+ADR-028 reste la référence pour le panier, la création invitée, le mapping des
+statuts, les montants et la rétention. Cet ADR amende seulement :
+- son §8, qui limitait le contrat public à deux routes stateless, pour
+  autoriser l'annulation invitée prévue par le ticket #73 ;
+- son §10, pour ajouter la métadonnée `action` aux événements existants
+  `order_status_changed` de l'analyse, sans créer de nouvel événement.
+
+Toutes les autres clauses d'ADR-028 restent en vigueur.
 
 ### 1. Route publique d'annulation
 Une troisième route stateless est autorisée :

@@ -76,6 +76,7 @@ export default async function RestaurantOrdersPage({
     per_page: 50,
   });
 
+
   return (
     <AuthShell
       eyebrow={t("eyebrow")}

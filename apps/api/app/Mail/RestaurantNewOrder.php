@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mail;
 
 use App\Models\Order;
+use App\Orders\AcceptanceWindow;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -31,7 +32,7 @@ final class RestaurantNewOrder extends Mailable
     {
         $order = $this->order;
         $restaurant = $order->restaurant;
-        $minutes = max(1, (int) config('orders.acceptance_timeout_minutes', 10));
+        $minutes = AcceptanceWindow::minutes();
         $items = $order->items
             ->map(static fn ($item): string => sprintf(
                 '<li>%d x %s : %s</li>',
