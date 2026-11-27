@@ -1,5 +1,7 @@
 import Image from "next/image";
 import type { Dish } from "@nudf/shared-types";
+import { AddToCartButton } from "@/components/cart/add-to-cart-button";
+import type { CartRestaurant } from "@/lib/cart";
 import { formatPriceFcfa } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +9,8 @@ interface MenuDishListProps {
   dishes: Dish[];
   unavailableLabel: string;
   allergensLabel: string;
+  /** Absent hors de la fiche publique : aucun contrôle panier n'est rendu. */
+  restaurant?: CartRestaurant;
 }
 
 /**
@@ -18,6 +22,7 @@ export function MenuDishList({
   dishes,
   unavailableLabel,
   allergensLabel,
+  restaurant,
 }: MenuDishListProps): React.JSX.Element {
   return (
     <ul className="flex flex-col border-t border-border">
@@ -73,6 +78,11 @@ export function MenuDishList({
                     {details.join(" · ")}
                   </p>
                 ) : null}
+                {restaurant === undefined ? null : (
+                  <div className="mt-2 flex justify-end">
+                    <AddToCartButton restaurant={restaurant} dish={dish} />
+                  </div>
+                )}
               </div>
             </div>
           </li>

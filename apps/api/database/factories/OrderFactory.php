@@ -12,9 +12,12 @@ class OrderFactory extends Factory
     {
         return [
             'reference' => 'ORD-'.strtoupper(fake()->bothify('??######')),
+            'idempotency_key' => null,
             'client_id' => User::factory(),
+            'customer_name' => fake()->name(),
             'restaurant_id' => Restaurant::factory(),
             'status' => fake()->randomElement(['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled']),
+            'fulfillment_type' => fake()->randomElement(['pickup', 'restaurant_delivery']),
             'subtotal' => fake()->numberBetween(2000, 50000),
             'delivery_fee' => 500,
             'total' => 0, // Calculated in seeder

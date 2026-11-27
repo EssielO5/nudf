@@ -20,6 +20,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}` |
 | `public-media` | 900 req/min par IP | photos signées, budget séparé | `GET /api/v1/media/{uuid}/{fichier}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
+| `order-create` | 10 req/min par IP | création d'une commande invitée, corps JSON obligatoire | `POST /api/v1/orders` |
+| `order-track` | 30 req/min par IP | suivi par référence et téléphone, corps JSON obligatoire | `POST /api/v1/orders/track` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
@@ -36,6 +38,12 @@ limiteur existe. Le plafond SSR global (`services.ssr.per_minute`) est un
 garde-fou anti-abus, pas un budget produit ; la limite par visiteur
 (`services.ssr.per_client_per_minute`) empêche un seul client de l'épuiser
 pour tous les autres.
+
+La commande invitée (#72, ADR-028) a deux budgets distincts : 10 créations
+par minute et par IP (`order-create`) et 30 lectures de suivi par minute et
+par IP (`order-track`). La création engage une commande réelle et ses
+écritures ; le suivi est une lecture par couple référence + téléphone. Les
+deux routes sont stateless et exigent un corps JSON.
 
 Les photos (ticket #63) ont désormais leur propre budget de 900 req/min par IP.
 L'optimiseur Next charge les images depuis l'IP du serveur web : partager le
@@ -248,13 +256,15 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
   refusée ; plafond SSR global et isolation par IP visiteuse ; clé sans effet
   sur les écritures ; clic formulaire refusé en 415 ; clic épuisé sans bloquer
   le lien magique ; signature invalide du lien magique sans consommer son
-  quota ; en-têtes de quota et `Retry-After` ; cache public de la liste et du
+  quota ; 10 créations de commande invitée puis 429 ; 30 suivis puis 429 ;
+  en-têtes de quota et `Retry-After` ; cache public de la liste et du
   menu avec `Vary` ; `no-store` sur la fiche, le lien magique, les
   statistiques, la géolocalisation et `fresh=1` ; utilisateur ou cookie jamais
   public ; compteur agrégé entre deux IP ; route CSRF comptée `sanctum-csrf`
   et séparée de `auth` ; toute route API déclare un limiteur existant.
 - Vitest : la clé n'est envoyée que côté serveur, normalisée, et l'IP visiteuse
-  n'est jointe qu'aux appels serveur.
+  n'est jointe qu'aux appels serveur ; le contrat de commande refuse un total
+  client, un statut inconnu et une adresse manquante en livraison.
 - Playwright : les en-têtes annoncés (`300`, `60`), le cache public des
   lectures et l'absence de `X-NuDF-SSR-Key` et `X-NuDF-Client-IP` sur la
   requête de clic du navigateur. Aucun test E2E n'épuise un quota, car la

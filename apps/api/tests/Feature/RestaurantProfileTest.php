@@ -98,6 +98,7 @@ class RestaurantProfileTest extends TestCase
             'city' => 'Porto-Novo',
             'cuisine_type' => 'Béninoise',
             'price_range' => 3,
+            'delivery_fee' => 750,
             'opening_hours' => $this->validHours(),
         ])
             ->assertOk()
@@ -110,6 +111,7 @@ class RestaurantProfileTest extends TestCase
             ->assertJsonPath('restaurant.city', 'Porto-Novo')
             ->assertJsonPath('restaurant.cuisine_type', 'Béninoise')
             ->assertJsonPath('restaurant.price_range', '3')
+            ->assertJsonPath('restaurant.delivery_fee', 750)
             ->assertJsonPath('restaurant.slug', $restaurant->slug)
             ->assertJsonPath('restaurant.opening_hours.lundi.open', '11:00')
             ->assertJsonPath('restaurant.opening_hours.dimanche.close', '22:00');
@@ -120,6 +122,7 @@ class RestaurantProfileTest extends TestCase
         $this->assertSame('+2290198765432', $fresh->phone);
         $this->assertSame('nouvelle@example.test', $fresh->email);
         $this->assertSame('3', $fresh->price_range);
+        $this->assertSame(750, $fresh->delivery_fee);
 
         // La fiche publique reflète la modification immédiatement.
         $this->getJson('/api/v1/restaurants/'.$restaurant->slug)
@@ -132,6 +135,7 @@ class RestaurantProfileTest extends TestCase
             ->assertJsonPath('restaurant.city', 'Porto-Novo')
             ->assertJsonPath('restaurant.cuisine_type', 'Béninoise')
             ->assertJsonPath('restaurant.price_range', '3')
+            ->assertJsonPath('restaurant.delivery_fee', 750)
             ->assertJsonPath('restaurant.opening_hours.lundi.open', '11:00');
     }
 

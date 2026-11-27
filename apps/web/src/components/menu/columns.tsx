@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { MenuResponse } from "@nudf/shared-types";
 import { MenuCategoryNav } from "@/components/menu/menu-category-nav";
 import { MenuDishList } from "@/components/menu/menu-dish-list";
+import type { CartRestaurant } from "@/lib/cart";
 
 /**
  * Variante deux colonnes (#50) : mêmes catégories, même ordre, mais une
@@ -9,8 +10,10 @@ import { MenuDishList } from "@/components/menu/menu-dish-list";
  */
 export function ColumnsMenu({
   menu,
+  restaurant,
 }: {
   menu: MenuResponse;
+  restaurant: CartRestaurant;
 }): React.JSX.Element {
   const t = useTranslations("Restaurants");
 
@@ -38,6 +41,7 @@ export function ColumnsMenu({
                 dishes={dishes}
                 unavailableLabel={t("unavailable")}
                 allergensLabel={t("allergens_label")}
+                restaurant={restaurant}
               />
             </div>
           ))}

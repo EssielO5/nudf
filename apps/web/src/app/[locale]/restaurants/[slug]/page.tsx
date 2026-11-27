@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Star } from "lucide-react";
 import { ApiClientError } from "@/lib/api-client";
-import { formatDistance, priceRangeLabel } from "@/lib/format";
+import { formatDistance, formatPriceFcfa, priceRangeLabel } from "@/lib/format";
 import {
   buildRestaurantJsonLd,
   serializeJsonLd,
@@ -187,6 +187,12 @@ export default async function RestaurantPage({
           <RestaurantMenu
             menu={menu}
             variant={restaurant.menu_variant}
+            restaurant={{
+              id: restaurant.id,
+              name: restaurant.name,
+              slug: restaurant.slug,
+              delivery_fee: restaurant.delivery_fee,
+            }}
           />
         </div>
 
@@ -198,6 +204,20 @@ export default async function RestaurantPage({
                 {restaurant.description}
               </p>
             ) : null}
+            <dl className="mt-3 flex flex-col gap-1 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t("pickup")}</dt>
+                <dd className="font-medium">{t("pickup_free")}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t("delivery")}</dt>
+                <dd className="font-medium">
+                  {restaurant.delivery_fee > 0
+                    ? formatPriceFcfa(restaurant.delivery_fee)
+                    : t("delivery_free")}
+                </dd>
+              </div>
+            </dl>
             <div className="mt-4 border-t border-border pt-4">
               <ContactLinks
                 slug={restaurant.slug}

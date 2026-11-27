@@ -37,6 +37,7 @@ class Restaurant extends Model implements HasMedia
         'country',
         'cuisine_type',
         'price_range',
+        'delivery_fee',
         'opening_hours',
     ];
 
@@ -53,6 +54,7 @@ class Restaurant extends Model implements HasMedia
             'onboarding_reviewed_at' => 'datetime',
             'rating_average' => 'float',
             'rating_count' => 'integer',
+            'delivery_fee' => 'integer',
             'menu_updated_at' => 'datetime',
         ];
     }

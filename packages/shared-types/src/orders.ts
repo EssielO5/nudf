@@ -1,0 +1,163 @@
+import { z } from "zod";
+
+/**
+ * Contrat des commandes invitées (ticket #72, ADR-028).
+ *
+ * Le panier vit côté navigateur ; seuls la création et le suivi traversent
+ * l'API. Les montants sont en centimes XOF et restent recalculés par le
+ * serveur : le client n'envoie jamais un total faisant autorité.
+ */
+
+export const OrderFulfillmentTypeSchema = z.enum([
+  "pickup",
+  "restaurant_delivery",
+]);
+export type OrderFulfillmentType = z.infer<
+  typeof OrderFulfillmentTypeSchema
+>;
+
+/**
+ * Statuts stockés en base au lot 4. Le mapping fonctionnel d'ADR-028 garde
+ * `pending` pour une commande cash en attente d'acceptation restaurant.
+ */
+export const OrderStatusSchema = z.enum([
+  "pending",
+  "confirmed",
+  "preparing",
+  "ready",
+  "delivered",
+  "cancelled",
+]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+export const OrderItemSchema = z.object({
+  dish_id: z.number().int().positive(),
+  dish_name: z.string(),
+  quantity: z.number().int().positive(),
+  unit_price: z.number().int().nonnegative(),
+  total_price: z.number().int().nonnegative(),
+});
+export type OrderItem = z.infer<typeof OrderItemSchema>;
+
+export const OrderRestaurantSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  slug: z.string(),
+  phone: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  delivery_fee: z.number().int().nonnegative(),
+});
+export type OrderRestaurant = z.infer<typeof OrderRestaurantSchema>;
+
+export const OrderTimelineEntrySchema = z.object({
+  status: OrderStatusSchema,
+  at: z.string(),
+});
+export type OrderTimelineEntry = z.infer<typeof OrderTimelineEntrySchema>;
+
+export const OrderSchema = z.object({
+  reference: z.string(),
+  status: OrderStatusSchema,
+  fulfillment_type: OrderFulfillmentTypeSchema,
+  payment_method: z.string(),
+  payment_status: z.string(),
+  is_guest: z.boolean(),
+  customer_name: z.string(),
+  /** Numéro masqué : la saisie locale reste la seule forme complète. */
+  customer_phone: z.string(),
+  delivery_address: z.string().nullable(),
+  delivery_notes: z.string().nullable(),
+  subtotal: z.number().int().nonnegative(),
+  delivery_fee: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  currency: z.literal("XOF"),
+  restaurant: OrderRestaurantSchema,
+  items: z.array(OrderItemSchema),
+  timeline: z.array(OrderTimelineEntrySchema),
+  created_at: z.string().nullable(),
+});
+export type Order = z.infer<typeof OrderSchema>;
+
+export const OrderResponseSchema = z.object({
+  order: OrderSchema,
+});
+export type OrderResponse = z.infer<typeof OrderResponseSchema>;
+
+const PhoneSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\+[1-9]\d{7,14}$/,
+    "Téléphone au format international, par exemple +229 01 23 45 67 89.",
+  );
+
+/**
+ * Charge de création. Le schéma refuse un champ inconnu (strict) pour que le
+ * formulaire n'envoie jamais un total ou une référence au serveur.
+ */
+export const PlaceOrderPayloadSchema = z
+  .object({
+    restaurant_id: z.number().int().positive(),
+    fulfillment_type: OrderFulfillmentTypeSchema,
+    customer_name: z.string().trim().min(2).max(120),
+    customer_phone: PhoneSchema,
+    delivery_address: z.string().trim().min(5).max(255).nullable(),
+    delivery_notes: z.string().trim().max(500).nullable(),
+    payment_method: z.literal("cash"),
+    idempotency_key: z
+      .string()
+      .min(16)
+      .max(64)
+      .regex(/^[A-Za-z0-9._-]+$/),
+    items: z
+      .array(
+        z
+          .object({
+            dish_id: z.number().int().positive(),
+            quantity: z.number().int().min(1).max(20),
+            unit_price: z.number().int().nonnegative().max(100_000_000).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (
+      value.fulfillment_type === "restaurant_delivery" &&
+      (value.delivery_address === null || value.delivery_address === "")
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["delivery_address"],
+        message: "L'adresse est obligatoire pour une livraison.",
+      });
+    }
+
+    const dishIds = value.items.map((item) => item.dish_id);
+
+    if (new Set(dishIds).size !== dishIds.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: "Un plat ne peut apparaître qu'une fois dans la commande.",
+      });
+    }
+  });
+
+export type PlaceOrderPayload = z.infer<typeof PlaceOrderPayloadSchema>;
+
+export const TrackOrderPayloadSchema = z
+  .object({
+    reference: z
+      .string()
+      .trim()
+      .min(6)
+      .max(40)
+      .regex(/^[A-Za-z0-9-]+$/),
+    phone: PhoneSchema,
+  })
+  .strict();
+export type TrackOrderPayload = z.infer<typeof TrackOrderPayloadSchema>;

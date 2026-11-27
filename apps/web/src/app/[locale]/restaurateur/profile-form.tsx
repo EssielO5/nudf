@@ -32,6 +32,7 @@ interface ProfileFields {
   city: string;
   cuisine_type: string;
   price_range: string;
+  delivery_fee: string;
 }
 
 function fieldsFrom(restaurant: RestaurantProfile): ProfileFields {
@@ -44,6 +45,7 @@ function fieldsFrom(restaurant: RestaurantProfile): ProfileFields {
     city: restaurant.city ?? "",
     cuisine_type: restaurant.cuisine_type ?? "",
     price_range: restaurant.price_range ?? "",
+    delivery_fee: String(Math.round(restaurant.delivery_fee / 100)),
   };
 }
 
@@ -111,11 +113,24 @@ export function ProfileForm({
 
     const description = fields.description.trim();
     const email = fields.email.trim();
+    const deliveryFeeFcfa = Number(fields.delivery_fee.replace(",", "."));
     const parsedHours = OpeningHoursPayloadSchema.safeParse(
       openingHoursPayload(hours),
     );
 
     setSaved(false);
+
+    if (
+      !Number.isFinite(deliveryFeeFcfa) ||
+      deliveryFeeFcfa < 0 ||
+      deliveryFeeFcfa > 10000
+    ) {
+      setValidation({
+        delivery_fee: [t("profile_delivery_fee_invalid")],
+      });
+      setError(t("profile_delivery_fee_invalid"));
+      return;
+    }
 
     if (!parsedHours.success) {
       const next: Record<string, string[]> = {};
@@ -149,6 +164,7 @@ export function ProfileForm({
         city: fields.city.trim(),
         cuisine_type: fields.cuisine_type.trim(),
         price_range: fields.price_range === "" ? null : fields.price_range,
+        delivery_fee: Math.round(deliveryFeeFcfa * 100),
         opening_hours: parsedHours.data,
       });
 
@@ -339,6 +355,21 @@ export function ProfileForm({
           </p>
         )}
       </div>
+
+      <AuthField
+        id="profile-delivery-fee"
+        label={t("profile_delivery_fee")}
+        hint={t("profile_delivery_fee_hint")}
+        name="delivery_fee"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={10000}
+        step={1}
+        value={fields.delivery_fee}
+        onChange={(event) => change("delivery_fee", event.target.value)}
+        errors={validation.delivery_fee}
+      />
 
       <fieldset className="border border-border p-3">
         <legend className="px-1 text-sm font-bold text-foreground">

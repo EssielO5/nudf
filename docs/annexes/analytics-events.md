@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `restaurant_viewed` | `GET /api/v1/restaurants/{slug}` | `null` | aucune | vues |
 | `contact_clicked` | `POST /api/v1/restaurants/{slug}/click` | `null` | `target` : `phone` ou `address` | clics |
-| `cart_item_added` | Panier client (lot 4) | `null` | `dish_id`, `quantity` | réservé, non compté pour l'instant |
+| `cart_item_added` | Aucun appel réseau au lot 4 : le panier est local (#72, ADR-028) | `null` | `dish_id`, `quantity` | réservé, non compté pour l'instant |
 | `order_created` | Création d'une commande | `order` | `total` en centimes, `currency` | commandes |
 | `payment_succeeded` | Paiement passé à `captured`, `approved` ou `paid` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |
 | `payment_refunded` | Paiement passé à `refunded` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |
@@ -36,6 +36,12 @@ protégés par un index unique partiel `(restaurant_id, subject_type, subject_id
 type)` : un rejeu ou un double webhook ne crée pas de doublon. Un changement de
 statut peut arriver plusieurs fois, il est donc volontairement hors de cette
 contrainte.
+
+La commande invitée (#72, ADR-028) écrit `order_created` par l'observateur de
+modèle existant, avec le total et la devise, sans nom, téléphone, adresse,
+notes ni clé d'idempotence. Le panier local n'émet aucun événement à l'ajout :
+un geste dans le navigateur ne devient pas une trace visiteur. La commande
+créée reste la mesure d'analyse du parcours.
 
 ## 3. Agrégats quotidiens
 

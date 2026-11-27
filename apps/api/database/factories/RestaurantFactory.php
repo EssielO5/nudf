@@ -34,6 +34,7 @@ class RestaurantFactory extends Factory
             'country' => 'BJ',
             'cuisine_type' => fake()->randomElement(['Ivoirienne', 'Béninoise', 'Française', 'Italienne', 'Fast-food']),
             'price_range' => fake()->randomElement(['1', '2', '3', '4']),
+            'delivery_fee' => 0,
             'cover_image' => null,
             'logo' => null,
             'opening_hours' => [

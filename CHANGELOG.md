@@ -15,6 +15,57 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Panier et commande invité (#72)
+
+### Ajouté
+- Panier local mono-restaurant (ADR-028) : ajout, quantité, retrait,
+  persistance après rechargement, vidage après commande et confirmation
+  explicite lors d'un changement de restaurant.
+- Checkout invité sans compte : nom, téléphone, retrait ou livraison
+  restaurant, adresse conditionnelle et note. Le paiement en ligne est
+  annoncé indisponible ; seul le cash est accepté.
+- `POST /api/v1/orders` : création d'une commande invitée en cash, avec
+  recalcul serveur du sous-total, des frais de livraison et du total,
+  instantané du nom et du prix de chaque plat, et idempotence par clé
+  SHA-256.
+- `POST /api/v1/orders/track` : suivi par référence et téléphone, sans
+  révéler une commande à un couple inconnu.
+- Confirmation avec référence et récapitulatif, page de suivi, lien panier
+  dans l'en-tête, contrôles d'ajout sur les trois variantes de menu.
+- `restaurants.delivery_fee` : frais de livraison du restaurant en centimes
+  XOF, exposé dans la fiche publique et la fiche privée.
+- ADR-028 : schéma de la commande invitée, types de remise, mapping des
+  statuts et règles d'idempotence.
+- Contrats Zod partagés des commandes, tests Vitest du panier, tests
+  Feature PHPUnit (création, prix, disponibilité, restaurant, idempotence,
+  suivi, 422 et 429), E2E panier, checkout, confirmation et clavier.
+
+### Sécurité
+- Prix, frais et total toujours recalculés côté serveur ; les totaux envoyés
+  par le client sont refusés et un prix attendu différent répond
+  `409 ORDER_DISH_PRICE_CHANGED`.
+- Validation stricte du restaurant, des plats, des quantités, du téléphone,
+  de l'adresse, de la note et de la clé d'idempotence.
+- Téléphone de suivi uniquement dans le corps JSON, jamais en query string ;
+  réponse avec téléphone masqué et même 404 pour une référence inconnue ou
+  un téléphone différent.
+- Aucune PII dans les journaux d'audit et d'analyse : `order_created` garde
+  le statut, le total et la devise ; aucun nouvel événement n'est ajouté.
+- Rate limits dédiés `order-create` (10/min/IP) et `order-track`
+  (30/min/IP), avec tests 429.
+- Les commandes invitées n'ont pas de Policy car la création est publique
+  par conception ; elles restent protégées par la validation, le recalcul
+  serveur, l'idempotence et le quota.
+
+### Corrigé
+- Le panier est porté par un store client externe : l'en-tête, les boutons de
+  plat et les écrans panier ne re-rendent plus l'arbre serveur pendant
+  l'hydratation, ce qui évitait une page dupliquée dans le DOM.
+- Après la création d'une fiche, `/restaurateur` recharge l'état serveur pour
+  afficher immédiatement le tableau de bord et le statut d'onboarding.
+- Le test d'onboarding cible le statut dans son panneau : le tableau de bord
+  affiche aussi le libellé « En attente de validation ».
+
 ## [Non publié] : Tableau de bord et statistiques (#64)
 
 ### Ajouté

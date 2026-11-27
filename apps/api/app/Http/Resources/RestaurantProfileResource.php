@@ -34,6 +34,7 @@ final class RestaurantProfileResource extends JsonResource
             'country' => $this->country,
             'cuisine_type' => $this->cuisine_type,
             'price_range' => $this->price_range,
+            'delivery_fee' => (int) $this->delivery_fee,
             'cover_image' => MediaUrl::absolute($this->cover_image),
             'logo' => MediaUrl::absolute($this->logo),
             'opening_hours' => $this->opening_hours === []

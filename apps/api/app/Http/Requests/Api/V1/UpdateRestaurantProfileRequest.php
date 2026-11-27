@@ -84,6 +84,7 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'city' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
             'cuisine_type' => ['sometimes', 'required', 'string', 'min:2', 'max:80'],
             'price_range' => ['sometimes', 'nullable', Rule::in(['1', '2', '3', '4'])],
+            'delivery_fee' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             // Les photos ont leurs propres routes multipart (ticket #63).
             'cover_image' => ['prohibited'],
             'logo' => ['prohibited'],
@@ -229,6 +230,9 @@ class UpdateRestaurantProfileRequest extends FormRequest
             'cuisine_type.min' => 'Le type de cuisine doit contenir au moins 2 caractères.',
             'cuisine_type.max' => 'Le type de cuisine ne peut pas dépasser 80 caractères.',
             'price_range.in' => 'La fourchette de prix doit valoir 1, 2, 3 ou 4.',
+            'delivery_fee.integer' => 'Les frais de livraison doivent être un montant entier.',
+            'delivery_fee.min' => 'Les frais de livraison ne peuvent pas être négatifs.',
+            'delivery_fee.max' => 'Les frais de livraison ne peuvent pas dépasser 10 000 FCFA.',
             'cover_image.prohibited' => 'La photo de couverture se gère par la route dédiée.',
             'logo.prohibited' => 'Le logo se gère par la route dédiée.',
             'opening_hours.required' => 'Les horaires sont obligatoires.',

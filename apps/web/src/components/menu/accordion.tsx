@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { MenuResponse } from "@nudf/shared-types";
 import { MenuDishList } from "@/components/menu/menu-dish-list";
+import type { CartRestaurant } from "@/lib/cart";
 
 /**
  * Variante accordéon (#50) : chaque catégorie est un `<details>` natif. Le
@@ -10,8 +11,10 @@ import { MenuDishList } from "@/components/menu/menu-dish-list";
  */
 export function AccordionMenu({
   menu,
+  restaurant,
 }: {
   menu: MenuResponse;
+  restaurant: CartRestaurant;
 }): React.JSX.Element {
   const t = useTranslations("Restaurants");
 
@@ -47,6 +50,7 @@ export function AccordionMenu({
                   dishes={dishes}
                   unavailableLabel={t("unavailable")}
                   allergensLabel={t("allergens_label")}
+                  restaurant={restaurant}
                 />
               </div>
             </details>

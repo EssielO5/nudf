@@ -78,6 +78,11 @@ fiches du jeu de démonstration. Les notes de ces fiches sont fictives ; elles
 ne doivent jamais alimenter un `aggregateRating` JSON-LD. Le champ est additif
 et ne change aucun filtre public.
 
+Depuis #72 (ADR-028), l'objet `restaurant` expose aussi `delivery_fee` :
+frais de livraison du restaurant en centimes XOF, entier positif ou nul. Il
+vaut 0 quand le restaurant ne facture pas sa livraison ; le retrait ne
+facture jamais de frais.
+
 L'objet `restaurant` expose aussi, depuis #50, `card_variant`
 (`standard|featured|compact`) et `menu_variant` (`sections|columns|accordion`).
 Ces valeurs sont contrôlées par une liste fermée en base. Elles choisissent une
@@ -124,6 +129,49 @@ garde sa forme historique et n'expose jamais `toggle_url`. Les emails de relance
 J+7 et J+14 (`restaurants:remind-stale`) reprennent exactement la même URL web
 signée et la même expiration ; sans email restaurateur renseigné (restaurateur
 absent ou email vide), aucun email n'est envoyé et la commande continue.
+
+---
+
+## 2 bis. Commandes invitées (implémenté #72, ADR-028)
+
+Routes publiques stateless, sans session ni cookie, corps JSON obligatoire.
+Aucun compte n'est nécessaire. Le paiement en ligne n'est pas encore ouvert :
+seul `payment_method = cash` est accepté et le message
+`PAYMENT_METHOD_UNAVAILABLE` renvoie au règlement à la remise ou à la
+livraison.
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/v1/orders` | 🌐 | `{ restaurant_id, fulfillment_type: pickup\|restaurant_delivery, customer_name, customer_phone, delivery_address?, delivery_notes?, payment_method: cash, idempotency_key, items: [{ dish_id, quantity, unit_price? }] }` | `{ order }` (201 création, 200 rejeu de la même clé) ; `unit_price` est un prix attendu, jamais utilisé pour le calcul ; 404 `RESTAURANT_NOT_FOUND`, 403 `RESTAURANT_INACTIVE` ou `RESTAURANT_UNVERIFIED`, 404 `DISH_NOT_FOUND`, 422 `ORDER_RESTAURANT_MISMATCH`, 409 `DISH_UNAVAILABLE`, 409 `ORDER_DISH_PRICE_CHANGED`, 409 `ORDER_IDEMPOTENCY_CONFLICT`, 422 `PAYMENT_METHOD_UNAVAILABLE`, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/orders/track` | 🌐 | `{ reference, phone }` | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une référence inconnue ou un téléphone différent, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+
+`order` expose `reference`, `status`, `fulfillment_type`, `payment_method`,
+`payment_status`, `is_guest`, `customer_name`, `customer_phone` masqué,
+`delivery_address`, `delivery_notes`, `subtotal`, `delivery_fee`, `total`,
+`currency` (`XOF`), `restaurant` (`id`, `name`, `slug`, `phone`, `address`,
+`city`, `delivery_fee`), `items` (`dish_id`, `dish_name`, `quantity`,
+`unit_price`, `total_price`), `timeline` et `created_at`. Il ne porte aucun
+identifiant interne, aucune clé d'idempotence et aucun téléphone en clair.
+
+Le serveur recalcule `subtotal` (prix du plat multiplié par la quantité),
+`delivery_fee` (frais du restaurant en livraison, 0 en retrait) et `total`.
+Chaque ligne conserve le nom et le prix du plat au moment de la commande. Le
+client peut envoyer `items[].unit_price` comme prix attendu : un écart avec
+le prix courant répond `409 ORDER_DISH_PRICE_CHANGED`, sans jamais utiliser
+cette valeur. `subtotal`, `delivery_fee`, `total`, `currency`, `status`,
+`payment_status`, `payment_id`, `reference` et `client_id` sont refusés
+(`422 VALIDATION_FAILED`).
+
+La clé d'idempotence est stockée sous forme d'empreinte SHA-256 avec un index
+unique partiel. Rejouer la même clé avec le même téléphone et le même
+restaurant renvoie la commande existante en 200 ; un autre téléphone ou un
+autre restaurant répond `409 ORDER_IDEMPOTENCY_CONFLICT` sans révéler la
+commande. Le téléphone du suivi reste dans le corps JSON, jamais dans l'URL,
+et la réponse le masque.
+
+Choix de remise : `pickup` (retrait sur place, sans frais) ou
+`restaurant_delivery` (livraison organisée par le restaurant, adresse
+obligatoire). La référence publique a la forme `NUD-AAAAMMJJ-XXXXXX`.
 
 ---
 
@@ -286,7 +334,7 @@ utile hors contrat répond 422 `VALIDATION_FAILED` avec `details.<champ>`.
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
 | GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant: profileRestaurant }` ; 404 `RESTAURANT_NOT_FOUND` si le compte n'a pas encore de fiche |
-| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, opening_hours? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une seule sauvegarde auditée |
+| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, delivery_fee?, opening_hours? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une seule sauvegarde auditée |
 | POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace le logo unique |
 | DELETE | `/api/v1/restaurant/profile/logo` | 🏪 | - | `{ restaurant }` avec `logo: null` ; idempotent |
 | POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace la couverture unique |
@@ -294,9 +342,10 @@ utile hors contrat répond 422 `VALIDATION_FAILED` avec `details.<champ>`.
 
 L'objet `profileRestaurant` expose `id`, `name`, `slug`, `description`, `phone`,
 `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
-`cover_image`, `logo`, `opening_hours`, `onboarding_status`, `is_active`,
-`is_public` (calculé par le serveur : `approved` et actif) et `updated_at`. Il
-n'expose jamais `owner_id`, le réviseur admin ni la localisation.
+`delivery_fee`, `cover_image`, `logo`, `opening_hours`, `onboarding_status`,
+`is_active`, `is_public` (calculé par le serveur : `approved` et actif) et
+`updated_at`. Il n'expose jamais `owner_id`, le réviseur admin ni la
+localisation.
 
 ### Photos (implémenté #63)
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CartLink } from "@/components/cart/cart-link";
 
 interface SiteHeaderProps {
   locale: string;
@@ -16,7 +17,7 @@ export async function SiteHeader({
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/95 backdrop-blur">
-      <div className="container flex h-16 items-center justify-between gap-6">
+      <div className="container flex h-16 items-center justify-between gap-2 md:gap-6">
         <Link
           href={`/${locale}`}
           className="inline-flex min-h-11 items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-foreground"
@@ -59,17 +60,18 @@ export async function SiteHeader({
             {t("cta")}
           </Link>
         </nav>
-        <div className="flex items-center gap-3 md:hidden">
+        <div className="flex items-center gap-2">
+          <CartLink locale={locale} />
           <Link
             href={`/${locale}/auth/login`}
-            className="inline-flex min-h-11 items-center text-xs font-bold text-foreground underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center text-xs font-bold text-foreground underline-offset-4 hover:underline md:hidden"
           >
             {t("login")}
           </Link>
           <Link
             href={`/${locale}/restaurants`}
             prefetch={true}
-            className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground"
+            className="inline-flex min-h-11 items-center bg-secondary px-3 text-xs font-bold text-secondary-foreground md:hidden"
           >
             {t("cta")}
           </Link>

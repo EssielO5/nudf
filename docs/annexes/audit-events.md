@@ -81,7 +81,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `restaurant_onboarding_approved` | Approbation admin (#60) | `restaurant` | `onboarding_status` avant et après |
 | `restaurant_onboarding_rejected` | Refus admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
 | `restaurant_onboarding_suspended` | Suspension admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
-| `order_created` | Création d'une commande | `order` | `status`, `total`, `currency` |
+| `order_created` | Création d'une commande, invitée comprise (#72) | `order` | `status`, `total`, `currency` |
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
 | `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
@@ -132,6 +132,12 @@ paiement doit passer le montant réellement capturé ou remboursé, jamais le
 seul retour navigateur. Les actions admin passeront par
 `AuditRecorder::adminAction()`, qui refuse un acteur dont le rôle n'est pas
 `admin`.
+
+La commande invitée (#72) n'ajoute aucun événement : `order_created` et
+`order_status_changed` restent la source. Le payload de création ne contient
+ni nom, ni téléphone, ni adresse, ni notes, ni clé d'idempotence, ni référence
+publique. Une commande sans `client_id` est donc traçable par son sujet
+`order` et son total, sans conserver de PII supplémentaire.
 
 L'écriture passe par `WriteAuditEvent`, mis en file après le commit. Le worker
 `queue:work` du service compose `worker` exécute l'insertion ; la commande

@@ -6,9 +6,11 @@ import type { ComponentType } from "react";
 import { SectionsMenu } from "@/components/menu/sections";
 import { ColumnsMenu } from "@/components/menu/columns";
 import { AccordionMenu } from "@/components/menu/accordion";
+import type { CartRestaurant } from "@/lib/cart";
 
 interface MenuVariantProps {
   menu: MenuResponse;
+  restaurant: CartRestaurant;
 }
 
 /**
@@ -24,11 +26,13 @@ export const MENU_VARIANT_COMPONENTS = {
 export function RestaurantMenu({
   menu,
   variant,
+  restaurant,
 }: {
   menu: MenuResponse;
   variant: RestaurantMenuVariant;
+  restaurant: CartRestaurant;
 }): React.JSX.Element {
   const Component = MENU_VARIANT_COMPONENTS[variant];
 
-  return <Component menu={menu} />;
+  return <Component menu={menu} restaurant={restaurant} />;
 }

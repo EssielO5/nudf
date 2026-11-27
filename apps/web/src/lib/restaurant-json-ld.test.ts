@@ -25,6 +25,7 @@ function restaurant(overrides: Partial<Restaurant> = {}): Restaurant {
     country: "BJ",
     cuisine_type: "Béninoise",
     price_range: "3",
+    delivery_fee: 0,
     cover_image: null,
     logo: null,
     opening_hours: null,

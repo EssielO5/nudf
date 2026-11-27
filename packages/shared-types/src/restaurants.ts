@@ -96,6 +96,8 @@ export const RestaurantSchema = z.object({
   country: z.string(),
   cuisine_type: z.string().nullable(),
   price_range: z.string().nullable(),
+  /** Frais de livraison restaurant en centimes XOF (ADR-028). */
+  delivery_fee: z.number().int().nonnegative().default(0),
   cover_image: z.string().nullable(),
   logo: z.string().nullable(),
   opening_hours: OpeningHoursSchema.nullable(),
@@ -208,6 +210,8 @@ export const RestaurantProfileSchema = z.object({
   country: z.string(),
   cuisine_type: z.string().nullable(),
   price_range: z.string().nullable(),
+  /** Frais de livraison restaurant en centimes XOF (ADR-028). */
+  delivery_fee: z.number().int().nonnegative().default(0),
   /** URL signée de la couverture et du logo (ticket #63), null sans photo. */
   cover_image: z.string().nullable(),
   logo: z.string().nullable(),

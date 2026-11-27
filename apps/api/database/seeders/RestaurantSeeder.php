@@ -134,6 +134,7 @@ class RestaurantSeeder extends Seeder
                 'city' => $data['city'],
                 'cuisine_type' => $data['cuisine'],
                 'price_range' => $data['price'],
+                'delivery_fee' => [50000, 75000, 100000, 150000][$index % 4],
                 'opening_hours' => $hours,
                 'is_verified' => $data['verified'],
                 'is_active' => true,

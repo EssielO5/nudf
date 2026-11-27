@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import {
+  OrderResponseSchema,
+  PlaceOrderPayloadSchema,
+  TrackOrderPayloadSchema,
+} from "@nudf/shared-types";
+
+/**
+ * Contrat des commandes invitées (ticket #72, ADR-028).
+ *
+ * Le web valide la charge avant le réseau et la réponse avant le rendu. Les
+ * totaux client sont refusés, l'adresse est obligatoire en livraison et les
+ * statuts restent une liste fermée.
+ */
+
+const order = {
+  reference: "NUD-20261127-ABC123",
+  status: "pending",
+  fulfillment_type: "restaurant_delivery",
+  payment_method: "cash",
+  payment_status: "pending",
+  is_guest: true,
+  customer_name: "Awa Sossou",
+  customer_phone: "+229******89",
+  delivery_address: "12 rue des Palmiers, Cotonou",
+  delivery_notes: "Sans piment.",
+  subtotal: 500000,
+  delivery_fee: 50000,
+  total: 550000,
+  currency: "XOF",
+  restaurant: {
+    id: 1,
+    name: "Chez Awa",
+    slug: "chez-awa",
+    phone: "+2290123456789",
+    address: "12 rue des Palmiers",
+    city: "Cotonou",
+    delivery_fee: 50000,
+  },
+  items: [
+    {
+      dish_id: 4,
+      dish_name: "Pâte + sauce arachide",
+      quantity: 2,
+      unit_price: 250000,
+      total_price: 500000,
+    },
+  ],
+  timeline: [{ status: "pending", at: "2026-11-27T10:00:00.000Z" }],
+  created_at: "2026-11-27T10:00:00.000Z",
+};
+
+describe("contrat commande invitée", () => {
+  it("accepte une commande cash avec une seule ligne et un téléphone masqué", () => {
+    const parsed = OrderResponseSchema.parse({ order });
+
+    expect(parsed.order.total).toBe(550000);
+    expect(parsed.order.items[0]?.dish_name).toBe("Pâte + sauce arachide");
+    expect(parsed.order.timeline[0]?.status).toBe("pending");
+  });
+
+  it("refuse un statut hors liste fermée", () => {
+    expect(() =>
+      OrderResponseSchema.parse({
+        order: { ...order, status: "paid" },
+      }),
+    ).toThrow();
+  });
+
+  it("refuse un total client dans la charge de création", () => {
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({
+        restaurant_id: 1,
+        fulfillment_type: "pickup",
+        customer_name: "Awa Sossou",
+        customer_phone: "+2290123456789",
+        delivery_address: null,
+        delivery_notes: null,
+        payment_method: "cash",
+        idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+        items: [{ dish_id: 4, quantity: 1 }],
+        total: 1,
+      }),
+    ).toThrow();
+  });
+
+  it("exige une adresse en livraison et la refuse en retrait", () => {
+    const base = {
+      restaurant_id: 1,
+      customer_name: "Awa Sossou",
+      customer_phone: "+2290123456789",
+      delivery_notes: null,
+      payment_method: "cash" as const,
+      idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+      items: [{ dish_id: 4, quantity: 1 }],
+    };
+
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({
+        ...base,
+        fulfillment_type: "restaurant_delivery",
+        delivery_address: null,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({
+        ...base,
+        fulfillment_type: "pickup",
+        delivery_address: "12 rue des Palmiers",
+      }),
+    ).not.toThrow();
+  });
+
+  it("refuse un plat dupliqué et un moyen de paiement non cash", () => {
+    const base = {
+      restaurant_id: 1,
+      fulfillment_type: "pickup" as const,
+      customer_name: "Awa Sossou",
+      customer_phone: "+2290123456789",
+      delivery_address: null,
+      delivery_notes: null,
+      idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+      items: [
+        { dish_id: 4, quantity: 1 },
+        { dish_id: 4, quantity: 2 },
+      ],
+    };
+
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({ ...base, payment_method: "cash" }),
+    ).toThrow();
+
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({
+        ...base,
+        payment_method: "mobile_money",
+        items: [{ dish_id: 4, quantity: 1 }],
+      }),
+    ).toThrow();
+  });
+
+  it("valide une recherche par référence et téléphone", () => {
+    expect(() =>
+      TrackOrderPayloadSchema.parse({
+        reference: "NUD-20261127-ABC123",
+        phone: "+2290123456789",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      TrackOrderPayloadSchema.parse({
+        reference: "NUD 20261127 ABC123",
+        phone: "+2290123456789",
+      }),
+    ).toThrow();
+  });
+});

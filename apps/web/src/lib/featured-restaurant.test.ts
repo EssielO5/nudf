@@ -39,6 +39,7 @@ function restaurant(
     country: "Bénin",
     cuisine_type: "Béninoise",
     price_range: null,
+    delivery_fee: 0,
     cover_image: null,
     logo: null,
     opening_hours: null,

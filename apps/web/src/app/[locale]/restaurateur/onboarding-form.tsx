@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { AuthField } from "@/components/auth/auth-field";
 import { Button } from "@/components/ui/button";
 import { authErrorMessage, fieldErrors } from "@/lib/auth-client";
@@ -30,7 +29,6 @@ export function OnboardingForm({
   defaultEmail,
 }: OnboardingFormProps): React.JSX.Element {
   const t = useTranslations("Restaurateur");
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string[]>>({});
@@ -95,7 +93,11 @@ export function OnboardingForm({
         ...(position === null ? {} : position),
       });
 
-      router.refresh();
+      // Rechargement complet : après une création de fiche, le tableau de
+      // bord doit relire l'état serveur et ses statistiques. Un simple
+      // `router.refresh()` peut servir une transition RSC sans remplacer le
+      // formulaire tant que le routeur n'a pas terminé sa transition.
+      window.location.reload();
     } catch (caught) {
       setFields(fieldErrors(caught));
       setError(authErrorMessage(caught, t("onboarding_error")));

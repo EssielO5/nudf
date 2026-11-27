@@ -8,6 +8,7 @@ use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -24,9 +25,12 @@ class Order extends Model
 
     protected $fillable = [
         'reference',
+        'idempotency_key',
         'client_id',
+        'customer_name',
         'restaurant_id',
         'status',
+        'fulfillment_type',
         'subtotal',
         'delivery_fee',
         'total',
@@ -64,6 +68,14 @@ class Order extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(User::class, 'client_id');
+    }
+
+    /**
+     * Lignes de la commande, dans l'ordre de création (ADR-028).
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class)->orderBy('id');
     }
 
     /**

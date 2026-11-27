@@ -113,6 +113,10 @@ class AppServiceProvider extends ServiceProvider
      *   uploads et suppressions de photos. Le décodage d'image est coûteux ;
      *   le limiteur `api` de 60 req/min est trop large pour cette surface.
      * - `public-clicks`    : 60 req/min/IP pour le clic public.
+     * - `order-create`     : 10 req/min/IP pour la création d'une commande
+     *   invitée (#72, ADR-028).
+     * - `order-track`      : 30 req/min/IP pour le suivi référence +
+     *   téléphone (#72, ADR-028).
      * - `magic-link-writes`: 60 req/min par restaurant signé, après validation
      *   de la signature : une rafale invalide ne consomme pas le quota.
      * - `sanctum-csrf`     : 10 req/min/IP pour `/sanctum/csrf-cookie`, séparé
@@ -161,6 +165,17 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-clicks', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
+        });
+
+        // Commandes invitées (ticket #72, ADR-028) : la création est plus
+        // coûteuse qu'un clic et engage une commande réelle ; le suivi est une
+        // lecture par couple référence + téléphone. Deux budgets séparés.
+        RateLimiter::for('order-create', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
+        RateLimiter::for('order-track', function (Request $request) {
+            return Limit::perMinute(30)->by($request->ip());
         });
 
         RateLimiter::for('magic-link-writes', function (Request $request) {

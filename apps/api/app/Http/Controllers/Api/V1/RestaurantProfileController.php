@@ -51,6 +51,7 @@ final class RestaurantProfileController extends Controller
         'city',
         'cuisine_type',
         'price_range',
+        'delivery_fee',
         'opening_hours',
     ];
 

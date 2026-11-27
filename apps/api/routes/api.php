@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\MediaController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\RestaurantCategoryController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantDishController;
@@ -62,6 +63,17 @@ Route::prefix('v1')->group(function (): void {
         ])
         ->middleware('throttle:public-media')
         ->name('api.v1.media.show');
+
+    // Commandes invitées (ticket #72, ADR-028) : routes publiques stateless,
+    // corps JSON obligatoire. Le suivi exige la référence et le téléphone,
+    // jamais en query string. Quotas dédiés : 10 créations/min/IP et
+    // 30 lectures/min/IP.
+    Route::post('orders', [OrderController::class, 'store'])
+        ->middleware([RequireJson::class, 'throttle:order-create'])
+        ->name('api.v1.orders.store');
+    Route::post('orders/track', [OrderController::class, 'track'])
+        ->middleware([RequireJson::class, 'throttle:order-track'])
+        ->name('api.v1.orders.track');
 });
 
 // Comptes et sessions (ticket #59, ADR-018 et ADR-026).

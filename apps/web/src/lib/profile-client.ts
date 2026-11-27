@@ -23,6 +23,7 @@ export interface ProfilePayload {
   city: string;
   cuisine_type: string;
   price_range: string | null;
+  delivery_fee: number;
   opening_hours: OpeningHoursPayload;
 }
 

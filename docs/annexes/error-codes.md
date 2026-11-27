@@ -100,8 +100,9 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `ORDER_EMPTY` | 422 | La commande doit contenir au moins un plat. | |
 | `ORDER_INVALID_TRANSITION` | 409 | Transition de statut non autorisée. | `pending → confirmed → preparing → ready → delivered` |
 | `ORDER_CANCEL_TOO_LATE` | 409 | Cette commande ne peut plus être annulée. | statut ≥ `preparing` |
-| `ORDER_DISH_PRICE_CHANGED` | 409 | Le prix d'un plat a changé. Veuillez reconfirmer. | Snapshot prix au checkout |
-| `ORDER_RESTAURANT_MISMATCH` | 422 | Tous les plats doivent provenir du même restaurant. | |
+| `ORDER_DISH_PRICE_CHANGED` | 409 | Le prix d'un plat a changé. Veuillez reconfirmer. | Le prix attendu du client diffère du prix courant ; le serveur ne l'utilise jamais (#72) |
+| `ORDER_RESTAURANT_MISMATCH` | 422 | Tous les plats doivent provenir du même restaurant. | Un plat d'un autre restaurant est refusé (#72) |
+| `ORDER_IDEMPOTENCY_CONFLICT` | 409 | Cette clé d'idempotence est déjà utilisée par une autre commande. | Même clé, autre téléphone ou autre restaurant ; aucune donnée de la commande existante n'est renvoyée (#72) |
 | `ORDER_ALREADY_REVIEWED` | 409 | Vous avez déjà noté cette commande. | UNIQUE (order_id) sur reviews |
 | `ORDER_NOT_DELIVERED` | 422 | Vous ne pouvez noter qu'une commande livrée. | |
 
@@ -141,6 +142,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
 | `PAYMENT_INIT_FAILED` | 502 | Échec de l'initialisation du paiement. Réessayez. | FedaPay |
+| `PAYMENT_METHOD_UNAVAILABLE` | 422 | Le paiement en ligne n'est pas encore disponible. Le paiement se fait en espèces au retrait ou à la livraison. | Lot 4 (#72) : seul `cash` est accepté, message clair pour le checkout |
 | `PAYMENT_INVALID_AMOUNT` | 422 | Montant invalide. | |
 | `PAYMENT_GATEWAY_NOT_CONFIGURED` | 422 | Ce restaurant n'a pas configuré sa passerelle de paiement. | |
 | `PAYMENT_GATEWAY_INVALID_MODE` | 422 | Mode de passerelle invalide. | sandbox/live |

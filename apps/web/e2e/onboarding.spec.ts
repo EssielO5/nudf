@@ -109,7 +109,7 @@ test("restaurateur soumet, admin approuve, visiteur voit la fiche", async ({
   const statusPanel = page.getByTestId("onboarding-status");
   await expect(statusPanel).toHaveAttribute("data-status", "pending");
   await expect(
-    page.getByText("En attente de validation", { exact: true }),
+    statusPanel.getByText("En attente de validation", { exact: true }),
   ).toBeVisible();
 
   // 3. Passage au back-office admin.
