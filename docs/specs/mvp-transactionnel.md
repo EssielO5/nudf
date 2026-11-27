@@ -373,6 +373,13 @@ contrôleurs, les Form Requests, les Policies, les transitions, la base et les
    dépend de la création de commande côté client.
 4. **Lot 4, client** : comptes, panier, checkout, retrait, livraison restaurant,
    suivi, historique, annulation, animations, gestion des commandes restaurant.
+   - #72, panier et commande invité.
+   - #73, cycle de commande restaurant et suivi client.
+   - #74, compte client et historique.
+   - #75, admin commandes en lecture.
+   - #76, animations et finition du parcours.
+   Google OAuth reste différé jusqu'à réception des credentials. Le paiement
+   en ligne arrive avec le lot 5 ; le lot 4 livre le cash.
 5. **Lot 5, paiement et abonnement** : FedaPay sandbox, cash, webhooks,
    remboursements, plans, abonnement gratuit, future facturation.
 6. **Lot 6, déploiement** : preview, production, domaine, sauvegardes,

@@ -1254,6 +1254,7 @@ Aucun déploiement n'est engagé.
 - Découpage du lot 2 en tickets #52 à #56, avec dépendances natives.
 - Découpage du lot 3 en tickets #59 à #64, avec dépendances natives.
 - Gestion des commandes restaurant déplacée au lot 4 avec le cycle de commande client.
+- Découpage du lot 4 en tickets #72 à #76, avec dépendances natives.
 - Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
 
 ### Modifié
