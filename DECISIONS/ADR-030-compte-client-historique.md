@@ -65,6 +65,9 @@ adresse : l'OTP SMS reste différé (ADR-018).
   paginées et triées des plus récentes aux plus anciennes.
 - `GET /api/v1/client/orders/{reference}` lit le détail par référence
   publique, jamais par identifiant interne.
+- `POST /api/v1/client/orders/{reference}/cancel` annule avant acceptation,
+  avec un motif facultatif. Après acceptation, la réponse est
+  `409 ORDER_CANCEL_TOO_LATE`.
 - Une commande d'un autre client ou une commande invitée répond
   `404 ORDER_NOT_FOUND`. Le suivi public refuse toujours les commandes de
   compte.
@@ -80,24 +83,27 @@ commande et réserve les transitions de statut au restaurant. Aucune route
 client ne porte d'identifiant utilisateur ou de restaurant.
 
 ### 6. Quotas et audit
-- `client-orders` : 60 lectures par minute et par compte.
+- `client-orders` : 30 lectures par minute et par compte.
 - `client-order-create` : 10 créations par minute et par compte.
+- `client-order-cancel` : 10 annulations par minute et par compte.
 - `client-profile` : 10 mises à jour par minute et par compte, car la
   vérification du mot de passe actuel est coûteuse et sensible au
   brute-force.
-- Les connexions, déconnexions, inscriptions et changements de profil sont
-  audités sans email, téléphone, nom ni adresse. L'historique n'est pas
-  journalisé ligne par ligne : la Policy et le quota bornent l'accès.
-- Aucune réponse ne porte d'identifiant interne, de clé d'idempotence ni de
-  téléphone en clair.
+- Les connexions, déconnexions, inscriptions, changements de profil et refus
+  de mot de passe actuel sont audités sans email, téléphone, nom ni adresse.
+  L'historique n'est pas journalisé ligne par ligne : la Policy et le quota
+  bornent l'accès.
+- Aucune réponse de commande ne porte d'identifiant interne, de clé
+  d'idempotence ni de téléphone en clair. Le profil expose les données du
+  compte connecté (identifiant, email et téléphone) car elles servent à les
+  modifier.
 
 ### 7. Cycle de vie des commandes de compte
 Les commandes liées à un compte suivent la politique de rétention du compte ;
 la purge `orders:anonymize` des commandes invitées ne les touche pas
-(ADR-028 §13). L'annulation d'une commande de compte n'est pas livrée par
-#74 : le ticket couvre l'inscription, la connexion, le profil, l'historique et
-le détail. Elle sera traitée avec le parcours de compte suivant si le
-propriétaire la demande.
+(ADR-028 §13). L'annulation d'une commande de compte est livrée par #74 avant
+acceptation. Les favoris, la messagerie, les avis, les notifications et la
+suppression de compte restent des extensions ultérieures.
 
 ### 8. Google OAuth
 Google OAuth reste **différé**. Aucun bouton, aucune route, aucun secret

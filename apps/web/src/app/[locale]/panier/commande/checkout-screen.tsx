@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import {
   PlaceOrderPayloadSchema,
+  type AuthUser,
   type OrderFulfillmentType,
   type PlaceOrderPayload,
 } from "@nudf/shared-types";
@@ -50,7 +51,7 @@ export function CheckoutScreen({
   client,
 }: {
   locale: string;
-  client: { name: string; phone: string | null } | null;
+  client: Pick<AuthUser, "name" | "phone"> | null;
 }): React.JSX.Element {
   const t = useTranslations("Checkout");
   const cartT = useTranslations("Cart");

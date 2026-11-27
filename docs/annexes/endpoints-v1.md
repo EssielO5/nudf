@@ -240,16 +240,55 @@ ne renvoient que les commandes du compte, par référence publique.
 | GET | `/api/v1/client/orders` | 🧑 | `?page=&per_page=` (1..50, défaut 20) | `{ data: [order], meta }` ; tri des plus récentes aux plus anciennes ; 422 `VALIDATION_FAILED` hors bornes |
 | POST | `/api/v1/client/orders` | 🧑 | même charge que `POST /api/v1/orders` (`restaurant_id`, `fulfillment_type`, `customer_name`, `customer_phone`, `delivery_address?`, `delivery_notes?`, `payment_method: cash`, `idempotency_key`, `items`) | `{ order }` (201 création, 200 rejeu de la même clé) ; `client_id` posé par le serveur ; mêmes erreurs qu'ADR-028 ; 409 `ORDER_IDEMPOTENCY_CONFLICT` si la clé appartient à un autre compte ou à une commande invitée |
 | GET | `/api/v1/client/orders/{reference}` | 🧑 | - | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une commande d'un autre client, une commande invitée ou une référence inconnue |
+| POST | `/api/v1/client/orders/{reference}/cancel` | 🧑 | `{ reason? }` (3 à 500 caractères) | `{ order }` ; autorisé avant acceptation ; 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 404 `ORDER_NOT_FOUND` hors compte |
 
 L'objet `order` est celui d'ADR-028 : aucun identifiant interne, aucune clé
 d'idempotence, téléphone masqué, lignes et frise comprises. Le suivi public
 référence + téléphone continue de refuser toute commande `client_id` non nul.
 
-### Non livré au ticket #74
+### Extensions prévues, non livrées
 
-L'annulation d'une commande de compte, les favoris, la messagerie, les avis,
-les notifications et la suppression de compte restent des extensions
-ultérieures. Elles ne disposent d'aucune route active.
+Les contrats ci-dessous restent au catalogue pour les lots suivants. Aucune
+route n'est active au ticket #74.
+
+**Favoris**
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/client/favorites` | 🧑 | - | `{ data: [restaurant], meta }` |
+| POST | `/api/v1/client/favorites` | 🧑 | `{ restaurant_id }` | `{ favorited: true }` (201) |
+| DELETE | `/api/v1/client/favorites/{restaurant_id}` | 🧑 | - | `{ favorited: false }` (200) |
+
+**Messagerie**
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/client/conversations` | 🧑 | - | `{ data: [conversation], meta }` |
+| POST | `/api/v1/client/conversations` | 🧑 | `{ restaurant_id }` | `{ conversation }` (201/200) ; idempotent |
+| GET | `/api/v1/client/conversations/{id}/messages` | 🧑 | `?page=&per_page=` | `{ data: [message], meta }` |
+| POST | `/api/v1/client/conversations/{id}/messages` | 🧑 | `{ content }` | `{ message }` (201) ; broadcast Pusher |
+| POST | `/api/v1/client/conversations/{id}/read` | 🧑 | - | `{ ok: true }` ; marque `is_read = true` |
+
+**Avis**
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/v1/client/orders/{reference}/review` | 🧑 | `{ rating, comment? }` | `{ review }` (201) ; autorisé si commande `delivered` |
+
+**Notifications**
+
+| Méthode | Path | Auth | Réponse |
+|---|---|---|---|
+| GET | `/api/v1/client/notifications` | 🧑 | `{ data: [notification], meta }` |
+| POST | `/api/v1/client/notifications/{id}/read` | 🧑 | `{ ok: true }` |
+| POST | `/api/v1/client/notifications/read-all` | 🧑 | `{ ok: true }` |
+
+**Mot de passe et suppression de compte**
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| PUT | `/api/v1/client/password` | 🧑 | `{ current_password, new_password, new_password_confirmation }` | `{ ok: true }` |
+| POST | `/api/v1/client/account/delete` | 🧑 | `{ password, reason? }` | `{ ok: true }` ; déclenche l'anonymisation (ADR-002, ADR-004 §5) |
 
 ---
 

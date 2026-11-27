@@ -51,13 +51,16 @@ final class ClientProfileController extends Controller
         }
 
         $data = $request->validated();
-        $emailChanged = array_key_exists('email', $data) && $data['email'] !== $user->email;
-        $phoneChanged = array_key_exists('phone', $data) && $data['phone'] !== $user->phone;
+        $changed = $this->changedFields($user, $data);
+        $emailChanged = in_array('email', $changed, true);
+        $phoneChanged = in_array('phone', $changed, true);
 
         if ($emailChanged || $phoneChanged) {
             $currentPassword = (string) ($data['current_password'] ?? '');
 
             if (! Hash::check($currentPassword, $user->password)) {
+                $audit->clientProfileUpdateRejected($user, 'current_password');
+
                 $this->abortWithErrorCode(
                     'VALIDATION_FAILED',
                     'Le mot de passe actuel est incorrect.',
@@ -69,8 +72,6 @@ final class ClientProfileController extends Controller
 
         $this->assertEmailAvailable($emailChanged ? $data['email'] : null, (int) $user->getKey());
         $this->assertPhoneAvailable($phoneChanged ? $data['phone'] : null, (int) $user->getKey());
-
-        $changed = $this->changedFields($user, $data);
 
         try {
             DB::transaction(function () use ($user, $data, $emailChanged): void {

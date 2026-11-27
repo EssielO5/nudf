@@ -224,16 +224,22 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Compte client (ticket #74) : l'historique et le détail ont un budget
-        // de lecture ; la création d'une commande liée à un compte a son
-        // propre budget d'écriture, par compte plutôt que par IP.
+        // de lecture resserré à 30/min, distinct de `api` (60/min), pour que
+        // le quota `client-orders` soit réellement mesurable. La création et
+        // l'annulation d'une commande ont chacune leur budget d'écriture.
         RateLimiter::for('client-orders', function (Request $request) {
-            return Limit::perMinute(60)
+            return Limit::perMinute(30)
                 ->by('client-orders:'.(optional($request->user())->id ?: $request->ip()));
         });
 
         RateLimiter::for('client-order-create', function (Request $request) {
             return Limit::perMinute(10)
                 ->by('client-order-create:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('client-order-cancel', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('client-order-cancel:'.(optional($request->user())->id ?: $request->ip()));
         });
 
         // Changement de profil client (ticket #74) : la vérification du mot de

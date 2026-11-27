@@ -11,6 +11,7 @@ import type {
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ResendVerification } from "@/components/auth/resend-verification";
+import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyMenu } from "@/lib/menu-server";
 import { getMyOnboarding } from "@/lib/onboarding-server";
@@ -57,6 +58,10 @@ export default async function RestaurateurPage({
 
   if (user === null) {
     redirect(`/${locale}/auth/login`);
+  }
+
+  if (user.role !== "restaurant" && user.role !== "admin") {
+    redirect(homePathFor(user, locale));
   }
 
   const t = await getTranslations({ locale, namespace: "Auth" });

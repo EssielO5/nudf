@@ -14,7 +14,7 @@ export const AuthUserSchema = z.object({
   email: z.string().email().nullable(),
   phone: z.string().min(1).nullable(),
   role: z.enum(["client", "restaurant", "admin"]),
-  locale: z.string().min(2).max(5),
+  locale: z.enum(["fr", "en"]),
   email_verified: z.boolean(),
   email_verified_at: z.string().nullable(),
   created_at: z.string().nullable(),

@@ -17,7 +17,7 @@ final class UserPolicy
 {
     public function view(User $user, User $account): bool
     {
-        return $user->is($account) && $user->role === 'client';
+        return $user->is($account) && $user->hasRole('client');
     }
 
     public function update(User $user, User $account): bool

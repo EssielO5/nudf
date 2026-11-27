@@ -6,13 +6,16 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Concerns\AbortsWithErrorCode;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ClientCancelOrderRequest;
 use App\Http\Requests\Api\V1\ClientOrderIndexRequest;
 use App\Http\Requests\Api\V1\PlaceOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\User;
+use App\Orders\OrderLifecycle;
 use App\Orders\OrderPlacer;
 use App\Orders\OrderRejected;
+use App\Support\PaginationMeta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,7 +34,10 @@ final class ClientOrderController extends Controller
 {
     use AbortsWithErrorCode;
 
-    public function __construct(private readonly OrderPlacer $placer) {}
+    public function __construct(
+        private readonly OrderPlacer $placer,
+        private readonly OrderLifecycle $lifecycle,
+    ) {}
 
     public function index(ClientOrderIndexRequest $request): JsonResponse
     {
@@ -48,14 +54,7 @@ final class ClientOrderController extends Controller
 
         return response()->json([
             'data' => OrderResource::collection($orders),
-            'meta' => [
-                'current_page' => $orders->currentPage(),
-                'total' => $orders->total(),
-                'per_page' => $orders->perPage(),
-                'last_page' => $orders->lastPage(),
-                'prev' => $orders->previousPageUrl(),
-                'next' => $orders->nextPageUrl(),
-            ],
+            'meta' => PaginationMeta::from($orders),
         ]);
     }
 
@@ -93,6 +92,34 @@ final class ClientOrderController extends Controller
             ['order' => new OrderResource($result['order'])],
             $result['replayed'] ? 200 : 201,
         );
+    }
+
+    public function cancel(ClientCancelOrderRequest $request, string $reference): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $order = $this->findOwnedOrder($user, $reference);
+
+        if (! Gate::forUser($user)->allows('cancelAsClient', $order)) {
+            $this->abortForbidden();
+        }
+
+        try {
+            $cancelled = $this->lifecycle->cancelByClient(
+                $order,
+                $request->input('reason') === null ? null : (string) $request->input('reason'),
+                $user,
+            );
+        } catch (OrderRejected $rejection) {
+            $this->abortWithErrorCode(
+                $rejection->errorCode,
+                $rejection->getMessage(),
+                $rejection->status,
+                $rejection->details,
+            );
+        }
+
+        return response()->json(['order' => new OrderResource($cancelled)]);
     }
 
     private function findOwnedOrder(User $user, string $reference): Order

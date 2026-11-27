@@ -6,7 +6,6 @@
     "preuve": "Proof",
     "cta": "Find a restaurant",
     "login": "Sign in",
-    "account": "My account",
     "main": "Main navigation"
   },
   "Footer": {
@@ -652,6 +651,12 @@
     "order_title": "Order {reference}",
     "order_intro": "This order's details, status and lines.",
     "order_back": "Back to my orders",
+    "cancel_title": "Cancel the order",
+    "cancel_hint": "You can cancel until the restaurant accepts. After acceptance, contact the restaurant directly.",
+    "cancel_submit": "Cancel my order",
+    "cancel_pending": "Cancelling…",
+    "cancel_success": "Your order is cancelled.",
+    "cancel_error": "The cancellation failed. Try again or contact the restaurant.",
     "history_error": "Your orders could not be loaded right now.",
     "error_title": "The account could not be displayed",
     "error_body": "Check your connection and try again. Your orders remain saved.",

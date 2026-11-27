@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { ClientOrderListResponse } from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { Pagination } from "@/components/pagination";
 import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyClientOrders } from "@/lib/client-account-server";
@@ -47,7 +48,9 @@ export default async function AccountPage({
     10,
   );
   const page =
-    Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1;
+    Number.isFinite(requestedPage) && requestedPage >= 1
+      ? Math.min(requestedPage, 10_000)
+      : 1;
 
   const user = await getSessionUser();
 
@@ -151,37 +154,16 @@ export default async function AccountPage({
                 ))}
               </ul>
 
-              {orders.meta.last_page > 1 ? (
-                <nav
-                  aria-label={t("orders_title")}
-                  className="mt-4 flex items-center justify-between gap-3 text-sm"
-                >
-                  <span className="text-muted-foreground">
-                    {t("page_indicator", {
-                      page: orders.meta.current_page,
-                      total: orders.meta.last_page,
-                    })}
-                  </span>
-                  <span className="flex gap-2">
-                    {orders.meta.current_page > 1 ? (
-                      <Link
-                        href={`/${locale}/compte?page=${orders.meta.current_page - 1}`}
-                        className="inline-flex min-h-11 items-center border border-border px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {t("previous")}
-                      </Link>
-                    ) : null}
-                    {orders.meta.current_page < orders.meta.last_page ? (
-                      <Link
-                        href={`/${locale}/compte?page=${orders.meta.current_page + 1}`}
-                        className="inline-flex min-h-11 items-center border border-border px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {t("next")}
-                      </Link>
-                    ) : null}
-                  </span>
-                </nav>
-              ) : null}
+              <Pagination
+                meta={orders.meta}
+                basePath={`/${locale}/compte`}
+                params={{}}
+                prevLabel={t("previous")}
+                nextLabel={t("next")}
+                pageLabel={(current, total) =>
+                  t("page_indicator", { page: current, total })
+                }
+              />
             </>
           )}
         </section>

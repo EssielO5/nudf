@@ -10,7 +10,10 @@ use App\Models\Dish;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Orders\OrderLifecycle;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -37,6 +40,8 @@ class ClientAccountTest extends TestCase
     private ?Restaurant $restaurant = null;
 
     private ?Dish $dish = null;
+
+    private ?User $owner = null;
 
     protected function setUp(): void
     {
@@ -443,6 +448,109 @@ class ClientAccountTest extends TestCase
             ->assertHeader('X-RateLimit-Limit', '10');
     }
 
+    public function test_client_profile_rejects_removing_both_identifiers(): void
+    {
+        $client = $this->client();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', [
+                'email' => null,
+                'phone' => null,
+                'current_password' => self::PASSWORD,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['email']]]);
+
+        $client->refresh();
+
+        $this->assertNotNull($client->email);
+        $this->assertNotNull($client->phone);
+    }
+
+    public function test_profile_update_rejects_control_characters(): void
+    {
+        $client = $this->client();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', ['name' => "Awa\u{0000}Client"])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['name']]]);
+    }
+
+    public function test_failed_current_password_is_audited_without_pii(): void
+    {
+        Queue::fake();
+
+        $client = $this->client();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', [
+                'email' => 'tentative-'.Str::uuid().'@example.test',
+                'current_password' => 'mauvais-mot-de-passe',
+            ])
+            ->assertStatus(422);
+
+        Queue::assertPushed(WriteAuditEvent::class, function (WriteAuditEvent $job) use ($client): bool {
+            foreach ($job->rows as $row) {
+                if ($row['type'] !== 'client_profile_update_rejected') {
+                    continue;
+                }
+
+                $this->assertSame($client->id, $row['actor_id']);
+                $this->assertSame(
+                    ['reason' => 'current_password'],
+                    json_decode((string) $row['after'], true),
+                );
+                $this->assertStringNotContainsString(
+                    'mauvais-mot-de-passe',
+                    json_encode($row, JSON_THROW_ON_ERROR),
+                );
+
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+    public function test_client_can_reset_password_by_email(): void
+    {
+        $client = $this->client();
+        $token = Password::broker()->createToken($client);
+
+        $this->fromFrontend()
+            ->postJson('/api/v1/auth/reset-password', [
+                'token' => $token,
+                'email' => $client->email,
+                'password' => 'nouveau-mot-de-passe-client',
+                'password_confirmation' => 'nouveau-mot-de-passe-client',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertTrue(Hash::check('nouveau-mot-de-passe-client', $client->refresh()->password));
+    }
+
+    public function test_phone_only_client_resend_is_a_safe_noop(): void
+    {
+        Notification::fake();
+
+        $client = $this->client(['email' => null]);
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/auth/email/resend')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        Notification::assertNothingSent();
+    }
+
     /**
      * @return array{restaurant: Restaurant, dish: Dish}
      */
@@ -456,6 +564,7 @@ class ClientAccountTest extends TestCase
             'role' => 'restaurant',
             'email' => 'client-order-owner-'.Str::uuid().'@example.test',
         ]));
+        $this->owner = $owner;
 
         $this->restaurant = $this->trackAnalyticsRestaurant(Restaurant::factory()->create([
             'owner_id' => $owner->id,
@@ -628,6 +737,101 @@ class ClientAccountTest extends TestCase
             ->assertJsonMissingPath('order.client_id');
     }
 
+    public function test_client_cancels_its_pending_order(): void
+    {
+        $client = $this->client();
+        $order = $this->createClientOrder($client);
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders/'.$order->reference.'/cancel', [
+                'reason' => 'Changement d\'avis.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('order.status', 'cancelled')
+            ->assertJsonPath('order.cancellation_reason', 'Changement d\'avis.');
+
+        $order->refresh();
+
+        $this->assertSame('cancelled', $order->status);
+        $this->assertDatabaseHas('order_status_events', [
+            'order_id' => $order->id,
+            'action' => 'cancelled',
+            'actor_type' => 'client',
+            'actor_id' => $client->id,
+        ]);
+    }
+
+    public function test_client_cannot_cancel_another_clients_order(): void
+    {
+        $client = $this->client();
+        $other = $this->client();
+        $foreign = $this->createClientOrder($other);
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders/'.$foreign->reference.'/cancel')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+    }
+
+    public function test_client_cannot_cancel_after_acceptance(): void
+    {
+        $client = $this->client();
+        $order = $this->createClientOrder($client);
+        $this->orderFixture();
+
+        app(OrderLifecycle::class)->accept($order, $this->owner);
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders/'.$order->reference.'/cancel')
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'ORDER_CANCEL_TOO_LATE');
+    }
+
+    public function test_client_idempotent_replay_returns_the_same_order(): void
+    {
+        $client = $this->client();
+        $key = (string) Str::uuid();
+
+        $first = $this->createClientOrder($client, ['idempotency_key' => $key]);
+
+        $response = $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders', $this->orderPayload(['idempotency_key' => $key]));
+
+        $response->assertOk()
+            ->assertJsonPath('order.reference', $first->reference)
+            ->assertJsonPath('order.total', 5000);
+    }
+
+    public function test_client_history_rejects_out_of_bounds_pagination(): void
+    {
+        $client = $this->client();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->getJson('/api/v1/client/orders?per_page=51')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['per_page']]]);
+    }
+
+    public function test_client_order_creation_rejects_control_characters_in_name(): void
+    {
+        $client = $this->client();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders', $this->orderPayload([
+                'customer_name' => "Awa\u{0000}Client",
+            ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['customer_name']]]);
+    }
+
     public function test_client_cannot_read_another_clients_order(): void
     {
         $client = $this->client();
@@ -737,7 +941,7 @@ class ClientAccountTest extends TestCase
     {
         $client = $this->client();
 
-        for ($i = 0; $i < 60; $i++) {
+        for ($i = 0; $i < 30; $i++) {
             $this->asUser($client)
                 ->fromFrontend()
                 ->getJson('/api/v1/client/orders')
@@ -749,7 +953,7 @@ class ClientAccountTest extends TestCase
             ->getJson('/api/v1/client/orders')
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'RATE_LIMITED')
-            ->assertHeader('X-RateLimit-Limit', '60')
+            ->assertHeader('X-RateLimit-Limit', '30')
             ->assertHeader('Retry-After');
     }
 

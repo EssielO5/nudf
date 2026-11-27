@@ -25,8 +25,9 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `order-cancel` | 10 req/min par IP et 10 req/min par référence et IP | annulation invitée, corps JSON obligatoire | `POST /api/v1/orders/cancel` |
 | `restaurant-orders` | 60 req/min par utilisateur authentifié | liste et détail des commandes du restaurant | `GET /api/v1/restaurant/orders`, `GET /api/v1/restaurant/orders/{id}` |
 | `order-actions` | 30 req/min par utilisateur authentifié | acceptation, refus, avancement et annulation | `POST /api/v1/restaurant/orders/{id}/accept`, `/reject`, `/transition`, `/cancel` |
-| `client-orders` | 60 req/min par compte client | historique et détail des commandes du compte | `GET /api/v1/client/orders`, `GET /api/v1/client/orders/{reference}` |
+| `client-orders` | 30 req/min par compte client | historique et détail des commandes du compte | `GET /api/v1/client/orders`, `GET /api/v1/client/orders/{reference}` |
 | `client-order-create` | 10 req/min par compte client | création d'une commande liée au compte | `POST /api/v1/client/orders` |
+| `client-order-cancel` | 10 req/min par compte client | annulation avant acceptation | `POST /api/v1/client/orders/{reference}/cancel` |
 | `client-profile` | 10 req/min par compte client | mise à jour du profil et vérification du mot de passe actuel | `PUT /api/v1/client/profile` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
@@ -61,8 +62,10 @@ par utilisateur, `restaurant-orders`) des actions qui changent l'état réel
 reste appliqué en plus, comme seconde borne par compte.
 
 Le compte client (#74) a ses propres budgets par compte, jamais par IP :
-`client-orders` accorde 60 lectures par minute pour l'historique et le
-détail ; `client-order-create` accorde 10 créations par minute ;
+`client-orders` accorde 30 lectures par minute pour l'historique et le
+détail, un budget inférieur à `api` pour que le quota dédié soit réellement
+mesurable ; `client-order-create` accorde 10 créations par minute ;
+`client-order-cancel` accorde 10 annulations par minute ;
 `client-profile` accorde 10 mises à jour par minute, car la vérification du
 mot de passe actuel est coûteuse et sensible au brute-force. Le limiteur
 `api` de 60 req/min reste appliqué en plus. Un client ne peut donc pas
@@ -221,7 +224,8 @@ Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
 `api`, `order-create`, `order-track`, `order-cancel`, `restaurant-orders`,
-`order-actions`, `client-orders`, `client-order-create` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`order-actions`, `client-orders`, `client-order-create`,
+`client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de
@@ -287,9 +291,9 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
   statistiques, la géolocalisation et `fresh=1` ; utilisateur ou cookie jamais
   public ; compteur agrégé entre deux IP ; route CSRF comptée `sanctum-csrf`
   et séparée de `auth` ; toute route API déclare un limiteur existant ;
-  60 lectures d'historique client puis 429, 10 créations de commande client
-  puis 429, 10 mises à jour de profil client puis 429, sans partager le quota
-  d'un autre compte.
+  30 lectures d'historique client puis 429, 10 créations de commande client
+  puis 429, 10 annulations client puis 429, 10 mises à jour de profil client
+  puis 429, sans partager le quota d'un autre compte.
 - Vitest : la clé n'est envoyée que côté serveur, normalisée, et l'IP visiteuse
   n'est jointe qu'aux appels serveur ; le contrat de commande refuse un total
   client, un statut inconnu et une adresse manquante en livraison.

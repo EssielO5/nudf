@@ -31,6 +31,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Commande liée : `POST /api/v1/client/orders` reprend le contrat de #72 et
   pose `client_id` depuis la session. La commande invitée reste inchangée et
   ne s'attache jamais automatiquement.
+- Annulation d'une commande de compte avant acceptation :
+  `POST /api/v1/client/orders/{reference}/cancel`.
 - Écrans web `/{locale}/compte` et `/{locale}/compte/inscription`, détail
   `/{locale}/compte/commandes/{reference}`, formulaire de préférences et
   redirection de connexion selon le rôle.
@@ -42,11 +44,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Rejeu d'idempotence borné au compte : une clé de commande de compte ne
   rend jamais la commande à un invité ou à un autre client.
 - Le suivi public refuse toujours les commandes `client_id` non nul.
-- Quotas `client-orders` (60 lectures/min), `client-order-create`
-  (10 créations/min) et `client-profile` (10 mises à jour/min) par compte ;
-  `auth` reste à 10/min par IP.
-- Audit `client_profile_updated` avec les noms des champs seulement ; aucune
-  PII dans l'audit, les logs ou les réponses (téléphone masqué).
+- Quotas `client-orders` (30 lectures/min), `client-order-create`
+  (10 créations/min), `client-order-cancel` (10 annulations/min) et
+  `client-profile` (10 mises à jour/min) par compte ; `auth` reste à
+  10/min par IP.
+- Audit `client_profile_updated` avec les noms des champs seulement et
+  `client_profile_update_rejected` pour un mot de passe actuel refusé ; aucune
+  PII dans l'audit, les logs ou les réponses de commande (téléphone masqué).
 - Tests négatifs 401, 403, 404, IDOR et isolation entre clients, CSRF stateful,
   accessibilité clavier des formulaires.
 
@@ -58,9 +62,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   sont pas fournis.
 
 ### Reste
-- L'annulation d'une commande de compte, les favoris, la messagerie, les avis,
-  les notifications et la suppression de compte restent des extensions
-  ultérieures.
+- La réinitialisation d'un compte client sans email reste bloquée par
+  l'absence de fournisseur SMS (ADR-018). Le compte peut ajouter un email
+  depuis son profil pour utiliser le lien de réinitialisation existant.
+- Les favoris, la messagerie, les avis, les notifications et la suppression de
+  compte restent des extensions ultérieures.
 
 ## [Non publié] : Revue sécurité #73
 

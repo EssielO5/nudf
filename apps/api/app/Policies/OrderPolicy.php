@@ -39,6 +39,17 @@ final class OrderPolicy
         return $user->hasRole('client');
     }
 
+    /**
+     * Annulation d'une commande de compte avant acceptation (ticket #74).
+     * La machine à états vérifie ensuite le statut et le délai.
+     */
+    public function cancelAsClient(User $user, Order $order): bool
+    {
+        return $user->hasRole('client')
+            && $order->client_id !== null
+            && (int) $order->client_id === (int) $user->id;
+    }
+
     public function updateStatus(User $user, Order $order): bool
     {
         return $this->canManageRestaurant($user, $order);

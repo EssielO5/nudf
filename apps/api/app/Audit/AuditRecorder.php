@@ -248,6 +248,23 @@ final class AuditRecorder
     }
 
     /**
+     * Refus d'un changement de profil client (ticket #74).
+     *
+     * Une tentative avec un mauvais mot de passe actuel reste une action
+     * sensible : le journal garde le compte et le motif de refus, jamais la
+     * valeur saisie.
+     */
+    public function clientProfileUpdateRejected(User $user, string $reason): void
+    {
+        $this->record(
+            AuditEventType::ClientProfileUpdateRejected,
+            $user,
+            after: ['reason' => $reason],
+            actor: AuditActor::user($user),
+        );
+    }
+
+    /**
      * Soumission d'une fiche restaurant par son propriétaire (ticket #60).
      *
      * Le payload ne reprend que des champs métier publics : le téléphone,

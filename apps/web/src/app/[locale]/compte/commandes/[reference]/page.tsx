@@ -10,6 +10,7 @@ import { ApiClientError } from "@/lib/api-error";
 import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyClientOrder } from "@/lib/client-account-server";
+import { ClientCancelOrder } from "./client-cancel-order";
 
 interface ClientOrderPageProps {
   params: Promise<{ locale: string; reference: string }>;
@@ -79,6 +80,7 @@ export default async function ClientOrderPage({
         </Link>
 
         <OrderSummary order={order} locale={locale} />
+        <ClientCancelOrder order={order} />
       </div>
     </AuthShell>
   );

@@ -201,6 +201,16 @@ test("inscription, commande liée, historique, détail et reconnexion par télé
   await expect(page.getByText(fixture.dish_name)).toBeVisible();
   await expect(page.getByText("En attente du restaurant").first()).toBeVisible();
 
+  const [cancelResponse] = await Promise.all([
+    page.waitForResponse((candidate) =>
+      candidate.url().includes(`/api/v1/client/orders/${reference}/cancel`),
+    ),
+    page.getByRole("button", { name: "Annuler ma commande" }).click(),
+  ]);
+  expect(cancelResponse.status(), await cancelResponse.text()).toBe(200);
+  await expect(page.getByText("Votre commande est annulée.")).toBeVisible();
+  await expect(page.getByText("Annulée").first()).toBeVisible();
+
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page).toHaveURL(/\/fr\/auth\/login$/);
 
@@ -288,6 +298,52 @@ test("un autre client ne voit ni l'historique ni le détail", async ({
       name: "Oups, cette page n'est pas à la carte.",
     }),
   ).toBeVisible();
+});
+
+test("les préférences client se pilotent au clavier, en mobile et avec le mot de passe actuel", async ({
+  page,
+}) => {
+  await registerClient(page, uniqueEmail("profil"), uniquePhone());
+
+  await page.getByLabel("Votre nom").focus();
+  await expect(page.getByLabel("Votre nom")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Adresse e-mail (facultatif)")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Téléphone (facultatif)")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Langue")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Mot de passe actuel")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Enregistrer mes préférences" }),
+  ).toBeFocused();
+
+  await page.getByLabel("Votre nom").fill("Awa Profil E2E");
+  await page.getByRole("button", { name: "Enregistrer mes préférences" }).click();
+  await expect(page.getByTestId("account-saved")).toBeVisible();
+
+  await page
+    .getByLabel("Adresse e-mail (facultatif)")
+    .fill(uniqueEmail("profil-nouveau"));
+  await page.getByRole("button", { name: "Enregistrer mes préférences" }).click();
+  await expect(
+    page.locator("#account-current-password-error"),
+  ).toBeVisible();
+
+  await page.getByLabel("Mot de passe actuel").fill(PASSWORD);
+  await page.getByRole("button", { name: "Enregistrer mes préférences" }).click();
+  await expect(page.getByTestId("account-saved")).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/fr/compte");
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("l'inscription client se pilote au clavier et reste utilisable en mobile 360", async ({

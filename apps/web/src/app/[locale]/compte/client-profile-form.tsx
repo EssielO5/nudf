@@ -146,7 +146,9 @@ export function ClientProfileForm({
           id="account-locale"
           name="locale"
           value={language}
-          onChange={(event) => setLanguage(event.target.value)}
+          onChange={(event) =>
+            setLanguage(event.target.value === "en" ? "en" : "fr")
+          }
           className="min-h-11 w-full border border-input bg-background px-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="fr">{t("locale_fr")}</option>

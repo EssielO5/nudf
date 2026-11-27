@@ -6,7 +6,6 @@
     "preuve": "La preuve",
     "cta": "Trouver un resto",
     "login": "Connexion",
-    "account": "Mon compte",
     "main": "Navigation principale"
   },
   "Footer": {
@@ -652,6 +651,12 @@
     "order_title": "Commande {reference}",
     "order_intro": "Le détail de cette commande, avec son statut et ses lignes.",
     "order_back": "Retour à mes commandes",
+    "cancel_title": "Annuler la commande",
+    "cancel_hint": "Vous pouvez annuler tant que le restaurant n'a pas accepté. Après acceptation, contactez directement le restaurant.",
+    "cancel_submit": "Annuler ma commande",
+    "cancel_pending": "Annulation…",
+    "cancel_success": "Votre commande est annulée.",
+    "cancel_error": "L'annulation a échoué. Réessayez ou contactez le restaurant.",
     "history_error": "Impossible de charger vos commandes pour le moment.",
     "error_title": "Le compte n'a pas pu s'afficher",
     "error_body": "Vérifiez votre connexion puis réessayez. Vos commandes restent enregistrées.",

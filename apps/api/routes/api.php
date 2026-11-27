@@ -279,6 +279,10 @@ Route::prefix('v1/client')
         Route::post('orders', [ClientOrderController::class, 'store'])
             ->middleware('throttle:client-order-create')
             ->name('api.v1.client.orders.store');
+        Route::post('orders/{reference}/cancel', [ClientOrderController::class, 'cancel'])
+            ->where('reference', '[A-Za-z0-9\-]+')
+            ->middleware('throttle:client-order-cancel')
+            ->name('api.v1.client.orders.cancel');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle
