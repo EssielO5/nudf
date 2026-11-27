@@ -74,7 +74,8 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 - Mail (mailhog en local)
 - Pusher (broadcasting configuré, non consommé)
 - Cloudinary (stockage images, prévu au déploiement)
-- Disque privé `media` + URL signée (photos locales, ticket #63)
+- Disque privé `media` + URL signée (photos locales, ticket #63), quota de
+  300 Mo par restaurant et commandes `media:resign` / `media:prune`
 - Sentry (variables présentes, package non installé au lancement - ADR-021)
 - FedaPay (paiement, sandbox par défaut)
 

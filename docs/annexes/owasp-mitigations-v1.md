@@ -163,7 +163,7 @@ Parent       : DECISIONS/ADR-007-architecture-securite.md (parent)
 
 **Mitigations actives :**
 - **Pas d'admin exposé** via URL utilisateur (Filament non utilisé). - ADR-007 §3 A10
-- **Pas d'URL utilisateur consommée côté serveur** : seul Cloudinary reçoit des uploads via signed upload preset (URLs pré-signées, pas de fetch d'URL arbitraire).
+- **Pas d'URL utilisateur consommée côté serveur** : les photos sont validées par contenu, réencodées en WebP et stockées sur le disque privé `media` (ticket #63) ; aucun fetch d'URL arbitraire. Cloudinary reste la cible de déploiement, avec le même contrat d'URL signée.
 - **Pusher / FedaPay** : URLs d'API whitelistées en config, pas d'URL fournies par l'utilisateur.
 - **Webhook FedaPay** : endpoint interne, pas de SSRF possible (Laravel initie, ne reçoit pas d'URL).
 

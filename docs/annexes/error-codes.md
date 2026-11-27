@@ -171,11 +171,11 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `UPLOAD_INVALID_MIME` | 415 | Type de fichier non supporté. | Type MIME réel jpg, png, webp ou avif ; SVG et GIF refusés |
 | `UPLOAD_FAILED` | 502 | Échec de l'upload. Réessayez. | Disque média privé indisponible (ticket #63) |
 
-Un nom de fichier à double extension dangereuse, une image de plus de 30
-mégapixels ou une résolution source invalide répondent 422
-`VALIDATION_FAILED` avec `details.photo`. Les images acceptées sont réencodées
-en WebP et servies par une URL signée ; aucun chemin public ne donne accès au
-fichier d'origine.
+Un nom de fichier à double extension dangereuse, une image de plus de 20
+mégapixels, une résolution source invalide ou un quota de stockage de
+restaurant atteint répondent 422 `VALIDATION_FAILED` avec `details.photo`.
+Les images acceptées sont réencodées en WebP et servies par une URL signée ;
+aucun chemin public ne donne accès au fichier d'origine.
 
 ---
 

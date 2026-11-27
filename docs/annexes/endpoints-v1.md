@@ -331,14 +331,24 @@ les métadonnées du média (jamais le nom d'origine ni l'URL signée).
 
 | Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/media/{uuid}/{fichier}` | publique, signature, `public-reads` (300/min/IP) | `?signature=` HMAC | fichier `image/webp` ; `Cache-Control: immutable, max-age=31536000, public` ; 404 si signature, fichier ou parent invalide ; 429 au-delà du quota |
+| GET | `/api/v1/media/{uuid}/{fichier}` | publique, signature, `public-media` (900/min/IP) | `?signature=` HMAC | fichier `image/webp` ; `Cache-Control: max-age=3600, must-revalidate, public` ; 404 si signature, fichier ou parent invalide ; 429 au-delà du quota |
 
 Les erreurs d'upload suivent `docs/annexes/error-codes.md` : 413
 `UPLOAD_FILE_TOO_LARGE`, 415 `UPLOAD_INVALID_MIME`, 422 `VALIDATION_FAILED`
-(nom ou dimensions) et 502 `UPLOAD_FAILED` si le disque échoue. Les deux routes
-de photo de fiche utilisent la Policy `updateProfile`, celles d'un plat la
-Policy `update` de `DishPolicy` : un plat d'un autre restaurant répond 404
+(nom, dimensions ou quota) et 502 `UPLOAD_FAILED` si le disque échoue. Les deux
+routes de photo de fiche utilisent la Policy `updateProfile`, celles d'un plat
+la Policy `update` de `DishPolicy` : un plat d'un autre restaurant répond 404
 `DISH_NOT_FOUND`.
+
+Le quota de stockage par restaurant est de 300 Mo par défaut
+(`MEDIA_MAX_BYTES_PER_RESTAURANT`) : couverture, logo et photos de plats
+confondus. Un dépassement répond 422 `VALIDATION_FAILED` avec
+`details.photo`, sans créer de média. Les uploads et suppressions sont limités
+à 10 req/min par utilisateur et 30 req/min par IP (`throttle:uploads`).
+
+Après une rotation d'`APP_KEY`, exécuter `php artisan media:resign` pour
+régénérer les URLs signées depuis les lignes `media`. Les brouillons de
+staging orphelins sont purgés chaque jour par `php artisan media:prune`.
 
 Le nom modifié ne change pas le slug : les liens publics déjà partagés restent
 valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,

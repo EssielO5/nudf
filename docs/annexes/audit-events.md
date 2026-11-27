@@ -67,9 +67,15 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `category_updated` | Renommage ou modification d'une catégorie (#62) | `category` | champs modifiés avant et après |
 | `category_deleted` | Suppression logique d'une catégorie vide (#62) | `category` | nom, description et ordre d'affichage avant suppression |
 | `categories_reordered` | Réordonnancement complet des catégories (#62) | `restaurant` | liste des identifiants avant et après |
-| `dish_created` | Création d'un plat par le restaurateur connecté (#62) | `dish` | catégorie, nom, description, prix, image, ingrédients, allergènes, disponibilité, mise en avant et temps de préparation |
-| `dish_updated` | Modification d'un plat (#62) | `dish` | champs modifiés avant et après |
+| `dish_created` | Création d'un plat par le restaurateur connecté (#62) | `dish` | catégorie, nom, description, prix, `image_present`, ingrédients, allergènes, disponibilité, mise en avant et temps de préparation |
+| `dish_updated` | Modification d'un plat (#62) | `dish` | champs modifiés avant et après ; la photo est résumée par `image_present` |
 | `dish_deleted` | Suppression logique d'un plat (#62) | `dish` | champs métier du plat avant suppression |
+| `restaurant_cover_uploaded` | Upload ou remplacement de la couverture (#63) | `restaurant` | `collection`, `media_uuid`, `mime_type`, `size` ; jamais le nom d'origine ni l'URL signée |
+| `restaurant_cover_deleted` | Suppression de la couverture (#63) | `restaurant` | métadonnées du média supprimé |
+| `restaurant_logo_uploaded` | Upload ou remplacement du logo (#63) | `restaurant` | `collection`, `media_uuid`, `mime_type`, `size` |
+| `restaurant_logo_deleted` | Suppression du logo (#63) | `restaurant` | métadonnées du média supprimé |
+| `dish_photo_uploaded` | Upload ou remplacement de la photo d'un plat (#63) | `dish` | `collection`, `media_uuid`, `mime_type`, `size` |
+| `dish_photo_deleted` | Suppression de la photo d'un plat (#63) | `dish` | métadonnées du média supprimé |
 | `restaurant_updated` | Modification d'un champ métier d'une fiche restaurant, dont la fiche et les horaires (#61) | `restaurant` | champs modifiés avant et après ; horaires en tableau, téléphone, email et adresse expurgés |
 | `restaurant_onboarding_submitted` | Soumission d'une fiche par son restaurateur (#60) | `restaurant` | `onboarding_status` (`pending`), nom, ville et cuisine ; contact expurgé |
 | `restaurant_onboarding_approved` | Approbation admin (#60) | `restaurant` | `onboarding_status` avant et après |
@@ -110,6 +116,12 @@ avec les champs réellement modifiés. Les valeurs sont castées avant écriture
 donc `opening_hours` apparaît en objet JSON et non en chaîne. Le nom, la ville,
 la cuisine, la fourchette de prix et les horaires restent lisibles dans le
 journal ; `phone`, `email` et `address` sont remplacés par `[REDACTED]`.
+
+Les événements photo (#63) suivent la même règle de minimisation : ils portent
+le type de collection, l'UUID du média, son type MIME et sa taille, jamais le
+nom d'origine du fichier ni l'URL signée. Une URL signée est une capacité
+d'accès ; la recopier dans le journal l'aurait rendue lisible par tout lecteur
+du journal. Le payload d'un plat résume la photo par `image_present`.
 
 Les hooks de commande, paiement et remboursement sont posés au niveau modèle
 dans `OrderAuditObserver` : les endpoints des lots suivants n'ont rien à

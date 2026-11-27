@@ -58,7 +58,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   logo (`POST`/`DELETE /api/v1/restaurant/profile/cover` et `/logo`), ainsi
   que de la photo d'un plat (`POST`/`DELETE /api/v1/restaurant/dishes/{id}/image`).
 - `GET /api/v1/media/{uuid}/{fichier}` : lecture publique d'une photo par URL
-  signée permanente, depuis un disque privé, avec cache immuable d'un an.
+  signée permanente, depuis un disque privé, avec cache d'une heure et
+  revalidation.
 - Section « Photos » dans l'espace restaurateur (aperçu, remplacement,
   suppression) et contrôle de photo sur chaque ligne de plat du menu.
 - Fiche publique : couverture réelle prioritaire sur la photo de démonstration,
@@ -67,9 +68,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Tests Feature : upload, remplacement, suppression, réencodage WebP,
   métadonnées supprimées, orientation EXIF d'un JPEG, contrat public, isolation
   entre restaurants, audit, 413, 415, 422, 502 et 401/403 ; révocation des
-  anciennes URLs, 30 mégapixels, média d'un parent supprimé, 429 du budget
-  public et conservation de l'ancienne photo si la sauvegarde échoue ; plafond
-  de 20 mégapixels.
+  anciennes URLs, image à la borne de 20 Mpx, rejet au-delà, média d'un parent
+  supprimé, 429 du budget média et conservation de l'ancienne photo si la
+  sauvegarde échoue.
 - Test E2E : upload des trois photos, affichage public, suppression et
   disparition côté public de la couverture, du logo et du plat.
 
@@ -88,8 +89,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Le remplacement prépare le fichier en collection `*_staging` et ne supprime
   l'ancien média qu'après la sauvegarde de la colonne : une panne de
   sauvegarde conserve la photo précédente et son URL.
-- La route média partage le budget public `public-reads` (300/min/IP) avec la
-  liste, la fiche, le menu et le lien magique ; un 429 est testé.
+- La route média a son propre budget `public-media` (900/min/IP), séparé des
+  lectures JSON ; un 429 est testé. Les uploads et suppressions passent par
+  `throttle:uploads` (10/min/utilisateur, 30/min/IP).
 - Policies `updateProfile` et `DishPolicy::update` : un plat d'un autre
   restaurant répond 404 `DISH_NOT_FOUND`.
 - Audit de chaque upload, remplacement et suppression avec les métadonnées du
@@ -101,11 +103,40 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 ### Performance
 - Réencodage WebP et bornes de taille (2000 px couverture, 512 px logo,
   1600 px plat), `sizes` explicites, `priority` sur la couverture et cache
-  `minimumCacheTTL` d'un an dans Next. Mesure Lighthouse et CLS consignée dans
-  `docs/perf/photos-2026-11-27.md` (95-96 performance, CLS 0).
+  `minimumCacheTTL` d'une heure dans Next. Mesure Lighthouse et CLS consignée
+  dans `docs/perf/photos-2026-11-27.md` (95-96 performance, CLS 0) ; elle a
+  été faite avec l'ancien TTL d'un an et reste à rejouer.
+
+### Revue sécurité #63
+- Cache média ramené de un an immuable à une heure avec revalidation, côté API
+  et côté optimiseur Next : une photo supprimée redevient indisponible dans la
+  fenêtre de cache au lieu d'y rester un an.
+- Quota de stockage par restaurant (300 Mo par défaut) vérifié sous verrou de
+  la fiche, en plus des limites par fichier. Un dépassement répond 422
+  `VALIDATION_FAILED` sans créer de média.
+- Limiteur `uploads` (10/min/utilisateur, 30/min/IP) et limiteur média séparé
+  `public-media` (900/min/IP). Un menu à cache froid n'affame plus les lectures
+  JSON.
+- Remplacement et suppression sérialisés par un verrou de la fiche : deux
+  uploads concurrents ne peuvent plus supprimer le staging de l'autre.
+  `media:prune` purge les brouillons orphelins chaque jour.
+- URLs signées dérivées d'APP_KEY par HKDF ; `media:resign` régénère les
+  colonnes après une rotation de clé.
+- Collections média limitées à `image/webp`, contrôle MIME renforcé dans la
+  route de lecture, colonnes photo retirées du mass assignment, champs photo
+  `prohibited` dans les formulaires de fiche et d'onboarding.
+- Fichier temporaire créé directement en 0600, sans `unlink`/`touch` ; corps
+  au-delà de l'enveloppe PHP refusé en 413 `UPLOAD_FILE_TOO_LARGE` ; disque
+  local non servi par une route `/storage`.
+- Tests ajoutés : quota, payload d'audit sans URL signée, borne de 20 Mpx,
+  rotation d'APP_KEY, purge des staging, content-length, champs photo refusés,
+  budget média séparé et stockage privé non signé.
+- Points laissés au suivi : révocation des photos d'une fiche suspendue ou
+  supprimée, test CSRF 419 multipart (le middleware est désactivé en test) et
+  remesure Lighthouse/CDN avec le TTL d'une heure. Voir #71.
 
 ### Vérification
-- `pnpm check:ci:full` vert : Pint, 431 tests PHPUnit, 158 tests Vitest,
+- `pnpm check:ci:full` vert : Pint, 446 tests PHPUnit, 158 tests Vitest,
   garde-fous, `pnpm check:security` et e2e de contrat.
 - E2E photos vert sur build de production : upload, affichage public,
   suppression et disparition des trois photos.

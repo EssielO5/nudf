@@ -17,12 +17,14 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 
 | Limiteur | Budget | Portée | Routes |
 |---|---|---|---|
-| `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}`, `GET /api/v1/media/{uuid}/{fichier}` |
+| `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}` |
+| `public-media` | 900 req/min par IP | photos signées, budget séparé | `GET /api/v1/media/{uuid}/{fichier}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
 | `api` | 60 req/min par utilisateur authentifié | lecture et écriture privées | `GET /api/v1/restaurant/dashboard/stats`, `/api/v1/restaurant/onboarding`, `/api/v1/admin/restaurants` et les décisions admin |
+| `uploads` | 10 req/min par utilisateur et 30 req/min par IP | uploads et suppressions de photos | `POST`/`DELETE /api/v1/restaurant/profile/cover`, `/logo`, `POST`/`DELETE /api/v1/restaurant/dishes/{id}/image` |
 | `public-reads` avec clé SSR | 300 req/min par visiteur (IP transmise par Next) + 6000 req/min global | lectures SSR de confiance | mêmes lectures publiques, sans consommer le quota public de 300 |
 
 Le compteur est partagé par toutes les routes d'un même limiteur : 300
@@ -35,13 +37,19 @@ garde-fou anti-abus, pas un budget produit ; la limite par visiteur
 (`services.ssr.per_client_per_minute`) empêche un seul client de l'épuiser
 pour tous les autres.
 
-Les photos (ticket #63) partagent ce budget de 300. L'optimiseur Next met
-chaque image en cache (`minimumCacheTTL`) et l'API répond
-`Cache-Control: immutable` : seules les premières fetches d'une image
-comptent. Un menu de 60 plats consomme environ 60 fetches à sa première visite,
-puis zéro. Un CDN ou un budget média séparé reste une décision propriétaire
-pour la mise en service, à documenter par une mesure ; il ne doit pas être
-introduit sans mesure.
+Les photos (ticket #63) ont désormais leur propre budget de 900 req/min par IP.
+L'optimiseur Next charge les images depuis l'IP du serveur web : partager le
+budget de 300 avec les lectures JSON exposait une page publique à un 429 dès
+quelques chargements à froid. 900 req/min couvre environ 15 chargements à froid
+d'un menu de 60 photos, puis le cache prend le relais. Le budget reste à
+remesurer avant la mise en service ; un CDN ou une purge explicite reste la
+cible si le trafic l'exige (`config/media.php`, `MEDIA_PUBLIC_PER_MINUTE`).
+
+Les uploads et suppressions de photos ont un limiteur dédié : 10 req/min par
+utilisateur et 30 req/min par IP. Le décodage et le réencodage d'image sont
+coûteux ; le limiteur `api` de 60 req/min ne bornait pas suffisamment cette
+surface. Un quota de stockage par restaurant (300 Mo par défaut,
+`MEDIA_MAX_BYTES_PER_RESTAURANT`) complète la limite par fichier.
 
 Le plafond par utilisateur connecté, distinct de l'IP, viendra avec les
 comptes (lot 3). Le quota du limiteur `api` retombe aujourd'hui sur l'IP quand
@@ -140,7 +148,7 @@ Règles :
 | `GET /api/v1/restaurants?fresh=1` | `no-store, private` | promesse de fraîcheur (ADR-016) |
 | `GET /api/v1/restaurants/{slug}/menu` | idem que la liste | menu public, sans donnée personnelle |
 | `GET /api/v1/restaurants/{slug}` | `no-store, private` | incrémente `views_count` : effet de bord |
-| `GET /api/v1/media/{uuid}/{fichier}` | `immutable, max-age=31536000, public` | photo signée, immuable ; remplacer crée une nouvelle URL |
+| `GET /api/v1/media/{uuid}/{fichier}` | `max-age=3600, must-revalidate, public` | photo signée ; le TTL d'une heure rend une suppression opposable aux caches |
 | `GET /api/v1/r/{restaurant}` | `no-store, private` | lien porteur signé, URLs d'action secrètes |
 | `GET /api/v1/restaurant/dashboard/stats` | `no-store, private` | statistiques privées |
 | écritures et erreurs | `no-store, private` | aucune réponse d'action n'est stockable |
@@ -233,9 +241,9 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
 
 ## 7. Vérification
 
-- PHPUnit : 300 lectures (dont une photo signée) puis 429 sur toutes les
-  lectures publiques ; 60
-  clics puis 429 ; 10 tentatives d'authentification puis 429 ; clé valide
+- PHPUnit : 300 lectures puis 429 sur toutes les lectures publiques ; budget
+  média épuisé puis 429, sans consommer les 300 lectures JSON ;
+  60 clics puis 429 ; 10 tentatives d'authentification puis 429 ; clé valide
   après épuisement ; clé absente, invalide, courte ou hors `SSR_ALLOWED_IPS`
   refusée ; plafond SSR global et isolation par IP visiteuse ; clé sans effet
   sur les écritures ; clic formulaire refusé en 415 ; clic épuisé sans bloquer
