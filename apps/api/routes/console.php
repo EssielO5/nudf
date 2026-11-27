@@ -37,3 +37,8 @@ Schedule::command('errors:prune')->dailyAt('04:00')->withoutOverlapping();
 // Purge des brouillons de photos laissés par un crash (ticket #63).
 // Un staging n'est jamais public ; le supprimer ne casse aucune fiche.
 Schedule::command('media:prune')->dailyAt('04:15')->withoutOverlapping();
+
+// Anonymisation des PII des commandes invitées anciennes (ADR-028, #72).
+// La commande et ses montants restent la pièce comptable ; seuls nom,
+// téléphone, adresse et note sont effacés après la rétention.
+Schedule::command('orders:anonymize')->dailyAt('04:30')->withoutOverlapping();

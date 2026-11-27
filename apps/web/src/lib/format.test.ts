@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { OpeningHours } from "@nudf/shared-types";
 import {
+  deliveryFeeCentimesFromInput,
   formatAddress,
   formatCount,
+  formatDeliveryFeeInput,
   formatHour,
   formatTodayHours,
   formatVerificationDate,
@@ -140,5 +142,18 @@ describe("formatVerificationDate", () => {
 
   it("ne rend rien pour une date illisible", () => {
     expect(formatVerificationDate("pas une date")).toBe("");
+  });
+});
+
+describe("frais de livraison éditables", () => {
+  it("préserve les centimes au aller-retour du formulaire", () => {
+    expect(formatDeliveryFeeInput(750)).toBe("7.50");
+    expect(deliveryFeeCentimesFromInput("7.50")).toBe(750);
+    expect(formatDeliveryFeeInput(50000)).toBe("500.00");
+    expect(deliveryFeeCentimesFromInput("500,00")).toBe(50000);
+  });
+
+  it("refuse une saisie non numérique", () => {
+    expect(Number.isNaN(deliveryFeeCentimesFromInput("abc"))).toBe(true);
   });
 });

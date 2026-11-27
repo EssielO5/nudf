@@ -7,11 +7,17 @@ import { useRef, useState } from "react";
 import {
   PlaceOrderPayloadSchema,
   type OrderFulfillmentType,
+  type PlaceOrderPayload,
 } from "@nudf/shared-types";
 import { AuthField } from "@/components/auth/auth-field";
 import { useCartStore } from "@/lib/cart-store";
 import { ApiClientError } from "@/lib/api-error";
 import { fieldErrors } from "@/lib/auth-client";
+import {
+  checkoutAttemptKey,
+  checkoutFingerprint,
+  clearCheckoutAttempt,
+} from "@/lib/checkout-attempt";
 import { formatPriceFcfa } from "@/lib/format";
 import {
   newIdempotencyKey,
@@ -110,10 +116,8 @@ export function CheckoutScreen({
 
     const address = fields.address.trim();
     const notes = fields.notes.trim();
-    const key = idempotencyKey.current ?? newIdempotencyKey();
-    idempotencyKey.current = key;
 
-    const parsed = PlaceOrderPayloadSchema.safeParse({
+    const candidate: Omit<PlaceOrderPayload, "idempotency_key"> = {
       restaurant_id: cart.restaurant.id,
       fulfillment_type: fields.fulfillment,
       customer_name: fields.name.trim(),
@@ -126,12 +130,27 @@ export function CheckoutScreen({
           : null,
       delivery_notes: notes === "" ? null : notes,
       payment_method: "cash",
-      idempotency_key: key,
       items: cart.lines.map((line) => ({
         dish_id: line.dish_id,
         quantity: line.quantity,
         unit_price: line.unit_price,
       })),
+    };
+
+    // La clé est mémorisée avec l'empreinte du payload : un rechargement
+    // après une réponse perdue rejoue la même commande au lieu d'en créer une
+    // seconde. Un champ modifié change l'empreinte et donc la clé.
+    const key =
+      idempotencyKey.current ??
+      checkoutAttemptKey(
+        checkoutFingerprint(candidate),
+        newIdempotencyKey,
+      );
+    idempotencyKey.current = key;
+
+    const parsed = PlaceOrderPayloadSchema.safeParse({
+      ...candidate,
+      idempotency_key: key,
     });
 
     if (!parsed.success) {
@@ -153,6 +172,7 @@ export function CheckoutScreen({
 
     try {
       const order = await placeOrder(parsed.data);
+      clearCheckoutAttempt();
       rememberOrder(order);
       clear();
       router.push(`/${locale}/commandes/${order.reference}`);

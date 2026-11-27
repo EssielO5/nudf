@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ShoppingBag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { QuantityStepper } from "@/components/cart/quantity-stepper";
 import { useCartStore } from "@/lib/cart-store";
 import { CART_MAX_QUANTITY } from "@/lib/cart";
 import { formatPriceFcfa } from "@/lib/format";
@@ -23,8 +24,14 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
 
   if (!hydrated) {
     return (
-      <main className="container py-10">
-        <p className="text-sm text-muted-foreground">{t("loading")}</p>
+      <main className="container flex flex-col items-start py-10">
+        <h1 className="font-display text-4xl font-extrabold">{t("title")}</h1>
+        <div
+          className="mt-8 flex min-h-[18rem] w-full items-center justify-center border border-dashed border-border p-8"
+          aria-busy="true"
+        >
+          <p className="text-sm text-muted-foreground">{t("loading")}</p>
+        </div>
       </main>
     );
   }
@@ -103,40 +110,21 @@ export function CartScreen({ locale }: { locale: string }): React.JSX.Element {
                     {t("unit_price", { price: formatPriceFcfa(line.unit_price) })}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <div
-                      className="inline-flex min-h-11 items-center border border-border"
-                      role="group"
-                      aria-label={t("quantity_group", { name: line.name })}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQuantity(line.dish_id, line.quantity - 1)
-                        }
-                        disabled={line.quantity <= 1}
-                        aria-label={t("decrease", { name: line.name })}
-                        className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Minus size={14} aria-hidden="true" />
-                      </button>
-                      <span className="min-w-8 text-center text-sm font-bold">
-                        {line.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQuantity(
-                            line.dish_id,
-                            Math.min(CART_MAX_QUANTITY, line.quantity + 1),
-                          )
-                        }
-                        disabled={line.quantity >= CART_MAX_QUANTITY}
-                        aria-label={t("increase", { name: line.name })}
-                        className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Plus size={14} aria-hidden="true" />
-                      </button>
-                    </div>
+                    <QuantityStepper
+                      name={line.name}
+                      quantity={line.quantity}
+                      onDecrease={() =>
+                        setQuantity(line.dish_id, line.quantity - 1)
+                      }
+                      onIncrease={() =>
+                        setQuantity(
+                          line.dish_id,
+                          Math.min(CART_MAX_QUANTITY, line.quantity + 1),
+                        )
+                      }
+                      decreaseDisabled={line.quantity <= 1}
+                      increaseDisabled={line.quantity >= CART_MAX_QUANTITY}
+                    />
                     <button
                       type="button"
                       onClick={() => remove(line.dish_id)}

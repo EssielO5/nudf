@@ -1,26 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ShoppingBag, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Dish } from "@nudf/shared-types";
+import { QuantityStepper } from "@/components/cart/quantity-stepper";
 import { useCartStore } from "@/lib/cart-store";
 import { CART_MAX_QUANTITY, lineFor, type CartDish, type CartRestaurant } from "@/lib/cart";
 
 interface AddToCartButtonProps {
   restaurant: CartRestaurant;
   dish: Dish;
-}
-
-function cartRestaurantFrom(
-  restaurant: CartRestaurant,
-): CartRestaurant {
-  return {
-    id: restaurant.id,
-    name: restaurant.name,
-    slug: restaurant.slug,
-    delivery_fee: restaurant.delivery_fee,
-  };
 }
 
 function cartDishFrom(dish: Dish): CartDish {
@@ -50,9 +40,10 @@ export function AddToCartButton({
   const [lineLimit, setLineLimit] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const line = lineFor(cart, dish.id);
-  const target = cartRestaurantFrom(restaurant);
+  const target = restaurant;
   const item = cartDishFrom(dish);
 
   useEffect(() => {
@@ -65,6 +56,38 @@ export function AddToCartButton({
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         setSwitchOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab") {
+        return;
+      }
+
+      const dialog = dialogRef.current;
+
+      if (dialog === null) {
+        return;
+      }
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+
+      if (focusable.length === 0) {
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
       }
     }
 
@@ -125,41 +148,19 @@ export function AddToCartButton({
           {t("add")}
         </button>
       ) : (
-        <div
-          className="inline-flex min-h-11 items-center border border-border"
-          role="group"
-          aria-label={t("quantity_group", { name: dish.name })}
-        >
-          <button
-            type="button"
-            onClick={() => setQuantity(dish.id, line.quantity - 1)}
-            disabled={line.quantity <= 1}
-            aria-label={t("decrease", { name: dish.name })}
-            className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Minus size={14} aria-hidden="true" />
-          </button>
-          <span
-            className="min-w-8 text-center text-sm font-bold"
-            aria-live="polite"
-          >
-            {line.quantity}
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              setQuantity(
-                dish.id,
-                Math.min(CART_MAX_QUANTITY, line.quantity + 1),
-              )
-            }
-            disabled={line.quantity >= CART_MAX_QUANTITY}
-            aria-label={t("increase", { name: dish.name })}
-            className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Plus size={14} aria-hidden="true" />
-          </button>
-        </div>
+        <QuantityStepper
+          name={dish.name}
+          quantity={line.quantity}
+          onDecrease={() => setQuantity(dish.id, line.quantity - 1)}
+          onIncrease={() =>
+            setQuantity(
+              dish.id,
+              Math.min(CART_MAX_QUANTITY, line.quantity + 1),
+            )
+          }
+          decreaseDisabled={line.quantity <= 1}
+          increaseDisabled={line.quantity >= CART_MAX_QUANTITY}
+        />
       )}
 
       {line === null ? null : (
@@ -188,6 +189,7 @@ export function AddToCartButton({
 
       {switchOpen ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={`switch-title-${dish.id}`}

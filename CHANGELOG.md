@@ -39,6 +39,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Contrats Zod partagés des commandes, tests Vitest du panier, tests
   Feature PHPUnit (création, prix, disponibilité, restaurant, idempotence,
   suivi, 422 et 429), E2E panier, checkout, confirmation et clavier.
+- Mesure Lighthouse mobile de la fiche publique et du panier dans
+  `docs/perf/panier-commande-2026-11-27.md` : fiche à 90 (médiane), panier
+  vide à 96 après correction du CLS de chargement.
 
 ### Sécurité
 - Prix, frais et total toujours recalculés côté serveur ; les totaux envoyés
@@ -56,6 +59,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Les commandes invitées n'ont pas de Policy car la création est publique
   par conception ; elles restent protégées par la validation, le recalcul
   serveur, l'idempotence et le quota.
+- Tests négatifs supplémentaires : les routes de commande restent stateless
+  sans cookie de session, le suivi ne renvoie jamais le téléphone complet et
+  un nom contenant du HTML reste du texte JSON, rendu par React sans
+  `dangerouslySetInnerHTML`.
+- La boîte de dialogue de changement de restaurant piège le focus entre ses
+  deux actions et se ferme avec Échap.
+- Rétention des PII de commande invitée : `orders:anonymize` efface nom,
+  téléphone, adresse et note après 365 jours (`ORDERS_GUEST_PII_RETENTION_DAYS`),
+  tout en conservant la référence, les lignes, les montants et le statut. La
+  rétention est planifiée quotidiennement et testée.
 
 ### Corrigé
 - Le panier est porté par un store client externe : l'en-tête, les boutons de

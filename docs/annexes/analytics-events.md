@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `restaurant_viewed` | `GET /api/v1/restaurants/{slug}` | `null` | aucune | vues |
 | `contact_clicked` | `POST /api/v1/restaurants/{slug}/click` | `null` | `target` : `phone` ou `address` | clics |
-| `cart_item_added` | Aucun appel réseau au lot 4 : le panier est local (#72, ADR-028) | `null` | `dish_id`, `quantity` | réservé, non compté pour l'instant |
+| `cart_item_added` | Aucun appel réseau à l'ajout au lot 4-1 (#72, ADR-028) | `null` | `dish_id`, `quantity` | réservé, non compté pour l'instant |
 | `order_created` | Création d'une commande | `order` | `total` en centimes, `currency` | commandes |
 | `payment_succeeded` | Paiement passé à `captured`, `approved` ou `paid` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |
 | `payment_refunded` | Paiement passé à `refunded` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |

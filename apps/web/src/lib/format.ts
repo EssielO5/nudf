@@ -148,6 +148,24 @@ export function formatVerificationDate(iso: string): string {
   return formatLongDate(iso);
 }
 
+/**
+ * Frais de livraison éditables : centimes vers FCFA avec deux décimales.
+ *
+ * L'affichage doit préserver un montant en centimes non multiple de 100. Un
+ * arrondi à l'entier FCFA ferait perdre la valeur au premier enregistrement
+ * d'un autre champ de la fiche (revue #72).
+ */
+export function formatDeliveryFeeInput(centimes: number): string {
+  return (centimes / 100).toFixed(2);
+}
+
+/** Saisie FCFA (virgule ou point) vers centimes, sans perte. */
+export function deliveryFeeCentimesFromInput(value: string): number {
+  const amount = Number(value.replace(",", "."));
+
+  return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN;
+}
+
 /** Gamme de prix 1..4 → "●●○○" accessible. */
 export function priceRangeLabel(range: string | null): string {
   const level = range === null ? 0 : Number.parseInt(range, 10);

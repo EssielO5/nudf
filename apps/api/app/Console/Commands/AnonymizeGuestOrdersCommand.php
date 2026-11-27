@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Models\Order;
+use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Anonymise les données personnelles des commandes invitées anciennes
+ * (ADR-028, revue sécurité #72).
+ *
+ * La commande reste la pièce comptable : référence, restaurant, lignes,
+ * montants et statut sont conservés. Seuls le nom, le téléphone, l'adresse et
+ * la note sont effacés. Les commandes liées à un compte client ne sont pas
+ * concernées : leur rétention suit la politique du compte.
+ */
+final class AnonymizeGuestOrdersCommand extends Command
+{
+    protected $signature = 'orders:anonymize';
+
+    protected $description = 'Anonymise les données personnelles des commandes invitées au-delà de la rétention.';
+
+    public function handle(): int
+    {
+        $days = max(1, (int) config('orders.guest_pii_retention_days', 365));
+        $cutoff = now()->subDays($days);
+        $anonymised = 0;
+
+        Order::query()
+            ->whereNull('client_id')
+            ->where('created_at', '<', $cutoff)
+            ->where(function (Builder $query): void {
+                $query->whereNotNull('customer_name')
+                    ->orWhereNotNull('delivery_phone')
+                    ->orWhereNotNull('delivery_address')
+                    ->orWhereNotNull('delivery_notes');
+            })
+            ->chunkById(200, function ($orders) use (&$anonymised): void {
+                foreach ($orders as $order) {
+                    // `saveQuietly` évite un faux événement d'audit : cette
+                    // opération est une purge système, pas une action métier.
+                    $order->forceFill([
+                        'customer_name' => null,
+                        'delivery_phone' => null,
+                        'delivery_address' => null,
+                        'delivery_notes' => null,
+                    ])->saveQuietly();
+
+                    $anonymised++;
+                }
+            });
+
+        $this->info(sprintf(
+            '%d commande(s) invitée(s) anonymisée(s) au-delà de %d jours.',
+            $anonymised,
+            $days,
+        ));
+
+        Log::info('orders.anonymize', [
+            'days' => $days,
+            'count' => $anonymised,
+        ]);
+
+        return self::SUCCESS;
+    }
+}

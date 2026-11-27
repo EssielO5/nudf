@@ -11,6 +11,10 @@ import { AuthField } from "@/components/auth/auth-field";
 import { Button } from "@/components/ui/button";
 import { authErrorMessage, fieldErrors } from "@/lib/auth-client";
 import {
+  deliveryFeeCentimesFromInput,
+  formatDeliveryFeeInput,
+} from "@/lib/format";
+import {
   WEEK_DAYS,
   editableHoursFrom,
   openingHoursPayload,
@@ -45,7 +49,7 @@ function fieldsFrom(restaurant: RestaurantProfile): ProfileFields {
     city: restaurant.city ?? "",
     cuisine_type: restaurant.cuisine_type ?? "",
     price_range: restaurant.price_range ?? "",
-    delivery_fee: String(Math.round(restaurant.delivery_fee / 100)),
+    delivery_fee: formatDeliveryFeeInput(restaurant.delivery_fee),
   };
 }
 
@@ -113,7 +117,9 @@ export function ProfileForm({
 
     const description = fields.description.trim();
     const email = fields.email.trim();
-    const deliveryFeeFcfa = Number(fields.delivery_fee.replace(",", "."));
+    const deliveryFeeCentimes = deliveryFeeCentimesFromInput(
+      fields.delivery_fee,
+    );
     const parsedHours = OpeningHoursPayloadSchema.safeParse(
       openingHoursPayload(hours),
     );
@@ -121,9 +127,9 @@ export function ProfileForm({
     setSaved(false);
 
     if (
-      !Number.isFinite(deliveryFeeFcfa) ||
-      deliveryFeeFcfa < 0 ||
-      deliveryFeeFcfa > 10000
+      !Number.isFinite(deliveryFeeCentimes) ||
+      deliveryFeeCentimes < 0 ||
+      deliveryFeeCentimes > 1_000_000
     ) {
       setValidation({
         delivery_fee: [t("profile_delivery_fee_invalid")],
@@ -164,7 +170,7 @@ export function ProfileForm({
         city: fields.city.trim(),
         cuisine_type: fields.cuisine_type.trim(),
         price_range: fields.price_range === "" ? null : fields.price_range,
-        delivery_fee: Math.round(deliveryFeeFcfa * 100),
+        delivery_fee: deliveryFeeCentimes,
         opening_hours: parsedHours.data,
       });
 
@@ -362,10 +368,10 @@ export function ProfileForm({
         hint={t("profile_delivery_fee_hint")}
         name="delivery_fee"
         type="number"
-        inputMode="numeric"
+        inputMode="decimal"
         min={0}
         max={10000}
-        step={1}
+        step={0.01}
         value={fields.delivery_fee}
         onChange={(event) => change("delivery_fee", event.target.value)}
         errors={validation.delivery_fee}

@@ -38,6 +38,16 @@ final class OrderPlacer
         $phone = PhoneNumber::normalize((string) $data['customer_phone']);
         $restaurantId = (int) $data['restaurant_id'];
 
+        // Le moyen de paiement est validé avant tout rejeu : une clé connue ne
+        // doit pas transformer un paiement en ligne en commande cash (ADR-028).
+        if (($data['payment_method'] ?? 'cash') !== 'cash') {
+            throw new OrderRejected(
+                'PAYMENT_METHOD_UNAVAILABLE',
+                'Le paiement en ligne n\'est pas encore disponible. Le paiement se fait en espèces au retrait ou à la livraison.',
+                422,
+            );
+        }
+
         // Une seconde soumission doit rendre la commande d'origine, même si
         // le restaurant a changé d'état entre-temps. Seuls le téléphone et le
         // restaurant sont comparés : le reste du payload n'est pas une preuve
@@ -48,18 +58,10 @@ final class OrderPlacer
             return $this->replay($existing, $restaurantId, $phone);
         }
 
-        if (($data['payment_method'] ?? 'cash') !== 'cash') {
-            throw new OrderRejected(
-                'PAYMENT_METHOD_UNAVAILABLE',
-                'Le paiement en ligne n\'est pas encore disponible. Le paiement se fait en espèces au retrait ou à la livraison.',
-                422,
-            );
-        }
-
         $restaurant = $this->resolveRestaurant($restaurantId);
 
-        $items = $this->normaliseItems($data['items'] ?? []);
-        $dishes = $this->loadDishes($items, $restaurant);
+        $items = $this->assertItemsWithinLimits($data['items'] ?? []);
+        $dishes = $this->loadAndValidateDishes($items, $restaurant);
 
         $subtotal = 0;
 
@@ -145,7 +147,7 @@ final class OrderPlacer
                     'replayed' => false,
                 ];
             } catch (QueryException $exception) {
-                if ($this->isIdempotencyCollision($exception)) {
+                if ($this->isUniqueCollision($exception, 'orders_idempotency_key_unique')) {
                     $winner = Order::where('idempotency_key', $keyHash)->first();
 
                     if ($winner === null) {
@@ -155,7 +157,7 @@ final class OrderPlacer
                     return $this->replay($winner, $restaurantId, $phone);
                 }
 
-                if (! $this->isReferenceCollision($exception) || ++$attempts >= self::MAX_REFERENCE_ATTEMPTS) {
+                if (! $this->isUniqueCollision($exception, 'orders_reference_unique') || ++$attempts >= self::MAX_REFERENCE_ATTEMPTS) {
                     throw $exception;
                 }
             }
@@ -212,7 +214,7 @@ final class OrderPlacer
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
      */
-    private function normaliseItems(array $items): array
+    private function assertItemsWithinLimits(array $items): array
     {
         if ($items === []) {
             throw new OrderRejected(
@@ -238,7 +240,7 @@ final class OrderPlacer
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, Dish>
      */
-    private function loadDishes(array $items, Restaurant $restaurant): array
+    private function loadAndValidateDishes(array $items, Restaurant $restaurant): array
     {
         $ids = array_map(
             static fn (array $item): int => (int) $item['dish_id'],
@@ -325,15 +327,9 @@ final class OrderPlacer
         return 'NUD-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
     }
 
-    private function isIdempotencyCollision(QueryException $exception): bool
+    private function isUniqueCollision(QueryException $exception, string $constraint): bool
     {
         return ($exception->errorInfo[0] ?? null) === '23505'
-            && str_contains($exception->getMessage(), 'orders_idempotency_key_unique');
-    }
-
-    private function isReferenceCollision(QueryException $exception): bool
-    {
-        return ($exception->errorInfo[0] ?? null) === '23505'
-            && str_contains($exception->getMessage(), 'orders_reference_unique');
+            && str_contains($exception->getMessage(), $constraint);
     }
 }

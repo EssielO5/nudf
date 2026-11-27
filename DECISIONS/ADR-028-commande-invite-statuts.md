@@ -188,6 +188,22 @@ confirmation ; un nouvel onglet utilise le formulaire de suivi
 référence + téléphone. Le suivi affiche le statut courant, les lignes, les
 montants et le restaurant.
 
+### 13. Rétention des données personnelles
+Une commande invitée porte un nom, un téléphone, une adresse et une note.
+Ces données restent attachées à la commande le temps de la rétention
+`orders.guest_pii_retention_days` (365 jours par défaut,
+`ORDERS_GUEST_PII_RETENTION_DAYS`). La commande `orders:anonymize`,
+planifiée chaque jour à 04 h 30, efface ces quatre champs au-delà du délai
+avec `saveQuietly` : la référence, le restaurant, les lignes, les montants
+et le statut restent la pièce comptable, mais aucune PII ancienne ne
+subsiste. Les commandes liées à un compte client suivent la politique du
+compte et ne sont pas touchées par cette purge.
+
+Le téléphone de contact devient nullable en base pour permettre cette
+anonymisation (migration additive). Une commande anonymisée n'est plus
+retrouvable par le suivi référence + téléphone ; c'est le comportement
+attendu après la rétention.
+
 ## Conséquences
 - **Positives** : parcours complet sans compte, montants toujours serveur,
   panier réutilisable, idempotence prouvée, aucune PII dans les journaux,
@@ -222,8 +238,13 @@ montants et le restaurant.
   `2026_11_27_000001_add_delivery_fee_to_restaurants_table`,
   `2026_11_27_000002_add_guest_fields_to_orders_table` et
   `2026_11_27_000003_add_dish_name_to_order_items_table`.
-- Le panier ne produit aucun événement d'analyse : aucun appel réseau n'est
-  fait à l'ajout, pour ne pas transformer un geste local en trace de
-  visiteur. La commande créée reste la mesure d'analyse.
+- Le panier ne produit aucun événement d'analyse au lot 4-1 : aucun appel
+  réseau n'est fait à l'ajout, pour ne pas transformer un geste local en
+  trace de visiteur. Le type `cart_item_added` reste réservé ; s'il doit être
+  alimenté, ce sera par un ticket d'analyse dédié avec un endpoint et un
+  budget de quota, pas par une écriture implicite à la commande.
+- `order_status_events` et les transitions (acceptation, préparation, refus,
+  annulation) sont livrés avec le ticket #73 (L4-2). Le lot 4-1 ne crée que
+  l'état initial `pending`, l'audit `order_created` et les lignes.
 - Le lot 4-2 réutilisera les mêmes lignes et le même mapping pour
   l'acceptation, la préparation et la clôture par le restaurant.

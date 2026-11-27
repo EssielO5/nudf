@@ -60,6 +60,8 @@ class PublicRoutesStatelessTest extends TestCase
             'api.v1.restaurants.show',
             'api.v1.restaurants.menu',
             'api.v1.restaurants.click',
+            'api.v1.orders.store',
+            'api.v1.orders.track',
             'api.v1.r.show',
             'api.v1.r.verify',
             'api.v1.r.toggle-dish',
@@ -103,6 +105,16 @@ class PublicRoutesStatelessTest extends TestCase
             ->assertOk();
 
         $this->assertSame($before, DB::table('sessions')->count());
+    }
+
+    public function test_guest_order_creation_does_not_set_a_session_cookie(): void
+    {
+        // Une charge invalide suffit : le middleware stateless doit être le
+        // même avant la validation, et aucune session ne doit être créée.
+        $this->withHeader('Origin', self::ORIGIN)
+            ->postJson('/api/v1/orders', [])
+            ->assertStatus(422)
+            ->assertHeaderMissing('Set-Cookie');
     }
 
     public function test_magic_link_read_does_not_set_a_session_cookie(): void

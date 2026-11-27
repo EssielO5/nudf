@@ -84,7 +84,7 @@ describe("contrat commande invitée", () => {
     ).toThrow();
   });
 
-  it("exige une adresse en livraison et la refuse en retrait", () => {
+  it("exige une adresse en livraison et l'ignore en retrait", () => {
     const base = {
       restaurant_id: 1,
       customer_name: "Awa Sossou",

@@ -355,6 +355,29 @@ class GuestOrderTest extends TestCase
             ->assertJsonPath('error.code', 'PAYMENT_METHOD_UNAVAILABLE');
     }
 
+    public function test_replaying_a_key_with_an_online_method_is_still_refused(): void
+    {
+        $payload = $this->payload();
+        $created = $this->postJson('/api/v1/orders', $payload)->assertCreated();
+
+        $this->orderIds[] = (int) Order::where(
+            'reference',
+            $created->json('order.reference'),
+        )->value('id');
+
+        $replay = $payload;
+        $replay['payment_method'] = 'mobile_money';
+
+        $this->postJson('/api/v1/orders', $replay)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'PAYMENT_METHOD_UNAVAILABLE');
+
+        $this->assertSame(
+            1,
+            Order::where('restaurant_id', $this->restaurant->id)->count(),
+        );
+    }
+
     public function test_unverified_or_inactive_restaurant_cannot_receive_orders(): void
     {
         $this->restaurant->is_verified = false;
@@ -412,7 +435,7 @@ class GuestOrderTest extends TestCase
         $reference = (string) $created->json('order.reference');
         $this->orderIds[] = Order::where('reference', $reference)->value('id');
 
-        $this->postJson('/api/v1/orders/track', [
+        $tracked = $this->postJson('/api/v1/orders/track', [
             'reference' => Str::lower($reference),
             'phone' => '+229 01 23 45 67 89',
         ])
@@ -422,6 +445,11 @@ class GuestOrderTest extends TestCase
             ->assertJsonPath('order.total', 5000)
             ->assertJsonPath('order.items.0.dish_name', 'Pâte rouge')
             ->assertJsonPath('order.restaurant.slug', $this->restaurant->slug);
+
+        $this->assertStringNotContainsString(
+            '+2290123456789',
+            (string) $tracked->getContent(),
+        );
 
         // Une référence connue avec un autre téléphone ne révèle rien.
         $this->postJson('/api/v1/orders/track', [
