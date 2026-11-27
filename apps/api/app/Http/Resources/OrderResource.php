@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Http\Resources\Concerns\BuildsOrderTimeline;
+use App\Http\Resources\Concerns\PresentsOrderItems;
+use App\Http\Resources\Concerns\PresentsOrderRestaurant;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -20,14 +22,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 final class OrderResource extends JsonResource
 {
     use BuildsOrderTimeline;
+    use PresentsOrderItems;
+    use PresentsOrderRestaurant;
 
     /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
-        $restaurant = $this->restaurant;
-
         return [
             'reference' => $this->reference,
             'status' => (string) $this->status,
@@ -46,22 +48,8 @@ final class OrderResource extends JsonResource
             'delivery_fee' => (int) $this->delivery_fee,
             'total' => (int) $this->total,
             'currency' => (string) $this->currency,
-            'restaurant' => [
-                'id' => $restaurant->id,
-                'name' => $restaurant->name,
-                'slug' => $restaurant->slug,
-                'phone' => $restaurant->phone,
-                'address' => $restaurant->address,
-                'city' => $restaurant->city,
-                'delivery_fee' => (int) $restaurant->delivery_fee,
-            ],
-            'items' => $this->items->map(static fn ($item): array => [
-                'dish_id' => (int) $item->dish_id,
-                'dish_name' => $item->dish_name,
-                'quantity' => (int) $item->quantity,
-                'unit_price' => (int) $item->unit_price,
-                'total_price' => (int) $item->total_price,
-            ])->values()->all(),
+            'restaurant' => $this->orderRestaurant(),
+            'items' => $this->orderItems(),
             'timeline' => $this->orderTimeline($this->resource),
             'created_at' => $this->created_at?->toISOString(),
         ];

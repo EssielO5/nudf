@@ -234,6 +234,94 @@ export const RejectOrderPayloadSchema = z
   .strict();
 export type RejectOrderPayload = z.infer<typeof RejectOrderPayloadSchema>;
 
+/**
+ * Back-office admin des commandes (ticket #75).
+ *
+ * La liste ne porte aucune coordonnée ni ligne de commande. Le détail expose
+ * des champs personnels masqués par défaut : `personal_data.masked_fields`
+ * nomme ceux qui existent mais restent cachés. La révélation explicite est une
+ * action séparée, auditée côté API.
+ */
+export const AdminOrderMaskedFieldSchema = z.enum([
+  "customer_phone",
+  "delivery_address",
+  "delivery_notes",
+  "cancellation_reason",
+]);
+export type AdminOrderMaskedField = z.infer<
+  typeof AdminOrderMaskedFieldSchema
+>;
+
+export const AdminOrderPersonalDataSchema = z.object({
+  revealed: z.boolean(),
+  masked_fields: z.array(AdminOrderMaskedFieldSchema),
+});
+export type AdminOrderPersonalData = z.infer<
+  typeof AdminOrderPersonalDataSchema
+>;
+
+export const AdminOrderSummarySchema = z.object({
+  id: z.number().int().positive(),
+  reference: z.string(),
+  status: OrderStatusSchema,
+  fulfillment_type: OrderFulfillmentTypeSchema,
+  payment_method: z.string(),
+  payment_status: z.string(),
+  is_guest: z.boolean(),
+  total: z.number().int().nonnegative(),
+  currency: z.literal("XOF"),
+  restaurant: OrderRestaurantSchema,
+  created_at: z.string().nullable(),
+});
+export type AdminOrderSummary = z.infer<typeof AdminOrderSummarySchema>;
+
+export const AdminOrderSchema = AdminOrderSummarySchema.extend({
+  customer_name: z.string().nullable(),
+  customer_phone: z.string().nullable(),
+  delivery_address: z.string().nullable(),
+  delivery_notes: z.string().nullable(),
+  cancellation_reason: z.string().nullable(),
+  subtotal: z.number().int().nonnegative(),
+  delivery_fee: z.number().int().nonnegative(),
+  items: z.array(OrderItemSchema),
+  timeline: z.array(OrderTimelineEntrySchema),
+  personal_data: AdminOrderPersonalDataSchema,
+  updated_at: z.string().nullable(),
+});
+export type AdminOrder = z.infer<typeof AdminOrderSchema>;
+
+export const AdminOrderListResponseSchema = z.object({
+  data: z.array(AdminOrderSummarySchema),
+  meta: PaginationMetaSchema,
+});
+export type AdminOrderListResponse = z.infer<
+  typeof AdminOrderListResponseSchema
+>;
+
+export const AdminOrderResponseSchema = z.object({
+  order: AdminOrderSchema,
+});
+export type AdminOrderResponse = z.infer<typeof AdminOrderResponseSchema>;
+
+/**
+ * Options du filtre restaurant. Volontairement réduites à `id` et `name` :
+ * l'écran de filtrage n'a besoin d'aucun contact ni d'aucune PII.
+ */
+export const AdminOrderRestaurantOptionSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+});
+export type AdminOrderRestaurantOption = z.infer<
+  typeof AdminOrderRestaurantOptionSchema
+>;
+
+export const AdminOrderRestaurantOptionsResponseSchema = z.object({
+  data: z.array(AdminOrderRestaurantOptionSchema),
+});
+export type AdminOrderRestaurantOptionsResponse = z.infer<
+  typeof AdminOrderRestaurantOptionsResponseSchema
+>;
+
 export const TransitionOrderPayloadSchema = z
   .object({
     status: z.enum(["preparing", "ready", "delivered"]),

@@ -105,6 +105,38 @@ class Order extends Model
     }
 
     /**
+     * Champs personnels renseignés sur la commande, sans leurs valeurs.
+     *
+     * Point unique partagé par la ressource admin (masquage) et le journal
+     * d'audit (liste des champs révélés) : les deux ne peuvent pas diverger
+     * sur ce qui est considéré comme une donnée personnelle.
+     *
+     * @return list<string>
+     */
+    public function personalDataFields(): array
+    {
+        $fields = [];
+
+        if ($this->delivery_phone !== null) {
+            $fields[] = 'customer_phone';
+        }
+
+        if ($this->delivery_address !== null) {
+            $fields[] = 'delivery_address';
+        }
+
+        if ($this->delivery_notes !== null) {
+            $fields[] = 'delivery_notes';
+        }
+
+        if ($this->cancellation_reason !== null) {
+            $fields[] = 'cancellation_reason';
+        }
+
+        return $fields;
+    }
+
+    /**
      * Un paiement est réussi pour `captured` (enum historique),
      * `approved` (spec #45) ou `paid` (implémentations intermédiaires).
      *

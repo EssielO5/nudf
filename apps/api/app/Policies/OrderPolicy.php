@@ -31,4 +31,27 @@ final class OrderPolicy
     {
         return $this->view($user, $order);
     }
+
+    /**
+     * Back-office admin en lecture seule (ticket #75).
+     *
+     * Un admin voit toutes les commandes pour le support, mais ne peut ni les
+     * accepter, ni les modifier : seuls `viewAnyAsAdmin`, `viewAsAdmin` et
+     * `revealPersonalDataAsAdmin` sont exposés. Le middleware `role:admin`
+     * reste la première barrière ; la Policy est la seconde.
+     */
+    public function viewAnyAsAdmin(User $user): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    public function viewAsAdmin(User $user, Order $order): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    public function revealPersonalDataAsAdmin(User $user, Order $order): bool
+    {
+        return $user->hasRole('admin');
+    }
 }

@@ -40,7 +40,21 @@ final class WriteAuditEvent implements ShouldQueue
 
     public function handle(): void
     {
-        $rows = $this->sanitizedRows();
+        self::insertRows($this->rows);
+    }
+
+    /**
+     * Écriture immédiate, partagée par le job et les actions sensibles.
+     *
+     * Une révélation de PII ne doit pas dépendre d'un worker disponible : le
+     * contrôleur appelle cette méthode avant de renvoyer les données. Le
+     * nettoyage et la borne restent identiques à ceux du job.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    public static function insertRows(array $rows): void
+    {
+        $rows = self::sanitizedRows($rows);
 
         if ($rows === []) {
             return;
@@ -54,9 +68,10 @@ final class WriteAuditEvent implements ShouldQueue
      * JSON brut ne doit écrire ni secret, ni payload non borné, ni chaîne plus
      * longue que sa colonne.
      *
+     * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private function sanitizedRows(): array
+    private static function sanitizedRows(array $rows): array
     {
         $maxBytes = (int) config('audit.max_payload_bytes', 8192);
 
@@ -79,7 +94,7 @@ final class WriteAuditEvent implements ShouldQueue
             }
 
             return $row;
-        }, $this->rows));
+        }, $rows));
     }
 
     /**

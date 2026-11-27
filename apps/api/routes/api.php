@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
+use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -275,6 +276,26 @@ Route::prefix('v1/admin')
         Route::post('restaurants/{restaurant}/suspend', [AdminRestaurantController::class, 'suspend'])
             ->whereNumber('restaurant')
             ->name('api.v1.admin.restaurants.suspend');
+
+        // Commandes en lecture seule (ticket #75). Aucune route de mutation :
+        // le statut reste piloté par le restaurant. La révélation des
+        // coordonnées est une action explicite et auditée, bornée plus
+        // sévèrement que la lecture. La liste et le détail partagent le même
+        // budget `admin-orders`.
+        Route::get('orders', [AdminOrderController::class, 'index'])
+            ->middleware('throttle:admin-orders')
+            ->name('api.v1.admin.orders.index');
+        Route::get('orders/restaurants', [AdminOrderController::class, 'restaurants'])
+            ->middleware('throttle:admin-orders')
+            ->name('api.v1.admin.orders.restaurants');
+        Route::get('orders/{order}', [AdminOrderController::class, 'show'])
+            ->whereNumber('order')
+            ->middleware('throttle:admin-orders')
+            ->name('api.v1.admin.orders.show');
+        Route::post('orders/{order}/reveal', [AdminOrderController::class, 'reveal'])
+            ->whereNumber('order')
+            ->middleware('throttle:admin-order-reveals')
+            ->name('api.v1.admin.orders.reveal');
     });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

@@ -42,6 +42,11 @@ enum AuditEventType: string
     case RestaurantOnboardingSuspended = 'restaurant_onboarding_suspended';
     case OrderCreated = 'order_created';
     case OrderStatusChanged = 'order_status_changed';
+    // Support admin des commandes (ticket #75) : la lecture du détail et la
+    // révélation des coordonnées client sont deux traces distinctes. Aucune
+    // valeur personnelle n'entre dans le payload.
+    case AdminOrderViewed = 'admin_order_viewed';
+    case AdminOrderPersonalDataRevealed = 'admin_order_personal_data_revealed';
     case PaymentSucceeded = 'payment_succeeded';
     case PaymentRefunded = 'payment_refunded';
     case PaymentStatusChanged = 'payment_status_changed';

@@ -25,6 +25,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `order-cancel` | 10 req/min par IP et 10 req/min par référence et IP | annulation invitée, corps JSON obligatoire | `POST /api/v1/orders/cancel` |
 | `restaurant-orders` | 60 req/min par utilisateur authentifié | liste et détail des commandes du restaurant | `GET /api/v1/restaurant/orders`, `GET /api/v1/restaurant/orders/{id}` |
 | `order-actions` | 30 req/min par utilisateur authentifié | acceptation, refus, avancement et annulation | `POST /api/v1/restaurant/orders/{id}/accept`, `/reject`, `/transition`, `/cancel` |
+| `admin-orders` | 30 req/min par admin authentifié | liste, options de filtre et détail des commandes pour le support | `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/restaurants`, `GET /api/v1/admin/orders/{id}` |
+| `admin-order-reveals` | 10 req/min par admin authentifié | révélation explicite des coordonnées client | `POST /api/v1/admin/orders/{id}/reveal` |
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
@@ -56,6 +58,13 @@ référence et IP. Le cycle restaurant (#73) sépare les lectures (60 req/min
 par utilisateur, `restaurant-orders`) des actions qui changent l'état réel
 (30 req/min par utilisateur, `order-actions`). Le limiteur `api` de 60 req/min
 reste appliqué en plus, comme seconde borne par compte.
+
+Le back-office des commandes (#75) sépare la lecture de support
+(`admin-orders`, 30 req/min par admin, liste, options de filtre et détail
+partagent le compteur) de la révélation des coordonnées
+(`admin-order-reveals`, 10 req/min par admin). La révélation ne change pas la
+commande, mais expose des PII : son budget est volontairement plus strict. Les
+deux routes restent soumises au limiteur `api` de 60 req/min.
 
 Les photos (ticket #63) ont désormais leur propre budget de 900 req/min par IP.
 L'optimiseur Next charge les images depuis l'IP du serveur web : partager le
@@ -209,8 +218,8 @@ docker compose exec -T api php artisan tinker --execute="echo Cache::get('metric
 Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
-`api`, `order-create`, `order-track`, `order-cancel`, `restaurant-orders` et
-`order-actions`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`api`, `order-create`, `order-track`, `order-cancel`, `restaurant-orders`,
+`order-actions`, `admin-orders` et `admin-order-reveals`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de
@@ -271,8 +280,9 @@ restriction de la clé au proxy, `TrustHosts` avant CDN, rotation de
   le lien magique ; signature invalide du lien magique sans consommer son
   quota ; 10 créations de commande invitée puis 429 ; 30 suivis avec des
   références distinctes puis 429 ; 10 suivis sur la même référence puis 429 ;
-  en-têtes de quota et `Retry-After` ; cache public de la liste et du
-  menu avec `Vary` ; `no-store` sur la fiche, le lien magique, les
+  30 lectures admin de commandes puis 429, détail compris ; 10 révélations
+  admin puis 429 ; en-têtes de quota et `Retry-After` ; cache public de la
+  liste et du menu avec `Vary` ; `no-store` sur la fiche, le lien magique, les
   statistiques, la géolocalisation et `fresh=1` ; utilisateur ou cookie jamais
   public ; compteur agrégé entre deux IP ; route CSRF comptée `sanctum-csrf`
   et séparée de `auth` ; toute route API déclare un limiteur existant.

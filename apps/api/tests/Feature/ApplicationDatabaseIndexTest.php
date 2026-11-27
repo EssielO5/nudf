@@ -81,6 +81,18 @@ class ApplicationDatabaseIndexTest extends TestCase
         );
     }
 
+    public function test_orders_created_at_has_a_partial_index_for_admin_lists(): void
+    {
+        $indexes = $this->indexDefinitions();
+
+        $this->assertArrayHasKey('idx_orders_created_at', $indexes);
+        $this->assertStringContainsString('created_at', $indexes['idx_orders_created_at']);
+        $this->assertStringContainsString(
+            'WHERE (deleted_at IS NULL)',
+            $indexes['idx_orders_created_at'],
+        );
+    }
+
     public function test_users_phone_has_a_partial_unique_index(): void
     {
         $indexes = $this->indexDefinitions();

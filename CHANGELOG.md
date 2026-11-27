@@ -48,6 +48,44 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   `prefers-reduced-motion` supprime le mouvement, le clavier et les annonces
   restent intacts.
 
+## [Non publié] : Admin commandes en lecture (#75)
+
+### Ajouté
+- API admin en lecture seule : `GET /api/v1/admin/orders` (filtres statut,
+  restaurant et période, pagination bornée), `GET /api/v1/admin/orders/{id}` et
+  `GET /api/v1/admin/orders/restaurants` (options du filtre, réduites à `id` et
+  `name`). Aucune route ne change le statut d'une commande ; la liste n'expose
+  ni nom du client ni coordonnée.
+- `POST /api/v1/admin/orders/{id}/reveal` : révélation explicite du téléphone,
+  de l'adresse, de la note et du motif d'annulation du client. La réponse
+  masque par défaut et `personal_data.masked_fields` nomme les champs cachés.
+- Back-office `/{locale}/admin/commandes` : table accessible, filtres, page de
+  détail, états vide, chargement et erreur, navigation admin commune.
+- Audit `admin_order_viewed` à chaque détail (la révélation compte aussi comme
+  un accès) et `admin_order_personal_data_revealed` à chaque révélation. Les
+  deux écritures sont synchrones avant la réponse : une panne de worker ne peut
+  pas renvoyer des PII sans preuve. Les payloads ne contiennent que la
+  référence, le statut, le mode et les noms de champs, jamais les valeurs
+  personnelles.
+- Quotas dédiés `admin-orders` (30 req/min par admin) et
+  `admin-order-reveals` (10 req/min par admin).
+- Index partiel `idx_orders_created_at` pour une période admin seule ; les
+  filtres statut et restaurant restent couverts par les index existants
+  `(status, created_at)` et `(restaurant_id, created_at)`.
+- Tests Feature (listes, pagination, filtres, détail, 401/403, révélation
+  auditée, absence de mutation, quotas, CSRF), contrat Vitest et E2E admin
+  (filtres, accessibilité, révélation, XSS).
+
+### Sécurité
+- Lecture seule, rôle `admin` et Policy en seconde barrière ; un client ou un
+  restaurateur reçoit 403 sur la liste, le détail et la révélation.
+- PII masquées par défaut, aucune PII dans les payloads d'audit, les accès au
+  détail et les révélations sont tracés séparément. La liste ne porte aucun nom
+  ni coordonnée ; le détail est la seule surface qui expose le client.
+- Aucune nouvelle table ni modification de colonne : l'index partiel
+  `idx_orders_created_at` est ajouté par migration additive, à côté des index
+  existants de statut et de restaurant.
+
 ## [Non publié] : Revue sécurité #73
 
 ### Corrigé

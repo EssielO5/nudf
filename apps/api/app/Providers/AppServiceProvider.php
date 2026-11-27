@@ -223,6 +223,19 @@ class AppServiceProvider extends ServiceProvider
                 ->by('order-actions:'.(optional($request->user())->id ?: $request->ip()));
         });
 
+        // Back-office des commandes (ticket #75) : la liste et le détail sont
+        // des lectures de support, partagées par un même budget. La révélation
+        // de coordonnées est plus sensible et plus rare, donc plus bornée.
+        RateLimiter::for('admin-orders', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by('admin-orders:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('admin-order-reveals', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('admin-order-reveals:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
         RateLimiter::for('magic-link-writes', function (Request $request) {
             $restaurant = $request->route('restaurant');
             $key = is_string($restaurant) && $restaurant !== ''

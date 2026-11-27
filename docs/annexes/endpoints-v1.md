@@ -501,6 +501,38 @@ renvoyés pour une fiche `pending`, `rejected` ou `suspended`, et remis à
 `null` pour une fiche `approved` afin de limiter les PII dans la liste. Ils ne
 sont jamais recopiés dans le journal d'audit.
 
+### Commandes (implémenté #75, ADR-022)
+
+Lecture seule : l'admin consulte les commandes pour le support, mais ne peut ni
+accepter, ni préparer, ni modifier une commande à la place du restaurant.
+Aucune route de mutation n'existe dans ce périmètre. Chaque accès au détail
+écrit `admin_order_viewed` ; chaque révélation écrit en plus
+`admin_order_personal_data_revealed`, y compris l'accès au détail qui
+l'accompagne. Le payload `admin_order_viewed` porte la référence, le statut et
+le mode de remise ; le payload de révélation ne porte que la liste des champs
+révélés. Aucune valeur personnelle n'entre dans le journal.
+
+| Méthode | Path | Auth | Query / Corps | Réponse |
+|---|---|---|---|---|
+| GET  | `/api/v1/admin/orders` | 🛡️ | `?status=pending\|confirmed\|preparing\|ready\|delivered\|cancelled&restaurant_id=&from=AAAA-MM-JJ&to=AAAA-MM-JJ&page=&per_page=` | `{ data: [adminOrderSummary], meta }` ; tri des plus récentes aux plus anciennes ; `per_page` 1..100 (défaut 20) ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN` pour un client ou un restaurateur, 422 `VALIDATION_FAILED` ; 429 `RATE_LIMITED` |
+| GET  | `/api/v1/admin/orders/restaurants` | 🛡️ | - | `{ data: [{ id, name }] }` ; options du filtre restaurant, fiches supprimées logiquement comprises ; aucun contact ni PII ; 401, 403, 429 |
+| GET  | `/api/v1/admin/orders/{id}` | 🛡️ | - | `{ order: adminOrder }` ; coordonnées masquées par défaut ; 404 `ORDER_NOT_FOUND` si l'identifiant est inconnu ; chaque accès est audité |
+| POST | `/api/v1/admin/orders/{id}/reveal` | 🛡️ | - | `{ order: adminOrder }` avec téléphone, adresse, note et motif d'annulation complets ; action explicite, auditée de façon synchrone et bornée par un quota plus strict ; 404 `ORDER_NOT_FOUND` |
+
+L'objet `adminOrderSummary` porte `id`, `reference`, `status`,
+`fulfillment_type`, `payment_method`, `payment_status`, `is_guest`, `total`,
+`currency`, `restaurant` et `created_at`. La liste n'expose ni nom du client,
+ni téléphone, ni adresse, ni note, ni ligne de commande.
+
+L'objet `adminOrder` ajoute `customer_phone`, `delivery_address`,
+`delivery_notes`, `cancellation_reason`, `subtotal`, `delivery_fee`, `items`,
+`timeline`, `personal_data` et `updated_at`. Tant que la révélation n'a pas eu
+lieu, `personal_data.revealed` vaut `false`, `personal_data.masked_fields`
+nomme les champs réellement renseignés mais cachés (`customer_phone`,
+`delivery_address`, `delivery_notes`, `cancellation_reason`), le téléphone
+garde sa forme masquée et l'adresse, la note comme le motif valent `null`. Une
+lecture suivante remasque tout : la révélation n'est jamais persistée.
+
 ### Restaurants (compléments à venir)
 
 | Méthode | Path | Auth | Query / Corps | Réponse |

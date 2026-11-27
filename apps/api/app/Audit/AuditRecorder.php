@@ -37,6 +37,7 @@ final class AuditRecorder
         ?array $before = null,
         ?array $after = null,
         ?AuditActor $actor = null,
+        bool $immediate = false,
     ): void {
         $actor ??= $this->currentActor();
         $request = request();
@@ -66,6 +67,22 @@ final class AuditRecorder
             'created_at' => $now->toDateTimeString(),
             'updated_at' => $now->toDateTimeString(),
         ];
+
+        // Les actions sensibles (révélation de PII) exigent une preuve avant
+        // la réponse : l'insertion directe ne dépend pas d'un worker. Dans une
+        // transaction, elle attend le commit pour ne pas journaliser un
+        // rollback, puis s'écrit toujours sans file.
+        if ($immediate) {
+            if (DB::transactionLevel() === 0) {
+                WriteAuditEvent::insertRows([$row]);
+            } else {
+                DB::connection()->afterCommit(static function () use ($row): void {
+                    WriteAuditEvent::insertRows([$row]);
+                });
+            }
+
+            return;
+        }
 
         // Mise en file après le commit : un rollback ne laisse pas d'événement
         // orphelin. Si la file est indisponible, l'insertion directe évite de
@@ -107,6 +124,54 @@ final class AuditRecorder
             $order,
             ['status' => $from],
             ['status' => $to] + $after,
+        );
+    }
+
+    /**
+     * Lecture d'une commande par un admin pour le support (ticket #75).
+     *
+     * Le payload ne contient que des champs métier non personnels :
+     * référence, statut et mode de remise. Le nom, le téléphone et l'adresse
+     * du client restent hors du journal.
+     */
+    public function adminOrderViewed(User $admin, Order $order): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminOrderViewed,
+            $order,
+            after: [
+                'reference' => (string) $order->reference,
+                'status' => (string) $order->status,
+                'fulfillment_type' => (string) $order->fulfillment_type,
+            ],
+            actor: AuditActor::user($admin),
+            immediate: true,
+        );
+    }
+
+    /**
+     * Révélation explicite des coordonnées client (ticket #75).
+     *
+     * Seule la liste des champs révélés est journalisée, jamais leur valeur :
+     * le journal prouve l'action sans devenir une seconde copie des PII.
+     *
+     * @param  list<string>  $fields
+     */
+    public function adminOrderPersonalDataRevealed(
+        User $admin,
+        Order $order,
+        array $fields,
+    ): void {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminOrderPersonalDataRevealed,
+            $order,
+            after: ['fields' => array_values($fields)],
+            actor: AuditActor::user($admin),
+            immediate: true,
         );
     }
 
