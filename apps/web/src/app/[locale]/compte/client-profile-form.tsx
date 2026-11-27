@@ -122,6 +122,11 @@ export function ClientProfileForm({
         onChange={(event) => setEmail(event.target.value)}
         errors={fields.email}
       />
+      {user.email === null ? (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t("email_reset_hint")}
+        </p>
+      ) : null}
       <AuthField
         id="account-phone"
         label={t("phone_label")}

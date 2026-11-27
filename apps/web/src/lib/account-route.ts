@@ -13,7 +13,8 @@ export function homePathFor(user: AuthUser, locale: string): string {
   }
 
   if (user.role === "admin") {
-    return `/${locale}/admin/restaurants`;
+    // L'admin conserve son point d'entrée historique, qui mène au back-office.
+    return `/${locale}/restaurateur`;
   }
 
   return user.email_verified

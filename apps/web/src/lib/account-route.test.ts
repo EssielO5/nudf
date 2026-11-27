@@ -31,9 +31,9 @@ describe("destination après connexion (ticket #74)", () => {
     );
   });
 
-  it("envoie un admin sur le back-office", () => {
+  it("envoie un admin sur son espace historique", () => {
     expect(homePathFor({ ...base, role: "admin" }, "fr")).toBe(
-      "/fr/admin/restaurants",
+      "/fr/restaurateur",
     );
   });
 });

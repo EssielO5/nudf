@@ -621,6 +621,7 @@
     "phone_hint": "International format, for example +229 01 23 45 67 89.",
     "phone_placeholder": "+229 01 23 45 67 89",
     "identifier_hint": "Give at least an email or a phone to sign in.",
+    "email_reset_hint": "Add an email to reset your password online.",
     "identifier_required": "Give at least an email or a phone.",
     "password_label": "Password",
     "password_hint": "At least 10 characters, no symbol requirement.",

@@ -621,6 +621,7 @@
     "phone_hint": "Format international, par exemple +229 01 23 45 67 89.",
     "phone_placeholder": "+229 01 23 45 67 89",
     "identifier_hint": "Donnez au moins un email ou un téléphone pour vous connecter.",
+    "email_reset_hint": "Ajoutez un email pour pouvoir réinitialiser votre mot de passe en ligne.",
     "identifier_required": "Donnez au moins un email ou un téléphone.",
     "password_label": "Mot de passe",
     "password_hint": "Au moins 10 caractères, sans exigence de symbole.",
