@@ -2,60 +2,66 @@ import { describe, expect, it } from "vitest";
 import { pwaRuntimeCaching } from "../../pwa-runtime-caching.mjs";
 
 /**
- * Contrat PWA (#41) : le service worker ne doit jamais mettre en cache
- * l'écran restaurateur ni son payload RSC (le lien magique est un secret
- * porteur). La règle vit dans `pwa-runtime-caching.mjs` pour être testable,
- * et `next.config.mjs` la consomme telle quelle.
+ * Contrat PWA (#41, #59, #74) : le service worker ne doit jamais mettre en
+ * cache un lien magique, une réponse d'API ni un écran de session ou de
+ * commande. Les règles vivent dans `pwa-runtime-caching.mjs` pour être
+ * testables et `next.config.mjs` les consomme telles quelles.
  */
-describe("PWA : lien magique hors cache", () => {
-  const networkOnly = pwaRuntimeCaching.find(
-    (entry) => entry.handler === "NetworkOnly",
+function networkOnlyPatterns(): RegExp[] {
+  return pwaRuntimeCaching
+    .filter((entry) => entry.handler === "NetworkOnly")
+    .map((entry) => entry.urlPattern)
+    .filter((pattern): pattern is RegExp => pattern instanceof RegExp);
+}
+
+function patternMatching(urls: string[]): RegExp | undefined {
+  return networkOnlyPatterns().find((pattern) =>
+    urls.every((url) => pattern.test(url)),
   );
+}
 
+describe("PWA : données privées hors cache", () => {
   it("déclare une règle NetworkOnly pour les liens magiques", () => {
-    expect(networkOnly).toBeDefined();
-  });
+    const pattern = patternMatching([
+      "https://nudf.test/fr/r/le-palais?signature=abc",
+      "https://nudf.test/en/r/le-palais?signature=abc",
+    ]);
 
-  it("couvre les URLs signées en français et en anglais", () => {
-    const pattern = networkOnly?.urlPattern;
-    if (!(pattern instanceof RegExp)) {
-      throw new Error("urlPattern doit être une RegExp");
-    }
-
-    expect(
-      pattern.test("https://nudf.test/fr/r/le-palais?signature=abc"),
-    ).toBe(true);
-    expect(
-      pattern.test("https://nudf.test/en/r/le-palais?signature=abc"),
-    ).toBe(true);
-  });
-
-  it("ne capture pas la fiche publique ni la liste", () => {
-    const pattern = networkOnly?.urlPattern;
-    if (!(pattern instanceof RegExp)) {
-      throw new Error("urlPattern doit être une RegExp");
-    }
-
-    expect(pattern.test("https://nudf.test/fr/restaurants/le-palais")).toBe(
+    expect(pattern).toBeDefined();
+    expect(pattern?.test("https://nudf.test/fr/restaurants/le-palais")).toBe(
       false,
     );
-    expect(pattern.test("https://nudf.test/fr/restaurants")).toBe(false);
+    expect(pattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
   });
 
-  it("déclare une règle NetworkOnly pour les écrans de session (#59)", () => {
-    const patterns = pwaRuntimeCaching
-      .filter((entry) => entry.handler === "NetworkOnly")
-      .map((entry) => entry.urlPattern)
-      .filter((pattern) => pattern instanceof RegExp);
+  it("déclare une règle NetworkOnly pour toutes les réponses d'API", () => {
+    const pattern = patternMatching([
+      "http://localhost:8000/api/v1/client/orders",
+      "https://api.nudf.test/api/v1/client/profile",
+      "https://api.nudf.test/api/v1/auth/me",
+      "https://api.nudf.test/api/v1/restaurant/orders",
+    ]);
 
-    const authPattern = patterns.find(
-      (pattern) =>
-        pattern.test("https://nudf.test/fr/auth/login") &&
-        pattern.test("https://nudf.test/en/auth/register"),
-    );
+    expect(pattern).toBeDefined();
+    expect(pattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
+    expect(pattern?.test("https://nudf.test/fr/compte")).toBe(false);
+  });
 
-    expect(authPattern).toBeDefined();
-    expect(authPattern?.test("https://nudf.test/fr/restaurateur")).toBe(true);
-    expect(authPattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
+  it("déclare une règle NetworkOnly pour les écrans de session et de compte", () => {
+    const pattern = patternMatching([
+      "https://nudf.test/fr/auth/login",
+      "https://nudf.test/en/auth/register",
+      "https://nudf.test/fr/restaurateur",
+      "https://nudf.test/fr/restaurateur/commandes",
+      "https://nudf.test/fr/compte",
+      "https://nudf.test/fr/compte/commandes/NUD-20261127-ABCDEFGHIJ",
+      "https://nudf.test/fr/panier/commande",
+      "https://nudf.test/fr/commandes/NUD-20261127-ABCDEFGHIJ",
+      "https://nudf.test/fr/admin/restaurants",
+    ]);
+
+    expect(pattern).toBeDefined();
+    expect(pattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
+    expect(pattern?.test("https://nudf.test/fr/panier")).toBe(false);
   });
 });

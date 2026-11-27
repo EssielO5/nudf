@@ -88,13 +88,15 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |
-| `auth_registered` | Inscription restaurateur | `user` | `role` |
+| `auth_registered` | Inscription d'un client ou d'un restaurateur (#59, #74) | `user` | `role` |
 | `auth_login_succeeded` | Connexion réussie | `user` | `method` (`email` ou `phone`), `role` |
 | `auth_login_failed` | Échec de connexion | `user` si connu, sinon aucun | `method` uniquement |
 | `auth_logout` | Déconnexion | `user` | aucun |
 | `auth_password_reset_requested` | Demande de réinitialisation | `user` | aucun |
 | `auth_password_reset` | Mot de passe réinitialisé | `user` | aucun |
 | `auth_email_verified` | Email vérifié | `user` | aucun |
+| `client_profile_updated` | Mise à jour du profil client (#74) | `user` | `changed_fields`, noms des champs seulement |
+| `client_profile_update_rejected` | Mot de passe actuel refusé lors d'un changement d'identifiant (#74) | `user` | `reason` |
 
 Les événements d'authentification ne contiennent jamais l'email, le
 téléphone, le mot de passe, le jeton de réinitialisation ni le lien signé. Le
@@ -103,6 +105,14 @@ hors du journal (PII). Un échec de connexion et une demande de
 réinitialisation sont des actions anonymes : ils sont enregistrés avec
 l'acteur `system`, le compte connu restant le sujet. Un compte inconnu n'a
 aucun sujet.
+
+Les événements de profil client (#74) suivent la même règle : le journal ne
+reçoit jamais l'ancienne ni la nouvelle valeur d'un email, d'un téléphone ou
+d'un nom. `client_profile_updated` ne porte que la liste `changed_fields` ;
+`client_profile_update_rejected` ne porte que le motif `current_password`.
+L'alerte envoyée à l'ancienne adresse et la révocation des autres sessions ne
+sont pas recopiées dans le journal, qui garde l'identifiant du compte et les
+noms des champs.
 
 Les événements d'onboarding (ticket #60) suivent la même règle : le téléphone,
 l'email et l'adresse de la fiche sont expurgés par `AuditPayload`, et le texte

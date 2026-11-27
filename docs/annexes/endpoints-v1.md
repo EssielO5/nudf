@@ -227,7 +227,9 @@ communes.
 Le mot de passe actuel n'est jamais renvoyé. Changer l'email remet
 `email_verified_at` à null. La mise à jour est auditée sous
 `client_profile_updated` avec les noms des champs modifiés, jamais leurs
-valeurs.
+valeurs. Un changement d'email ou de téléphone alerte l'ancienne adresse
+email quand elle existe et révoque les autres sessions et tokens du compte ;
+la session ou le token qui effectue la modification reste valide.
 
 ### Commandes
 

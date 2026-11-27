@@ -132,6 +132,9 @@
 - [ ] Les erreurs affichées ne révèlent pas de détails internes.
 - [ ] Les formulaires sensibles ont un rate limit côté serveur.
 - [ ] CSP compatible avec les besoins réels, sans `unsafe-inline` gratuit.
+- [ ] Le service worker ne conserve ni réponse d'API privée, ni page de
+      session, ni payload RSC contenant des données personnelles ; la
+      déconnexion purge les caches connus.
 
 ## 10. Back-office et audit
 

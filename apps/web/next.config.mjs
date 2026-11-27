@@ -1,5 +1,6 @@
 import createNextIntlPlugin from "next-intl/plugin";
 import withPwaInit from "@ducanh2912/next-pwa";
+import { privatePageHeaderRules } from "./private-page-headers.mjs";
 import { pwaRuntimeCaching } from "./pwa-runtime-caching.mjs";
 
 const withPwa = withPwaInit({
@@ -88,11 +89,15 @@ const nextConfig = {
     dangerouslyAllowSVG: false,
   },
   /**
-   * Écran restaurateur (#34) : le lien magique est un secret porteur. La page
-   * n'est ni mise en cache, ni indexée (ADR-010, US 27 et 40). Le
-   * `Referrer-Policy: no-referrer` est posé par `src/middleware.ts` sur le
-   * chemin canonique ; la variante à barre oblique finale y est normalisée
-   * par rewrite et garde le même référent (#53).
+   * Écrans privés (#34, #59, #74) : le lien magique, l'authentification, le
+   * compte, le checkout et les commandes portent une session ou des données
+   * personnelles. Ils ne sont ni mis en cache, ni indexés. Le
+   * `Referrer-Policy: no-referrer` du lien magique est posé par
+   * `src/middleware.ts` sur le chemin canonique ; la variante à barre oblique
+   * finale y est normalisée par rewrite et garde le même référent (#53).
+   *
+   * Les sources privées vivent dans `private-page-headers.mjs` pour que
+   * `src/lib/private-page-headers.test.ts` les vérifie.
    */
   async headers() {
     return [
@@ -103,21 +108,7 @@ const nextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
-      {
-        // Auth et compte (ticket #59) : jamais de cache, jamais d'indexation.
-        source: "/:locale(fr|en)/auth/:path*",
-        headers: [
-          { key: "Cache-Control", value: "no-store, max-age=0" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
-      {
-        source: "/:locale(fr|en)/restaurateur",
-        headers: [
-          { key: "Cache-Control", value: "no-store, max-age=0" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
+      ...privatePageHeaderRules,
     ];
   },
 };

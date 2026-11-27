@@ -10,20 +10,25 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ClientProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Notifications\AccountIdentifierChangedNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\PersonalAccessToken;
+use Throwable;
 
 /**
  * Profil et préférences du compte client (ticket #74, ADR-030).
  *
  * La cible est toujours le compte de la session : aucune route ne porte
  * d'identifiant utilisateur. Changer l'email ou le téléphone exige le mot de
- * passe actuel et invalide la vérification de l'email. Le journal d'audit ne
- * reçoit que les noms des champs modifiés.
+ * passe actuel, invalide la vérification de l'email, alerte l'ancienne adresse
+ * et révoque les autres sessions et tokens. Le journal d'audit ne reçoit que
+ * les noms des champs modifiés.
  */
 final class ClientProfileController extends Controller
 {
@@ -54,6 +59,7 @@ final class ClientProfileController extends Controller
         $changed = $this->changedFields($user, $data);
         $emailChanged = in_array('email', $changed, true);
         $phoneChanged = in_array('phone', $changed, true);
+        $oldEmail = $user->email;
 
         if ($emailChanged || $phoneChanged) {
             $currentPassword = (string) ($data['current_password'] ?? '');
@@ -93,7 +99,79 @@ final class ClientProfileController extends Controller
             $audit->clientProfileUpdated($user, $changed);
         }
 
+        if ($emailChanged || $phoneChanged) {
+            $this->revokeOtherCredentials($request, $user);
+            $this->notifyIdentifierChange($user, $oldEmail, $changed);
+        }
+
         return response()->json(['user' => new UserResource($user->refresh())]);
+    }
+
+    /**
+     * Révoque les autres sessions et tokens après un changement d'identifiant
+     * de connexion. La session ou le token courant reste valide pour ne pas
+     * déconnecter l'appareil qui vient de faire la modification.
+     */
+    private function revokeOtherCredentials(Request $request, User $user): void
+    {
+        try {
+            $currentSessionId = $request->hasSession()
+                ? $request->session()->getId()
+                : null;
+
+            $sessions = DB::table('sessions')->where('user_id', $user->getKey());
+
+            if ($currentSessionId !== null) {
+                $sessions->where('id', '<>', $currentSessionId);
+            }
+
+            $sessions->delete();
+
+            $tokens = $user->tokens();
+            $currentToken = $user->currentAccessToken();
+
+            if ($currentToken instanceof PersonalAccessToken) {
+                $tokens->whereKeyNot($currentToken->getKey());
+            }
+
+            $tokens->delete();
+        } catch (Throwable $exception) {
+            // La mise à jour du profil est déjà commitée : une panne de
+            // révocation est signalée sans annuler le changement demandé.
+            report($exception);
+        }
+    }
+
+    /**
+     * Alerte l'ancienne adresse email quand elle existe. La nouvelle adresse
+     * n'est pas encore vérifiée et ne reçoit rien.
+     *
+     * @param  list<string>  $changed
+     */
+    private function notifyIdentifierChange(
+        User $user,
+        ?string $oldEmail,
+        array $changed,
+    ): void {
+        $identifierFields = array_values(
+            array_intersect($changed, ['email', 'phone']),
+        );
+
+        if ($oldEmail === null || $identifierFields === []) {
+            return;
+        }
+
+        try {
+            Notification::route('mail', $oldEmail)->notify(
+                new AccountIdentifierChangedNotification(
+                    $user->name,
+                    $identifierFields,
+                ),
+            );
+        } catch (Throwable $exception) {
+            // Une panne SMTP ne doit pas annuler un profil déjà enregistré.
+            report($exception);
+        }
     }
 
     /**

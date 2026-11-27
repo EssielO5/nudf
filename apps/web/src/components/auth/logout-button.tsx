@@ -2,20 +2,21 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authErrorMessage, logout } from "@/lib/auth-client";
+import { clearPrivateCaches } from "@/lib/private-cache";
 
 /**
- * Déconnexion (ticket #59).
+ * Déconnexion (ticket #59, purge des caches #74).
  *
- * L'API invalide la session et révoque le token courant ; le web revient à
- * la page de connexion et rafraîchit le rendu serveur.
+ * L'API invalide la session et révoque le token courant. Le web supprime
+ * ensuite les caches Workbox qui pourraient contenir le profil ou les
+ * commandes, puis recharge complètement la page de connexion pour vider aussi
+ * le cache routeur de Next.
  */
 export function LogoutButton(): React.JSX.Element {
   const t = useTranslations("Auth");
   const locale = useLocale();
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,8 +30,8 @@ export function LogoutButton(): React.JSX.Element {
 
     try {
       await logout();
-      router.push(`/${locale}/auth/login`);
-      router.refresh();
+      await clearPrivateCaches();
+      window.location.replace(`/${locale}/auth/login`);
     } catch (caught) {
       setError(authErrorMessage(caught, t("error_generic")));
       setPending(false);

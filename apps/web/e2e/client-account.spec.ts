@@ -107,6 +107,15 @@ async function registerClient(
   expect(response.status()).toBe(201);
   await expect(page).toHaveURL(/\/fr\/compte$/);
   await expect(page.getByRole("heading", { name: "Mon compte" })).toBeVisible();
+
+  const accountResponse = await page.goto("/fr/compte");
+  expect(accountResponse?.status()).toBe(200);
+  expect(accountResponse?.headers()["cache-control"] ?? "").toContain(
+    "no-store",
+  );
+  expect(accountResponse?.headers()["x-robots-tag"] ?? "").toContain(
+    "noindex",
+  );
 }
 
 async function createClientOrder(

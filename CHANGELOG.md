@@ -15,6 +15,27 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité #74
+
+### Corrigé
+- Service worker : les réponses d'API et les écrans privés (`/compte`,
+  checkout, commandes, back-office) passent en `NetworkOnly` ; les pages
+  correspondantes reçoivent `Cache-Control: no-store` et
+  `X-Robots-Tag: noindex`. Le cache HTTP `no-store` seul ne suffit pas à
+  Workbox.
+- Déconnexion : les caches Workbox `pages`, `pages-rsc`, `apis` et
+  `cross-origin` sont supprimés, puis la page de connexion est rechargée
+  complètement pour vider aussi le cache routeur de Next.
+- Changement d'email ou de téléphone : l'ancienne adresse email est alertée
+  quand elle existe, et les autres sessions et tokens du compte sont révoqués.
+  La session ou le token qui effectue la modification reste valide.
+- Tests négatifs ajoutés : CSRF stateful des écritures client, champs serveur
+  interdits sur le profil (rôle, mot de passe, vérification), nom conservé
+  comme texte, limite 429 de l'annulation et motifs PWA hors cache.
+- Catalogue `docs/annexes/audit-events.md` complété avec
+  `client_profile_updated` et `client_profile_update_rejected` ; la
+  description de `auth_registered` couvre désormais les clients.
+
 ## [Non publié] : Compte client et historique (#74)
 
 ### Ajouté
@@ -24,7 +45,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   conserve la langue du compte.
 - Profil client : `GET` et `PUT /api/v1/client/profile` pour le nom, l'email,
   le téléphone et la locale. Changer un identifiant de connexion exige le mot
-  de passe actuel.
+  de passe actuel, alerte l'ancienne adresse et révoque les autres sessions et
+  tokens.
 - Historique et détail : `GET /api/v1/client/orders` et
   `GET /api/v1/client/orders/{reference}`. Une commande d'un autre client ou
   une commande invitée répond 404.
@@ -65,6 +87,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - La réinitialisation d'un compte client sans email reste bloquée par
   l'absence de fournisseur SMS (ADR-018). Le compte peut ajouter un email
   depuis son profil pour utiliser le lien de réinitialisation existant.
+- La validation Playwright complète sur build de production, avec service
+  worker actif et contrôle du Cache Storage, reste suivie dans #79.
 - Les favoris, la messagerie, les avis, les notifications et la suppression de
   compte restent des extensions ultérieures.
 

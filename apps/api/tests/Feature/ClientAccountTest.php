@@ -10,12 +10,17 @@ use App\Models\Dish;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Notifications\AccountIdentifierChangedNotification;
 use App\Orders\OrderLifecycle;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CleansAnalyticsFixtures;
 use Tests\Concerns\SeedsTestDatabase;
@@ -219,6 +224,18 @@ class ClientAccountTest extends TestCase
         ], $overrides));
     }
 
+    private function insertSession(string $id, User $user): void
+    {
+        DB::table('sessions')->insert([
+            'id' => $id,
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'feature-test',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
+    }
+
     public function test_client_can_login_with_email_or_phone(): void
     {
         $client = $this->client();
@@ -387,6 +404,36 @@ class ClientAccountTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_client_write_routes_are_stateful_and_csrf_protected(): void
+    {
+        $names = [
+            'api.v1.client.profile.update',
+            'api.v1.client.orders.store',
+            'api.v1.client.orders.cancel',
+        ];
+
+        $excluded = app(ValidateCsrfToken::class)->getExcludedPaths();
+
+        foreach ($names as $name) {
+            $route = Route::getRoutes()->getByName($name);
+
+            $this->assertNotNull($route, 'Route absente : '.$name.'.');
+
+            $this->assertContains(
+                EnsureFrontendRequestsAreStateful::class,
+                $route->gatherMiddleware(),
+                'La route '.$name.' doit rester stateful pour que le CSRF s\'applique.',
+            );
+
+            $this->assertFalse(
+                collect($excluded)->contains(
+                    static fn (string $except): bool => Str::is($except, $route->uri()),
+                ),
+                'La route '.$name.' ne doit pas être exemptée de CSRF.',
+            );
+        }
+    }
+
     public function test_profile_update_is_audited_without_pii(): void
     {
         Queue::fake();
@@ -481,6 +528,60 @@ class ClientAccountTest extends TestCase
             ->assertJsonStructure(['error' => ['details' => ['name']]]);
     }
 
+    public function test_profile_update_rejects_server_fields(): void
+    {
+        $client = $this->client();
+        $originalName = $client->name;
+        $originalPassword = $client->password;
+        $originalVerifiedAt = $client->email_verified_at?->toIso8601String();
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', [
+                'name' => 'Awa Pirate',
+                'id' => $client->id + 1000,
+                'role' => 'admin',
+                'password' => 'mot-de-passe-detourne',
+                'email_verified_at' => now()->toIso8601String(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure([
+                'error' => [
+                    'details' => [
+                        'id',
+                        'role',
+                        'password',
+                        'email_verified_at',
+                    ],
+                ],
+            ]);
+
+        $client->refresh();
+
+        $this->assertSame($originalName, $client->name);
+        $this->assertSame('client', $client->role);
+        $this->assertSame($originalPassword, $client->password);
+        $this->assertSame(
+            $originalVerifiedAt,
+            $client->email_verified_at?->toIso8601String(),
+        );
+    }
+
+    public function test_profile_name_is_kept_as_text(): void
+    {
+        $client = $this->client();
+        $name = '<script>alert(1)</script>';
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', ['name' => $name])
+            ->assertOk()
+            ->assertJsonPath('user.name', $name);
+
+        $this->assertSame($name, $client->refresh()->name);
+    }
+
     public function test_failed_current_password_is_audited_without_pii(): void
     {
         Queue::fake();
@@ -516,6 +617,78 @@ class ClientAccountTest extends TestCase
 
             return false;
         });
+    }
+
+    public function test_identifier_change_notifies_old_email_and_revokes_other_credentials(): void
+    {
+        Notification::fake();
+
+        $client = $this->client();
+        $oldEmail = (string) $client->email;
+        $newEmail = 'nouveau-'.Str::uuid().'@example.test';
+        $currentToken = $client->createToken('courant');
+        $otherToken = $client->createToken('autre');
+        $otherSession = 'session-autre-'.Str::uuid();
+        $oldSession = 'session-ancienne-'.Str::uuid();
+
+        $this->insertSession($otherSession, $client);
+        $this->insertSession($oldSession, $client);
+
+        $this->withHeader('Authorization', 'Bearer '.$currentToken->plainTextToken)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', [
+                'email' => $newEmail,
+                'current_password' => self::PASSWORD,
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.email', $newEmail);
+
+        Notification::assertSentOnDemand(
+            AccountIdentifierChangedNotification::class,
+            function (AccountIdentifierChangedNotification $notification, array $channels, object $notifiable) use ($oldEmail, $newEmail): bool {
+                $this->assertSame(['email'], $notification->changedFields);
+                $this->assertSame($oldEmail, $notifiable->routes['mail'] ?? null);
+                $this->assertNotSame($newEmail, $notifiable->routes['mail'] ?? null);
+
+                return true;
+            },
+        );
+        Notification::assertSentOnDemandTimes(
+            AccountIdentifierChangedNotification::class,
+            1,
+        );
+
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'id' => $currentToken->accessToken->id,
+        ]);
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'id' => $otherToken->accessToken->id,
+        ]);
+        $this->assertDatabaseMissing('sessions', ['id' => $otherSession]);
+        $this->assertDatabaseMissing('sessions', ['id' => $oldSession]);
+    }
+
+    public function test_name_change_keeps_sessions_and_tokens(): void
+    {
+        Notification::fake();
+
+        $client = $this->client();
+        $token = $client->createToken('courant');
+        $session = 'session-courante-'.Str::uuid();
+
+        $this->insertSession($session, $client);
+
+        $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
+            ->fromFrontend()
+            ->putJson('/api/v1/client/profile', ['name' => 'Awa Nouvelle'])
+            ->assertOk()
+            ->assertJsonPath('user.name', 'Awa Nouvelle');
+
+        Notification::assertNothingSent();
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'id' => $token->accessToken->id,
+        ]);
+        $this->assertDatabaseHas('sessions', ['id' => $session]);
     }
 
     public function test_client_can_reset_password_by_email(): void
@@ -971,6 +1144,32 @@ class ClientAccountTest extends TestCase
         $this->asUser($client)
             ->fromFrontend()
             ->postJson('/api/v1/client/orders', $this->orderPayload())
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('X-RateLimit-Limit', '10');
+    }
+
+    public function test_client_order_cancellation_is_rate_limited_per_account(): void
+    {
+        $client = $this->client();
+        $order = $this->createClientOrder($client);
+
+        for ($i = 0; $i < 10; $i++) {
+            $response = $this->asUser($client)
+                ->fromFrontend()
+                ->postJson('/api/v1/client/orders/'.$order->reference.'/cancel');
+
+            if ($i === 0) {
+                $response->assertOk();
+            } else {
+                $response->assertStatus(409)
+                    ->assertJsonPath('error.code', 'ORDER_INVALID_TRANSITION');
+            }
+        }
+
+        $this->asUser($client)
+            ->fromFrontend()
+            ->postJson('/api/v1/client/orders/'.$order->reference.'/cancel')
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'RATE_LIMITED')
             ->assertHeader('X-RateLimit-Limit', '10');
