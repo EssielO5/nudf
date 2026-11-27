@@ -22,8 +22,14 @@ use Illuminate\Support\Str;
  */
 final class ImageSanitizer
 {
-    /** Garde-fou anti-bombe de décompression (30 mégapixels). */
-    private const MAX_SOURCE_PIXELS = 30_000_000;
+    /**
+     * Garde-fou anti-bombe de décompression (20 mégapixels).
+     *
+     * Un JPEG de 20 Mpx occupe environ 80 Mo décodé ; la rotation EXIF peut
+     * doubler ce pic. Le plafond garde le réencodage sous `memory_limit=256M`
+     * même pour une photo portrait de téléphone.
+     */
+    private const MAX_SOURCE_PIXELS = 20_000_000;
 
     /** @var list<string> */
     private const ALLOWED_MIME_TYPES = [

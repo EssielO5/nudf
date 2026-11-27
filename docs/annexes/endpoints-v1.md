@@ -307,7 +307,7 @@ réencodée en WebP (qualité 82, côté maximal 2000 px pour la couverture, 512
 pour le logo, 1600 px pour un plat) : les métadonnées EXIF, commentaires et
 charges embarquées disparaissent, et l'orientation EXIF d'un JPEG de téléphone
 est appliquée. Le SVG, le GIF, un nom à double extension dangereuse
-(`photo.php.jpg`) et une image de plus de 30 mégapixels sont refusés.
+(`photo.php.jpg`) et une image de plus de 20 mégapixels sont refusés.
 
 Le fichier est stocké sur le disque privé `media` (`storage/app/private/media`),
 jamais sous `public/`. Le nom publié est généré (`cover-<uuid>.webp`,

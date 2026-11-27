@@ -35,6 +35,14 @@ garde-fou anti-abus, pas un budget produit ; la limite par visiteur
 (`services.ssr.per_client_per_minute`) empêche un seul client de l'épuiser
 pour tous les autres.
 
+Les photos (ticket #63) partagent ce budget de 300. L'optimiseur Next met
+chaque image en cache (`minimumCacheTTL`) et l'API répond
+`Cache-Control: immutable` : seules les premières fetches d'une image
+comptent. Un menu de 60 plats consomme environ 60 fetches à sa première visite,
+puis zéro. Un CDN ou un budget média séparé reste une décision propriétaire
+pour la mise en service, à documenter par une mesure ; il ne doit pas être
+introduit sans mesure.
+
 Le plafond par utilisateur connecté, distinct de l'IP, viendra avec les
 comptes (lot 3). Le quota du limiteur `api` retombe aujourd'hui sur l'IP quand
 aucun utilisateur n'est résolu.

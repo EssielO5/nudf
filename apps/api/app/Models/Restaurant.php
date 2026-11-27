@@ -125,6 +125,14 @@ class Restaurant extends Model implements HasMedia
     protected static function booted(): void
     {
         static::forceDeleting(function (Restaurant $restaurant): void {
+            // La cascade SQL supprime les plats sans déclencher leurs
+            // événements Eloquent : leurs photos seraient laissées sur le
+            // disque. On les purge explicitement avant la fiche.
+            foreach ($restaurant->dishes()->withTrashed()->get() as $dish) {
+                $dish->clearMediaCollection('photo');
+                $dish->clearMediaCollection('photo_staging');
+            }
+
             $restaurant->clearMediaCollection('cover');
             $restaurant->clearMediaCollection('logo');
             $restaurant->clearMediaCollection('cover_staging');

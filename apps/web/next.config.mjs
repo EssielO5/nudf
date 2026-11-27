@@ -76,9 +76,10 @@ const nextConfig = {
     // Évite les candidats 3840px inutiles (et le 400 du service worker) :
     // les photos sources font 1200-1800 px de large.
     deviceSizes: [390, 640, 768, 1024, 1280, 1440, 1600],
-    // Toutes les sources d'image sont immuables par URL : les fichiers de
-    // démonstration changent au déploiement, une photo remplacée reçoit une
-    // nouvelle URL signée. Le cache de l'optimiseur peut donc durer un an.
+    // Les photos signées sont immuables (remplacer crée une nouvelle URL) et
+    // les fichiers de démonstration changent au déploiement. Next n'a pas de
+    // TTL par image : ce cache global est purgé au déploiement, et les URLs
+    // média changent au remplacement.
     minimumCacheTTL: 31536000,
     remotePatterns: [apiImagePattern()],
     // Aucun SVG n'est accepté à l'upload ; le laisser bloqué par défaut

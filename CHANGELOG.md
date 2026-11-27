@@ -64,7 +64,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   métadonnées supprimées, orientation EXIF d'un JPEG, contrat public, isolation
   entre restaurants, audit, 413, 415, 422, 502 et 401/403 ; révocation des
   anciennes URLs, 30 mégapixels, média d'un parent supprimé, 429 du budget
-  public et conservation de l'ancienne photo si la sauvegarde échoue.
+  public et conservation de l'ancienne photo si la sauvegarde échoue ; plafond
+  de 20 mégapixels.
 - Test E2E : upload des trois photos, affichage public, suppression et
   disparition côté public de la couverture, du logo et du plat.
 
@@ -72,8 +73,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Type MIME réel lu par `finfo`, taille et dimensions vérifiées, SVG et GIF
   refusés, double extension dangereuse et nom de fichier non sûr rejetés.
 - Toute image acceptée est décodée puis réencodée en WebP : EXIF, commentaires
-  et charges embarquées disparaissent ; une image de plus de 30 mégapixels est
-  refusée avant décodage.
+  et charges embarquées disparaissent ; une image de plus de 20 mégapixels est
+  refusée avant décodage, pour garder le pic mémoire sous la limite du conteneur.
 - Fichiers sur le disque privé `media` (`storage/app/private/media`), jamais
   sous `public/` ; l'URL est signée en HMAC et vérifiée avant lecture. Une
   signature absente, un parent supprimé ou un fichier inconnu répond 404, sans

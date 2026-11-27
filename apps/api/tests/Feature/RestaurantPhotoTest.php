@@ -664,11 +664,33 @@ class RestaurantPhotoTest extends TestCase
         $this->get($dishUrl)->assertNotFound();
     }
 
+    public function test_force_deleting_restaurant_purges_dish_photos(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->postPhoto(
+            '/api/v1/restaurant/dishes/'.$this->dish->id.'/image',
+            UploadedFile::fake()->image('plat.jpg', 400, 300),
+        )->assertOk();
+
+        $media = $this->singleMedia($this->dish, 'photo');
+        $path = $media->getPathRelativeToRoot();
+        $this->assertTrue(Storage::disk('media')->exists($path));
+
+        // La cascade SQL ne déclenche pas les événements Eloquent du plat :
+        // la fiche doit purger explicitement ses photos avant de disparaître.
+        $this->restaurant->forceDelete();
+
+        $this->assertFalse(Storage::disk('media')->exists($path));
+        $this->assertSame(0, Media::where('model_id', $this->dish->id)->count());
+        $this->assertDatabaseMissing('dishes', ['id' => $this->dish->id]);
+    }
+
     public function test_upload_rejects_images_over_the_pixel_limit(): void
     {
         Sanctum::actingAs($this->owner);
 
-        // 5500 x 5500 = 30,25 Mpx, juste au-dessus du plafond de 30 Mpx.
+        // 5500 x 5500 = 30,25 Mpx, au-dessus du plafond de 20 Mpx.
         $this->postPhoto(
             '/api/v1/restaurant/profile/cover',
             UploadedFile::fake()->image('huge.jpg', 5500, 5500),
