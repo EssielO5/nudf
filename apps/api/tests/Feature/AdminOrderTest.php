@@ -419,6 +419,32 @@ class AdminOrderTest extends TestCase
         $this->getJson('/api/v1/admin/orders/'.$order->id)
             ->assertOk()
             ->assertJsonPath('order.restaurant.name', 'Chez Awa Admin');
+
+        // Le suivi public garde le nom historique : la relation commande vers
+        // restaurant inclut les fiches supprimées logiquement.
+        $this->postJson('/api/v1/orders/track', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+        ])
+            ->assertOk()
+            ->assertJsonPath('order.restaurant.name', 'Chez Awa Admin');
+    }
+
+    public function test_restaurant_filter_options_include_deleted_restaurants_without_pii(): void
+    {
+        $this->restaurant->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        $response = $this->getJson('/api/v1/admin/orders/restaurants')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Chez Awa Admin'])
+            ->assertJsonFragment(['name' => 'Chez Koffi Admin'])
+            ->assertJsonMissingPath('data.0.phone')
+            ->assertJsonMissingPath('data.0.email')
+            ->assertJsonMissingPath('data.0.address');
+
+        $this->assertArrayNotHasKey('phone', $response->json('data.0'));
     }
 
     public function test_validation_errors_and_missing_orders_never_log_or_echo_pii(): void

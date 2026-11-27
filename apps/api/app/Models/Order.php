@@ -80,7 +80,10 @@ class Order extends Model
 
     public function restaurant(): BelongsTo
     {
-        return $this->belongsTo(Restaurant::class);
+        // L'historique d'une commande garde son restaurant même si la fiche a
+        // été supprimée logiquement : le suivi et le support ne doivent pas
+        // tomber sur une relation nulle.
+        return $this->belongsTo(Restaurant::class)->withTrashed();
     }
 
     public function client(): BelongsTo
