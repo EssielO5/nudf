@@ -65,7 +65,7 @@ final class OrderPlacer
         $existing = Order::where('idempotency_key', $keyHash)->first();
 
         if ($existing !== null) {
-            return $this->replay($existing, $restaurantId, $phone);
+            return $this->replay($existing, $restaurantId, $phone, $client);
         }
 
         $restaurant = $this->resolveRestaurant($restaurantId);
@@ -173,7 +173,7 @@ final class OrderPlacer
                         throw $exception;
                     }
 
-                    return $this->replay($winner, $restaurantId, $phone);
+                    return $this->replay($winner, $restaurantId, $phone, $client);
                 }
 
                 if (! $this->isUniqueCollision($exception, 'orders_reference_unique') || ++$attempts >= self::MAX_REFERENCE_ATTEMPTS) {
@@ -328,9 +328,17 @@ final class OrderPlacer
     /**
      * @return array{order: Order, replayed: bool}
      */
-    private function replay(Order $order, int $restaurantId, string $phone): array
+    private function replay(Order $order, int $restaurantId, string $phone, ?User $client): array
     {
-        if ((int) $order->restaurant_id !== $restaurantId
+        // Le rejeu ne franchit jamais la frontière du compte : une clé connue
+        // d'un client ne rend pas sa commande à un invité ou à un autre
+        // client, même avec le bon téléphone (revue sécurité #74).
+        $sameOwner = $client === null
+            ? $order->client_id === null
+            : ($order->client_id !== null && (int) $order->client_id === (int) $client->getKey());
+
+        if (! $sameOwner
+            || (int) $order->restaurant_id !== $restaurantId
             || ! hash_equals((string) $order->delivery_phone, $phone)) {
             throw new OrderRejected(
                 'ORDER_IDEMPOTENCY_CONFLICT',

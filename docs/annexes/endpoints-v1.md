@@ -46,7 +46,7 @@ token révocable à la place. Quota `auth` : 10 req/min par IP (ADR-007a).
 
 | Méthode | Path | Auth | Corps / Query | Réponse 2xx |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/register` | 🔓 | `{ name, email, phone, password, password_confirmation, role?: restaurant, device_name? }` | `{ user }` ou `{ user, token }` (201) ; rôle toujours `restaurant` ; email comparé sans tenir compte de la casse après normalisation ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED` |
+| POST | `/api/v1/auth/register` | 🔓 | `{ name, email?, phone?, password, password_confirmation, role?: client\|restaurant, locale?: fr\|en, device_name? }` | `{ user }` ou `{ user, token }` (201) ; rôle `restaurant` par défaut, `client` sur demande explicite ; un client donne au moins un email ou un téléphone, un restaurateur donne les deux ; email comparé sans tenir compte de la casse après normalisation ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED` |
 | POST | `/api/v1/auth/login` | 🔓 | `{ identifier, password, device_name? }` ; `identifier` = email ou téléphone | `{ user }` ou `{ user, token }` (200) ; 401 `AUTH_INVALID_CREDENTIALS` identique pour un compte inconnu et un mauvais mot de passe ; email comparé sans tenir compte de la casse |
 | POST | `/api/v1/auth/logout` | 👤 | - | `{ ok: true }` (200) ; invalide la session et révoque le token courant |
 | GET  | `/api/v1/auth/me` | 👤 | - | `{ user }` (200) ; 401 `AUTH_UNAUTHENTICATED` |
@@ -55,12 +55,17 @@ token révocable à la place. Quota `auth` : 10 req/min par IP (ADR-007a).
 | GET  | `/api/v1/auth/email/verify/{id}/{hash}` | 🔓 (URL signée temporaire) | `?expires=&signature=` | `{ ok: true }` si `Accept: application/json`, sinon 302 vers `{FRONTEND_URL}/{FRONTEND_LOCALE}/auth/verify-email?status=verified` ; 403 `AUTH_EMAIL_VERIFICATION_INVALID` |
 | POST | `/api/v1/auth/email/resend` | 👤 | - | `{ ok: true }` (200) ; sans effet si l'email est déjà vérifié ; quota `auth` |
 
-L'objet `user` expose `id`, `name`, `email`, `phone`, `role`,
-`email_verified`, `email_verified_at` et `created_at`. Il ne contient jamais
-de mot de passe, de hash, de jeton de session ni de secret.
+L'objet `user` expose `id`, `name`, `email` (nullable pour un client sans
+email), `phone`, `role`, `locale`, `email_verified`, `email_verified_at` et
+`created_at`. Il ne contient jamais de mot de passe, de hash, de jeton de
+session ni de secret.
 
 L'onboarding restaurateur est bloqué tant que `email_verified` est faux :
 toute route de `/api/v1/restaurant/*` répond 403 `AUTH_EMAIL_NOT_VERIFIED`.
+Un compte client n'a pas besoin de vérifier son email pour commander.
+
+Google OAuth reste **différé** : aucune route ni aucun bouton n'est livré tant
+que les credentials OAuth ne sont pas fournis (ADR-030 §8).
 
 ---
 
@@ -198,58 +203,94 @@ l'historique du compte.
 
 ---
 
-## 4. Client (auth requise, rôle `client`)
+## 4. Client (implémenté #74, ADR-030)
+
+Routes stateful Sanctum réservées au rôle `client`. Aucune route ne porte
+d'identifiant utilisateur : la cible est toujours la session. Un restaurateur
+ou un admin reçoit 403 ; un visiteur reçoit 401. L'email vérifié n'est pas
+exigé.
+
+### Inscription et session
+
+L'inscription utilise `POST /api/v1/auth/register` avec `role: client`
+(voir §1). Un client fournit au moins un email ou un téléphone. La connexion,
+la déconnexion et la réinitialisation restent les routes d'authentification
+communes.
+
+### Profil et préférences
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/client/profile` | 🧑 | - | `{ user }` ; `id`, `name`, `email` nullable, `phone`, `role`, `locale`, `email_verified` |
+| PUT | `/api/v1/client/profile` | 🧑 | `{ name?, email?, phone?, locale?: fr\|en, current_password? }` | `{ user }` ; `current_password` obligatoire pour changer l'email ou le téléphone ; un compte garde au moins un identifiant ; 409 `AUTH_EMAIL_ALREADY_USED` / `AUTH_PHONE_ALREADY_USED`, 422 `VALIDATION_FAILED` |
+
+Le mot de passe actuel n'est jamais renvoyé. Changer l'email remet
+`email_verified_at` à null. La mise à jour est auditée sous
+`client_profile_updated` avec les noms des champs modifiés, jamais leurs
+valeurs. Un changement d'email ou de téléphone alerte l'ancienne adresse
+email quand elle existe et révoque les autres sessions et tokens du compte ;
+la session ou le token qui effectue la modification reste valide.
 
 ### Commandes
 
+Le contrat de création est celui d'ADR-028, à l'exception du `client_id` :
+il vient de la session et reste interdit dans le corps. La liste et le détail
+ne renvoient que les commandes du compte, par référence publique.
+
+| Méthode | Path | Auth | Corps / Query | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/client/orders` | 🧑 | `?page=&per_page=` (1..50, défaut 20) | `{ data: [order], meta }` ; tri des plus récentes aux plus anciennes ; 422 `VALIDATION_FAILED` hors bornes |
+| POST | `/api/v1/client/orders` | 🧑 | même charge que `POST /api/v1/orders` (`restaurant_id`, `fulfillment_type`, `customer_name`, `customer_phone`, `delivery_address?`, `delivery_notes?`, `payment_method: cash`, `idempotency_key`, `items`) | `{ order }` (201 création, 200 rejeu de la même clé) ; `client_id` posé par le serveur ; mêmes erreurs qu'ADR-028 ; 409 `ORDER_IDEMPOTENCY_CONFLICT` si la clé appartient à un autre compte ou à une commande invitée |
+| GET | `/api/v1/client/orders/{reference}` | 🧑 | - | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une commande d'un autre client, une commande invitée ou une référence inconnue |
+| POST | `/api/v1/client/orders/{reference}/cancel` | 🧑 | `{ reason? }` (3 à 500 caractères) | `{ order }` ; autorisé avant acceptation ; 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 404 `ORDER_NOT_FOUND` hors compte |
+
+L'objet `order` est celui d'ADR-028 : aucun identifiant interne, aucune clé
+d'idempotence, téléphone masqué, lignes et frise comprises. Le suivi public
+référence + téléphone continue de refuser toute commande `client_id` non nul.
+
+### Extensions prévues, non livrées
+
+Les contrats ci-dessous restent au catalogue pour les lots suivants. Aucune
+route n'est active au ticket #74.
+
+**Favoris**
+
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/orders` | 🧑 | - | `{ data: [order], meta }` ; paginé |
-| POST | `/api/v1/client/orders` | 🧑 | `{ restaurant_id, items: [{ dish_id, quantity, special_instructions? }], delivery_address, delivery_phone, delivery_notes? }` | `{ order }` (201) ; `status = pending` |
-| GET  | `/api/v1/client/orders/{id}` | 🧑 | - | `{ order, items, restaurant }` |
-| POST | `/api/v1/client/orders/{id}/cancel` | 🧑 | `{ reason? }` | `{ order }` ; autorisé si `status = pending` ; après acceptation, l'annulation passe par le restaurant (#73) |
-| GET  | `/api/v1/client/orders/{id}/track` | 🧑 | - | `{ order, status, timeline: [{status, at}] }` |
-
-### Favoris
-
-| Méthode | Path | Auth | Corps | Réponse |
-|---|---|---|---|---|
-| GET  | `/api/v1/client/favorites` | 🧑 | - | `{ data: [restaurant], meta }` |
+| GET | `/api/v1/client/favorites` | 🧑 | - | `{ data: [restaurant], meta }` |
 | POST | `/api/v1/client/favorites` | 🧑 | `{ restaurant_id }` | `{ favorited: true }` (201) |
 | DELETE | `/api/v1/client/favorites/{restaurant_id}` | 🧑 | - | `{ favorited: false }` (200) |
 
-### Messagerie
+**Messagerie**
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/conversations` | 🧑 | - | `{ data: [conversation], meta }` |
+| GET | `/api/v1/client/conversations` | 🧑 | - | `{ data: [conversation], meta }` |
 | POST | `/api/v1/client/conversations` | 🧑 | `{ restaurant_id }` | `{ conversation }` (201/200) ; idempotent |
-| GET  | `/api/v1/client/conversations/{id}/messages` | 🧑 | `?page=&per_page=` | `{ data: [message], meta }` |
+| GET | `/api/v1/client/conversations/{id}/messages` | 🧑 | `?page=&per_page=` | `{ data: [message], meta }` |
 | POST | `/api/v1/client/conversations/{id}/messages` | 🧑 | `{ content }` | `{ message }` (201) ; broadcast Pusher |
 | POST | `/api/v1/client/conversations/{id}/read` | 🧑 | - | `{ ok: true }` ; marque `is_read = true` |
 
-### Avis
+**Avis**
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| POST | `/api/v1/client/orders/{id}/review` | 🧑 | `{ rating, comment? }` | `{ review }` (201) ; autorisé si commande `delivered` |
+| POST | `/api/v1/client/orders/{reference}/review` | 🧑 | `{ rating, comment? }` | `{ review }` (201) ; autorisé si commande `delivered` |
 
-### Notifications
+**Notifications**
 
 | Méthode | Path | Auth | Réponse |
 |---|---|---|---|
-| GET  | `/api/v1/client/notifications` | 🧑 | `{ data: [notification], meta }` |
+| GET | `/api/v1/client/notifications` | 🧑 | `{ data: [notification], meta }` |
 | POST | `/api/v1/client/notifications/{id}/read` | 🧑 | `{ ok: true }` |
 | POST | `/api/v1/client/notifications/read-all` | 🧑 | `{ ok: true }` |
 
-### Profil
+**Mot de passe et suppression de compte**
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| GET  | `/api/v1/client/profile` | 🧑 | - | `{ user }` |
-| PUT  | `/api/v1/client/profile` | 🧑 | `{ name?, phone? }` | `{ user }` |
-| PUT  | `/api/v1/client/password` | 🧑 | `{ current_password, new_password, new_password_confirmation }` | `{ ok: true }` |
-| POST | `/api/v1/client/account/delete` | 🧑 | `{ password, reason? }` | `{ ok: true }` ; déclenche anonymisation (cf. ADR-002, ADR-004 §5) |
+| PUT | `/api/v1/client/password` | 🧑 | `{ current_password, new_password, new_password_confirmation }` | `{ ok: true }` |
+| POST | `/api/v1/client/account/delete` | 🧑 | `{ password, reason? }` | `{ ok: true }` ; déclenche l'anonymisation (ADR-002, ADR-004 §5) |
 
 ---
 
@@ -301,11 +342,12 @@ avec l'action `expired`, un acteur `system` et le motif « Délai d'acceptation
 dépassé. ». L'expiration et l'acceptation se sérialisent sur le verrou de la
 ligne : une seule transition aboutit.
 
-Le client lié à un compte reçoit un email à chaque changement de statut ; la
-commande invitée n'a pas d'adresse email et son suivi reste référence +
-téléphone (ADR-028). Le restaurant reçoit chaque nouvelle commande et les
-annulations. Le suivi et l'historique d'une commande liée à un compte client
-restent livrés par le ticket #74, sans rouvrir la route publique.
+Le client lié à un compte reçoit un email à chaque changement de statut s'il a
+une adresse email ; la commande invitée n'a pas d'adresse email et son suivi
+reste référence + téléphone (ADR-028). Le restaurant reçoit chaque nouvelle
+commande et les annulations. Le suivi et l'historique d'une commande liée à un
+compte client sont livrés par le ticket #74 (section 4), sans rouvrir la route
+publique.
 
 ### Menu privé, catégories et plats (implémenté #62)
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AuthField } from "@/components/auth/auth-field";
+import { homePathFor } from "@/lib/account-route";
 import {
   authErrorMessage,
   fieldErrors,
@@ -43,11 +44,8 @@ export function LoginForm(): React.JSX.Element {
 
     try {
       const session = await login(identifier.trim(), password);
-      const target = session.user.email_verified
-        ? `/${locale}/restaurateur`
-        : `/${locale}/auth/verify-email?status=pending`;
 
-      router.push(target);
+      router.push(homePathFor(session.user, locale));
       router.refresh();
     } catch (caught) {
       setFields(fieldErrors(caught));
@@ -111,6 +109,14 @@ export function LoginForm(): React.JSX.Element {
             className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
           >
             {t("register_link")}
+          </Link>
+        </p>
+        <p className="text-muted-foreground">
+          <Link
+            href={`/${locale}/compte/inscription`}
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            {t("client_register_link")}
           </Link>
         </p>
       </div>

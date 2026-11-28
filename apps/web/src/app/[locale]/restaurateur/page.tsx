@@ -11,6 +11,7 @@ import type {
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ResendVerification } from "@/components/auth/resend-verification";
+import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyMenu } from "@/lib/menu-server";
 import { getMyOnboarding } from "@/lib/onboarding-server";
@@ -57,6 +58,10 @@ export default async function RestaurateurPage({
 
   if (user === null) {
     redirect(`/${locale}/auth/login`);
+  }
+
+  if (user.role !== "restaurant" && user.role !== "admin") {
+    redirect(homePathFor(user, locale));
   }
 
   const t = await getTranslations({ locale, namespace: "Auth" });
@@ -134,7 +139,7 @@ export default async function RestaurateurPage({
                 <div className="mt-4">
                   <OnboardingForm
                     defaultPhone={user.phone ?? ""}
-                    defaultEmail={user.email}
+                    defaultEmail={user.email ?? ""}
                   />
                 </div>
               </section>
@@ -244,7 +249,7 @@ export default async function RestaurateurPage({
       ) : (
         <div className="flex flex-col gap-5">
           <p className="border border-accent/50 bg-accent/10 p-3 text-sm leading-relaxed text-foreground">
-            {t("pending_email", { email: user.email })}
+            {t("pending_email", { email: user.email ?? "" })}
           </p>
           <ResendVerification loggedIn />
         </div>

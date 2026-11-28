@@ -101,13 +101,13 @@ final class OrderLifecycle
         );
     }
 
-    public function cancelByClient(Order $order, ?string $reason = null): Order
+    public function cancelByClient(Order $order, ?string $reason = null, ?User $client = null): Order
     {
         return $this->apply(
             $order,
             'client_cancelled',
             'client',
-            null,
+            $client?->getKey(),
             $reason,
             clientCancellation: true,
         );

@@ -12,6 +12,7 @@ const user = {
   email: "awa@example.test",
   phone: "+2290112345678",
   role: "restaurant",
+  locale: "fr",
   email_verified: false,
   email_verified_at: null,
   created_at: "2026-11-25T10:00:00+00:00",
@@ -44,6 +45,20 @@ describe("contrat d'authentification (#59)", () => {
     });
 
     expect(parsed.success).toBe(false);
+  });
+
+  it("accepte un compte client sans email avec sa locale", () => {
+    const parsed = AuthMeResponseSchema.safeParse({
+      user: {
+        ...user,
+        email: null,
+        phone: "+2290112345678",
+        role: "client",
+        locale: "en",
+      },
+    });
+
+    expect(parsed.success).toBe(true);
   });
 });
 

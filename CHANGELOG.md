@@ -15,6 +15,84 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Revue sécurité #74
+
+### Corrigé
+- Service worker : les réponses d'API et les écrans privés (`/compte`,
+  checkout, commandes, back-office) passent en `NetworkOnly` ; les pages
+  correspondantes reçoivent `Cache-Control: no-store` et
+  `X-Robots-Tag: noindex`. Le cache HTTP `no-store` seul ne suffit pas à
+  Workbox.
+- Connexion et déconnexion : les caches Workbox `pages`, `pages-rsc`,
+  `pages-rsc-prefetch`, `apis` et `cross-origin` sont supprimés, puis la page
+  de connexion est rechargée complètement pour vider aussi le cache routeur de
+  Next.
+- Changement d'email ou de téléphone : l'ancienne adresse email est alertée
+  quand elle existe, et les autres sessions et tokens du compte sont révoqués.
+  La session ou le token qui effectue la modification reste valide.
+- Tests négatifs ajoutés : CSRF stateful des écritures client, champs serveur
+  interdits sur le profil (rôle, mot de passe, vérification), nom conservé
+  comme texte, limite 429 de l'annulation et motifs PWA hors cache.
+- Catalogue `docs/annexes/audit-events.md` complété avec
+  `client_profile_updated` et `client_profile_update_rejected` ; la
+  description de `auth_registered` couvre désormais les clients.
+
+## [Non publié] : Compte client et historique (#74)
+
+### Ajouté
+- Inscription client optionnelle via `POST /api/v1/auth/register` avec
+  `role: client`, un email ou un téléphone et un mot de passe. Un client peut
+  n'avoir qu'un identifiant ; `users.email` devient nullable et `users.locale`
+  conserve la langue du compte.
+- Profil client : `GET` et `PUT /api/v1/client/profile` pour le nom, l'email,
+  le téléphone et la locale. Changer un identifiant de connexion exige le mot
+  de passe actuel, alerte l'ancienne adresse et révoque les autres sessions et
+  tokens.
+- Historique et détail : `GET /api/v1/client/orders` et
+  `GET /api/v1/client/orders/{reference}`. Une commande d'un autre client ou
+  une commande invitée répond 404.
+- Commande liée : `POST /api/v1/client/orders` reprend le contrat de #72 et
+  pose `client_id` depuis la session. La commande invitée reste inchangée et
+  ne s'attache jamais automatiquement.
+- Annulation d'une commande de compte avant acceptation :
+  `POST /api/v1/client/orders/{reference}/cancel`.
+- Écrans web `/{locale}/compte` et `/{locale}/compte/inscription`, détail
+  `/{locale}/compte/commandes/{reference}`, formulaire de préférences et
+  redirection de connexion selon le rôle.
+- Checkout connecté : une commande passée avec un compte apparaît dans
+  l'historique ; la confirmation renvoie vers le compte.
+
+### Sécurité
+- `role:client` sur toutes les routes client, `UserPolicy` et `OrderPolicy`.
+- Rejeu d'idempotence borné au compte : une clé de commande de compte ne
+  rend jamais la commande à un invité ou à un autre client.
+- Le suivi public refuse toujours les commandes `client_id` non nul.
+- Quotas `client-orders` (30 lectures/min), `client-order-create`
+  (10 créations/min), `client-order-cancel` (10 annulations/min) et
+  `client-profile` (10 mises à jour/min) par compte ; `auth` reste à
+  10/min par IP.
+- Audit `client_profile_updated` avec les noms des champs seulement et
+  `client_profile_update_rejected` pour un mot de passe actuel refusé ; aucune
+  PII dans l'audit, les logs ou les réponses de commande (téléphone masqué).
+- Tests négatifs 401, 403, 404, IDOR et isolation entre clients, CSRF stateful,
+  accessibilité clavier des formulaires.
+
+### Documentation
+- ADR-030 : compte client, historique et préférences.
+- Contrat `docs/annexes/endpoints-v1.md` et quotas
+  `docs/annexes/rate-limits-v1.md`.
+- Google OAuth documenté comme différé et bloqué tant que les credentials ne
+  sont pas fournis.
+
+### Reste
+- La réinitialisation d'un compte client sans email reste bloquée par
+  l'absence de fournisseur SMS (ADR-018). Le compte peut ajouter un email
+  depuis son profil pour utiliser le lien de réinitialisation existant.
+- La validation Playwright complète sur build de production, avec service
+  worker actif et contrôle du Cache Storage, reste suivie dans #79.
+- Les favoris, la messagerie, les avis, les notifications et la suppression de
+  compte restent des extensions ultérieures.
+
 ## [Non publié] : Animations et finition du parcours (#76)
 
 ### Ajouté

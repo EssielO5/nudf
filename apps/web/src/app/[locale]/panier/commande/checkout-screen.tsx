@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   PlaceOrderPayloadSchema,
+  type AuthUser,
   type OrderFulfillmentType,
   type PlaceOrderPayload,
 } from "@nudf/shared-types";
@@ -24,6 +25,7 @@ import {
   newIdempotencyKey,
   normalizePhoneInput,
   orderErrorMessage,
+  placeClientOrder,
   placeOrder,
   rememberOrder,
 } from "@/lib/order-client";
@@ -62,16 +64,18 @@ function StepMarker({ step }: { step: number }): React.JSX.Element {
  */
 export function CheckoutScreen({
   locale,
+  client,
 }: {
   locale: string;
+  client: Pick<AuthUser, "name" | "phone"> | null;
 }): React.JSX.Element {
   const t = useTranslations("Checkout");
   const cartT = useTranslations("Cart");
   const router = useRouter();
   const { cart, hydrated, subtotal, clear } = useCartStore();
   const [fields, setFields] = useState<CheckoutFields>({
-    name: "",
-    phone: "",
+    name: client?.name ?? "",
+    phone: client?.phone ?? "",
     fulfillment: "pickup",
     address: "",
     notes: "",
@@ -218,7 +222,10 @@ export function CheckoutScreen({
     setPending(true);
 
     try {
-      const order = await placeOrder(parsed.data);
+      const order =
+        client === null
+          ? await placeOrder(parsed.data)
+          : await placeClientOrder(parsed.data);
       clearCheckoutAttempt();
       rememberOrder(order);
       clear();
@@ -254,6 +261,11 @@ export function CheckoutScreen({
                 {t("contact_title")}
               </h2>
             </div>
+            {client === null ? null : (
+              <p className="mt-2 border border-primary/40 bg-primary/5 p-3 text-sm">
+                {t("account_note", { name: client.name })}
+              </p>
+            )}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <AuthField
                 id="checkout-name"

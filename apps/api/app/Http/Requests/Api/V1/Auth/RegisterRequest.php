@@ -10,12 +10,13 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 /**
- * Inscription restaurateur (ticket #59).
+ * Inscription publique (tickets #59 et #74, ADR-026 et ADR-030).
  *
- * Le rôle public est toujours `restaurant` : toute autre valeur est refusée
- * pour qu'aucune inscription admin ne soit possible. Les doublons d'email et
- * de téléphone sont traités par le contrôleur en 409, après validation du
- * format.
+ * Le rôle public est `restaurant` par défaut, ou `client` sur demande
+ * explicite : aucune inscription `admin` n'est possible. Un restaurateur donne
+ * email et téléphone. Un client peut n'en donner qu'un des deux : au moins un
+ * identifiant de connexion lui est demandé. Les doublons sont traités par le
+ * contrôleur en 409, après validation du format.
  */
 class RegisterRequest extends FormRequest
 {
@@ -41,12 +42,30 @@ class RegisterRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isClient = $this->input('role') === 'client';
+
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'email' => ['required', 'string', 'email:rfc', 'max:254'],
-            'phone' => ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
+            'email' => $isClient
+                ? [
+                    'nullable',
+                    'string',
+                    'email:rfc',
+                    'max:254',
+                    Rule::requiredIf(fn (): bool => blank($this->input('phone'))),
+                ]
+                : ['required', 'string', 'email:rfc', 'max:254'],
+            'phone' => $isClient
+                ? [
+                    'nullable',
+                    'string',
+                    'regex:/^\+[1-9]\d{7,14}$/',
+                    Rule::requiredIf(fn (): bool => blank($this->input('email'))),
+                ]
+                : ['required', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
             'password' => ['required', 'string', 'confirmed', Password::min(10)->max(255)],
-            'role' => ['sometimes', Rule::in(['restaurant'])],
+            'role' => ['sometimes', Rule::in(['client', 'restaurant'])],
+            'locale' => ['sometimes', Rule::in(['fr', 'en'])],
             'device_name' => ['sometimes', 'string', 'max:100'],
         ];
     }

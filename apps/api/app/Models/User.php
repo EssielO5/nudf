@@ -37,6 +37,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'phone',
+        'locale',
         'password',
     ];
 

@@ -10,10 +10,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Renvoi de l'email de vérification (ticket #59).
+ * Renvoi de l'email de vérification (ticket #59, garde ajoutée #74).
  *
  * Route authentifiée et limitée à 10 requêtes par minute. Un compte déjà
- * vérifié reçoit la même réponse sans nouvel email (idempotence).
+ * vérifié ou sans email (client inscrit par téléphone) reçoit la même réponse
+ * sans nouvel email : la route reste idempotente et ne fabrique aucune adresse.
  */
 final class ResendVerificationController extends Controller
 {
@@ -21,7 +22,9 @@ final class ResendVerificationController extends Controller
     {
         $user = $request->user();
 
-        if ($user instanceof User && ! $user->hasVerifiedEmail()) {
+        if ($user instanceof User
+            && $user->email !== null
+            && ! $user->hasVerifiedEmail()) {
             $user->sendEmailVerificationNotification();
         }
 

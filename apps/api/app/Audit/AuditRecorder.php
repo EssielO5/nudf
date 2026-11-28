@@ -295,6 +295,41 @@ final class AuditRecorder
     }
 
     /**
+     * Mise à jour du profil client (ticket #74).
+     *
+     * `$changedFields` ne porte que des noms de champs : ni l'ancienne ni la
+     * nouvelle valeur (email, téléphone, nom) n'entrent dans le journal.
+     *
+     * @param  list<string>  $changedFields
+     */
+    public function clientProfileUpdated(User $user, array $changedFields): void
+    {
+        $this->record(
+            AuditEventType::ClientProfileUpdated,
+            $user,
+            after: ['changed_fields' => array_values($changedFields)],
+            actor: AuditActor::user($user),
+        );
+    }
+
+    /**
+     * Refus d'un changement de profil client (ticket #74).
+     *
+     * Une tentative avec un mauvais mot de passe actuel reste une action
+     * sensible : le journal garde le compte et le motif de refus, jamais la
+     * valeur saisie.
+     */
+    public function clientProfileUpdateRejected(User $user, string $reason): void
+    {
+        $this->record(
+            AuditEventType::ClientProfileUpdateRejected,
+            $user,
+            after: ['reason' => $reason],
+            actor: AuditActor::user($user),
+        );
+    }
+
+    /**
      * Soumission d'une fiche restaurant par son propriétaire (ticket #60).
      *
      * Le payload ne reprend que des champs métier publics : le téléphone,

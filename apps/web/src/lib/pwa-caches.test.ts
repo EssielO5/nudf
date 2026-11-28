@@ -29,6 +29,10 @@ describe("caches PWA privés", () => {
     }
   });
 
+  it("inclut les réponses d'API dans les caches purgés", () => {
+    expect(PRIVATE_SERVICE_WORKER_CACHES).toContain("apis");
+  });
+
   it("ne fait rien quand CacheStorage est absent", async () => {
     vi.stubGlobal("caches", undefined);
 

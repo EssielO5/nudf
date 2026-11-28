@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\ClientOrderController;
+use App\Http\Controllers\Api\V1\ClientProfileController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\RestaurantCategoryController;
@@ -246,6 +248,42 @@ Route::prefix('v1/restaurant')
             ->whereNumber('order')
             ->middleware('throttle:order-actions')
             ->name('api.v1.restaurant.orders.cancel');
+    });
+
+// Compte client (ticket #74, ADR-030). Le rôle `client` ouvre le profil et
+// l'historique ; un restaurateur ou un admin n'entre jamais ici. Aucune route
+// ne porte d'identifiant utilisateur : la cible est toujours la session.
+// L'email vérifié n'est pas exigé (ADR-018), contrairement au restaurateur.
+Route::prefix('v1/client')
+    ->middleware([
+        EnsureFrontendRequestsAreStateful::class,
+        'auth:sanctum',
+        'role:client',
+        'throttle:api',
+    ])
+    ->group(function (): void {
+        Route::get('profile', [ClientProfileController::class, 'show'])
+            ->name('api.v1.client.profile.show');
+        Route::put('profile', [ClientProfileController::class, 'update'])
+            ->middleware('throttle:client-profile')
+            ->name('api.v1.client.profile.update');
+
+        // Historique et détail (ticket #74). La référence publique remplace
+        // l'identifiant interne et les routes ne portent jamais `client_id`.
+        Route::get('orders', [ClientOrderController::class, 'index'])
+            ->middleware('throttle:client-orders')
+            ->name('api.v1.client.orders.index');
+        Route::get('orders/{reference}', [ClientOrderController::class, 'show'])
+            ->where('reference', '[A-Za-z0-9\-]+')
+            ->middleware('throttle:client-orders')
+            ->name('api.v1.client.orders.show');
+        Route::post('orders', [ClientOrderController::class, 'store'])
+            ->middleware('throttle:client-order-create')
+            ->name('api.v1.client.orders.store');
+        Route::post('orders/{reference}/cancel', [ClientOrderController::class, 'cancel'])
+            ->where('reference', '[A-Za-z0-9\-]+')
+            ->middleware('throttle:client-order-cancel')
+            ->name('api.v1.client.orders.cancel');
     });
 
 // Back-office admin (ticket #59). Première route réellement réservée au rôle

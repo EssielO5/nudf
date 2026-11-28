@@ -1,17 +1,18 @@
 /**
  * Caches runtime du service worker qui peuvent contenir des écrans de
- * session (tickets #59 et #75).
+ * session (tickets #59, #74 et #75).
  *
  * Les règles `NetworkOnly` empêchent les nouvelles visites d'entrer dans ces
  * caches, mais des entrées déjà présentes survivent jusqu'à leur expiration
  * (24 h pour `pages`/`pages-rsc`). On les supprime donc à la connexion et à la
  * déconnexion, pour qu'un profil de navigateur partagé ne conserve pas les
- * commandes d'un admin précédent.
+ * commandes ou le profil d'un utilisateur précédent.
  */
 export const PRIVATE_SERVICE_WORKER_CACHES = [
   "pages",
   "pages-rsc",
   "pages-rsc-prefetch",
+  "apis",
   "cross-origin",
 ] as const;
 
