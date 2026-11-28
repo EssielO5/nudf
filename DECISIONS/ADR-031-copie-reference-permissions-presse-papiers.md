@@ -8,7 +8,7 @@ Source       : revue sécurité #76, ADR-007a, ADR-022
 Précise      : docs/annexes/security-headers.md §2.3 (Permissions-Policy)
 ```
 
-# ADR-030 - Copie de référence et Permissions-Policy du presse-papiers
+# ADR-031 - Copie de référence et Permissions-Policy du presse-papiers
 
 ## Titre
 **L'écriture du presse-papiers est autorisée pour l'origine, sur geste

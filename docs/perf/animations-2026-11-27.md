@@ -109,7 +109,7 @@ et la copie utilisent les primitives et `lucide-react` déjà présents.
 
 - Les animations ne reçoivent aucun HTML : classes fixes, libellés i18n et
   référence serveur. La Permissions-Policy autorise l'écriture du presse-papiers
-  pour l'origine (`clipboard-write=(self)`, ADR-030) et refuse sa lecture ; la
+  pour l'origine (`clipboard-write=(self)`, ADR-031) et refuse sa lecture ; la
   copie utilise l'API asynchrone en priorité, avec repli zone texte et
   `document.execCommand("copy")`, déclenchée par le bouton, jamais une lecture
   du presse-papiers.

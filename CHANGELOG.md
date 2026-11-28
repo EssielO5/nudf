@@ -127,8 +127,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   fixes et la référence serveur.
 - Aucune dépendance ajoutée ; le First Load JS partagé reste à 105 kB.
 - La Permissions-Policy autorise `clipboard-write=(self)` pour la copie de la
-  référence sur geste utilisateur et refuse `clipboard-read`. Décision ADR-030 ;
-  l'annexe `docs/annexes/security-headers.md` est mise à jour.
+  référence sur geste utilisateur et refuse `clipboard-read`. Décision
+  ADR-031, renumérotée depuis ADR-030 pour éviter la collision avec le compte
+  client ; l'annexe `docs/annexes/security-headers.md` est mise à jour.
 - Aucune commande, aucun téléphone et aucune adresse dans une animation ou un
   journal ; la copie ne transmet que la référence, par l'API asynchrone avec
   repli zone texte, jamais par une lecture du presse-papiers.
