@@ -382,6 +382,12 @@ contrôleurs, les Form Requests, les Policies, les transitions, la base et les
    en ligne arrive avec le lot 5 ; le lot 4 livre le cash.
 5. **Lot 5, paiement et abonnement** : FedaPay sandbox, cash, webhooks,
    remboursements, plans, abonnement gratuit, future facturation.
+   - #82, paiement en ligne FedaPay sandbox.
+   - #83, expiration, relance et suivi de paiement.
+   - #84, remboursements et reversements.
+   - #85, plans et abonnement gratuit.
+   Le live FedaPay reste bloqué par le KYC et les credentials ; le sandbox
+   utilise un faux provider dans les tests et un adaptateur FedaPay réel.
 6. **Lot 6, déploiement** : preview, production, domaine, sauvegardes,
    monitoring. Hors périmètre immédiat.
 

@@ -1604,6 +1604,8 @@ Aucun déploiement n'est engagé.
 - Découpage du lot 3 en tickets #59 à #64, avec dépendances natives.
 - Gestion des commandes restaurant déplacée au lot 4 avec le cycle de commande client.
 - Découpage du lot 4 en tickets #72 à #76, avec dépendances natives.
+- Découpage du lot 5 en tickets #82 à #85, avec dépendances natives.
+- Isolation des cuisines de fixtures E2E : suite Playwright 126/126.
 - Scripts `check-secrets`, `check-security` et `check-ci`, avec tests.
 
 ### Modifié
