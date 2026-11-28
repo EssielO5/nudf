@@ -130,9 +130,10 @@ final class AuditRecorder
     /**
      * Lecture d'une commande par un admin pour le support (ticket #75).
      *
-     * Le payload ne contient que des champs métier non personnels :
-     * référence, statut et mode de remise. Le nom, le téléphone et l'adresse
-     * du client restent hors du journal.
+     * Le payload ne contient que des champs métier non personnels : statut et
+     * mode de remise. Le nom, le téléphone, l'adresse et la référence publique
+     * du client restent hors du journal, comme pour `order_created` ; le
+     * sujet `order` et son identifiant suffisent à retrouver la commande.
      */
     public function adminOrderViewed(User $admin, Order $order): void
     {
@@ -142,7 +143,6 @@ final class AuditRecorder
             AuditEventType::AdminOrderViewed,
             $order,
             after: [
-                'reference' => (string) $order->reference,
                 'status' => (string) $order->status,
                 'fulfillment_type' => (string) $order->fulfillment_type,
             ],

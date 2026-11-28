@@ -49,11 +49,13 @@ export async function getAdminOrder(id: number): Promise<AdminOrder> {
 /**
  * Options du filtre restaurant, fiches supprimées comprises. La réponse ne
  * contient que `id` et `name` : aucun contact n'est chargé pour un filtre.
+ * L'API plafonne la réponse à 500 lignes ; au-delà, une recherche dédiée
+ * remplacera la liste complète (#80).
  */
 export async function getAdminOrderRestaurantOptions(): Promise<
   AdminOrderRestaurantOption[]
 > {
   return AdminOrderRestaurantOptionsResponseSchema.parse(
-    await getSessionJson("/api/v1/admin/orders/restaurants"),
+    await getSessionJson("/api/v1/admin/orders/restaurants", { limit: 500 }),
   ).data;
 }

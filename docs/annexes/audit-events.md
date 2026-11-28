@@ -83,7 +83,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `restaurant_onboarding_suspended` | Suspension admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
 | `order_created` | Création d'une commande, invitée comprise (#72) | `order` | `status`, `total`, `currency` |
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
-| `admin_order_viewed` | Lecture du détail d'une commande par un admin, révélation comprise (#75) | `order` | `reference`, `status`, `fulfillment_type` ; aucune PII |
+| `admin_order_viewed` | Lecture du détail d'une commande par un admin, révélation comprise (#75) | `order` | `status`, `fulfillment_type` ; aucune PII ni référence publique |
 | `admin_order_personal_data_revealed` | Révélation explicite des coordonnées client par un admin (#75) | `order` | `fields` (noms des champs révélés), jamais leurs valeurs |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
 | `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
@@ -144,7 +144,8 @@ publique. Une commande sans `client_id` est donc traçable par son sujet
 
 Le support admin (#75) écrit deux événements distincts. `admin_order_viewed`
 prouve la consultation du détail (et de la révélation, qui est aussi un accès)
-sans recopier de PII. `admin_order_personal_data_revealed` prouve l'action
+sans recopier de PII ni la référence publique : le sujet `order` et son
+identifiant suffisent, comme pour `order_created`. `admin_order_personal_data_revealed` prouve l'action
 explicite et ne garde que les noms des champs révélés (`customer_phone`,
 `delivery_address`, `delivery_notes`, `cancellation_reason`) ; les valeurs
 restent sur la commande. Ces deux écritures sont synchrones, avant la réponse :

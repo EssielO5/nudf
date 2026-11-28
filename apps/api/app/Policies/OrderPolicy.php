@@ -23,8 +23,15 @@ final class OrderPolicy
 
     public function view(User $user, Order $order): bool
     {
-        return $order->restaurant !== null
-            && $this->ownsRestaurant($user, $order->restaurant);
+        $restaurant = $order->restaurant;
+
+        // La relation inclut les fiches supprimées logiquement, pour
+        // l'historique admin et le suivi public. Un ancien propriétaire ne doit
+        // pas retrouver l'accès à ses commandes par ce biais : la fiche doit
+        // être vivante pour lire ou faire avancer une commande.
+        return $restaurant !== null
+            && ! $restaurant->trashed()
+            && $this->ownsRestaurant($user, $restaurant);
     }
 
     public function updateStatus(User $user, Order $order): bool

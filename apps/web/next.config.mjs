@@ -118,6 +118,16 @@ const nextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      {
+        // Back-office admin (ticket #75) : commandes et coordonnées client.
+        // Jamais de cache HTTP ni d'indexation, en complément de la règle
+        // NetworkOnly du service worker (`pwa-runtime-caching.mjs`).
+        source: "/:locale(fr|en)/admin/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
 };

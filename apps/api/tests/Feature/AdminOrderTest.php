@@ -229,7 +229,13 @@ class AdminOrderTest extends TestCase
         $this->assertSame($this->admin->id, $events[0]->actor_id);
         $this->assertSame('restaurant_delivery', $events[0]->after['fulfillment_type']);
 
+        // La référence publique reste hors du journal : le sujet `order` et
+        // son identifiant suffisent à retrouver la commande, comme pour
+        // `order_created`.
+        $this->assertArrayNotHasKey('reference', $events[0]->after);
+
         $auditPayload = (string) json_encode($events[0]->after);
+        $this->assertStringNotContainsString($order->reference, $auditPayload);
         $this->assertStringNotContainsString('+2290123456789', $auditPayload);
         $this->assertStringNotContainsString('12 rue des Palmiers', $auditPayload);
     }
@@ -445,6 +451,66 @@ class AdminOrderTest extends TestCase
             ->assertJsonMissingPath('data.0.address');
 
         $this->assertArrayNotHasKey('phone', $response->json('data.0'));
+    }
+
+    public function test_restaurant_filter_options_are_bounded_and_searchable(): void
+    {
+        $prefix = 'Support Options '.Str::uuid();
+        $first = $this->trackAnalyticsRestaurant(Restaurant::factory()->create([
+            'name' => $prefix.' A',
+        ]));
+        $second = $this->trackAnalyticsRestaurant(Restaurant::factory()->create([
+            'name' => $prefix.' B',
+        ]));
+
+        Sanctum::actingAs($this->admin);
+
+        // Recherche par nom, sans charger les autres fiches de l'annuaire.
+        $this->getJson('/api/v1/admin/orders/restaurants?q='.urlencode($prefix))
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['name' => $first->name])
+            ->assertJsonFragment(['name' => $second->name]);
+
+        // Le plafond borne la réponse d'une liste de support.
+        $this->getJson('/api/v1/admin/orders/restaurants?limit=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson('/api/v1/admin/orders/restaurants?limit=501')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        $this->getJson('/api/v1/admin/orders/restaurants?limit=0')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        $this->getJson('/api/v1/admin/orders/restaurants?q='.str_repeat('a', 101))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+    }
+
+    public function test_soft_deleted_order_is_hidden_from_list_and_detail(): void
+    {
+        $order = $this->makeOrder();
+        $order->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        // Une commande supprimée logiquement sort de la liste et du support :
+        // le journal et l'historique ne doivent pas ressusciter une commande
+        // effacée.
+        $this->getJson('/api/v1/admin/orders?per_page=100')
+            ->assertOk()
+            ->assertJsonMissing(['reference' => $order->reference]);
+
+        $this->getJson('/api/v1/admin/orders/'.$order->id)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
+
+        $this->postJson('/api/v1/admin/orders/'.$order->id.'/reveal')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ORDER_NOT_FOUND');
     }
 
     public function test_validation_errors_and_missing_orders_never_log_or_echo_pii(): void

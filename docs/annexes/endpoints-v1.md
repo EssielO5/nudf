@@ -508,14 +508,15 @@ accepter, ni préparer, ni modifier une commande à la place du restaurant.
 Aucune route de mutation n'existe dans ce périmètre. Chaque accès au détail
 écrit `admin_order_viewed` ; chaque révélation écrit en plus
 `admin_order_personal_data_revealed`, y compris l'accès au détail qui
-l'accompagne. Le payload `admin_order_viewed` porte la référence, le statut et
-le mode de remise ; le payload de révélation ne porte que la liste des champs
-révélés. Aucune valeur personnelle n'entre dans le journal.
+l'accompagne. Le payload `admin_order_viewed` porte le statut et le mode de
+remise, jamais la référence publique ni une valeur personnelle ; le payload de
+révélation ne porte que la liste des champs révélés. Aucune valeur personnelle
+n'entre dans le journal.
 
 | Méthode | Path | Auth | Query / Corps | Réponse |
 |---|---|---|---|---|
 | GET  | `/api/v1/admin/orders` | 🛡️ | `?status=pending\|confirmed\|preparing\|ready\|delivered\|cancelled&restaurant_id=&from=AAAA-MM-JJ&to=AAAA-MM-JJ&page=&per_page=` | `{ data: [adminOrderSummary], meta }` ; tri des plus récentes aux plus anciennes ; `per_page` 1..100 (défaut 20) ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN` pour un client ou un restaurateur, 422 `VALIDATION_FAILED` ; 429 `RATE_LIMITED` |
-| GET  | `/api/v1/admin/orders/restaurants` | 🛡️ | - | `{ data: [{ id, name }] }` ; options du filtre restaurant, fiches supprimées logiquement comprises ; aucun contact ni PII ; 401, 403, 429 |
+| GET  | `/api/v1/admin/orders/restaurants` | 🛡️ | `?q=&limit=` | `{ data: [{ id, name }] }` ; options du filtre restaurant, fiches supprimées logiquement comprises ; `q` filtre par nom (max 100 caractères), `limit` 1..500 (défaut 100) ; aucun contact ni PII ; 401, 403, 422 `VALIDATION_FAILED`, 429 |
 | GET  | `/api/v1/admin/orders/{id}` | 🛡️ | - | `{ order: adminOrder }` ; coordonnées masquées par défaut ; 404 `ORDER_NOT_FOUND` si l'identifiant est inconnu ; chaque accès est audité |
 | POST | `/api/v1/admin/orders/{id}/reveal` | 🛡️ | - | `{ order: adminOrder }` avec téléphone, adresse, note et motif d'annulation complets ; action explicite, auditée de façon synchrone et bornée par un quota plus strict ; 404 `ORDER_NOT_FOUND` |
 

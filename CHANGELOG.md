@@ -74,9 +74,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Audit `admin_order_viewed` à chaque détail (la révélation compte aussi comme
   un accès) et `admin_order_personal_data_revealed` à chaque révélation. Les
   deux écritures sont synchrones avant la réponse : une panne de worker ne peut
-  pas renvoyer des PII sans preuve. Les payloads ne contiennent que la
-  référence, le statut, le mode et les noms de champs, jamais les valeurs
-  personnelles.
+  pas renvoyer des PII sans preuve. Les payloads ne contiennent que le statut,
+  le mode et les noms de champs, jamais les valeurs personnelles ni la
+  référence publique.
 - Quotas dédiés `admin-orders` (30 req/min par admin) et
   `admin-order-reveals` (10 req/min par admin).
 - Index partiel `idx_orders_created_at` pour une période admin seule ; les
@@ -85,6 +85,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Tests Feature (listes, pagination, filtres, détail, 401/403, révélation
   auditée, absence de mutation, quotas, CSRF), contrat Vitest et E2E admin
   (filtres, accessibilité, révélation, XSS).
+
+### Corrigé (revue sécurité)
+- Écrans admin exclus du cache du service worker (`NetworkOnly`) et servis en
+  `no-store` ; les caches privés sont purgés à la connexion et à la déconnexion
+  (`pwa-caches.ts`). Le détail masqué ne survit plus à la session.
+- `OrderPolicy::view` refuse un restaurant supprimé logiquement : la relation
+  `withTrashed` reste pour l'historique admin et le suivi public, mais l'ancien
+  propriétaire ne retrouve pas l'accès à ses commandes.
+- Audit `admin_order_viewed` sans la référence publique, aligné sur la
+  minimisation de `order_created` ; le sujet `order` suffit.
+- Options du filtre restaurant bornées (`q`, `limit` 1..500, défaut 100) ; la
+  recherche UI pour les annuaires de plus de 500 fiches est suivie dans #80.
+- Test négatif : une commande supprimée logiquement est absente de la liste et
+  répond 404 au détail et à la révélation.
 
 ### Sécurité
 - Lecture seule, rôle `admin` et Policy en seconde barrière ; un client ou un
@@ -95,6 +109,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Aucune nouvelle table ni modification de colonne : l'index partiel
   `idx_orders_created_at` est ajouté par migration additive, à côté des index
   existants de statut et de restaurant.
+
+### Suites
+- #80 : recherche restaurant au-delà de 500 fiches, décision sur le nom du
+  client, portée de `withTrashed`, vérification PWA en build de production et
+  note #76 obsolète.
 
 ## [Non publié] : Revue sécurité #73
 

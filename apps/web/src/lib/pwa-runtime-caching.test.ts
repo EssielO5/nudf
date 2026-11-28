@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { pwaRuntimeCaching } from "../../pwa-runtime-caching.mjs";
 
 /**
- * Contrat PWA (#41) : le service worker ne doit jamais mettre en cache
- * l'écran restaurateur ni son payload RSC (le lien magique est un secret
- * porteur). La règle vit dans `pwa-runtime-caching.mjs` pour être testable,
- * et `next.config.mjs` la consomme telle quelle.
+ * Contrat PWA (#41, #59, #75) : le service worker ne doit jamais mettre en
+ * cache l'écran restaurateur, l'espace admin ni leurs payloads RSC (le lien
+ * magique est un secret porteur, le back-office contient des PII). La règle
+ * vit dans `pwa-runtime-caching.mjs` pour être testable, et `next.config.mjs`
+ * la consomme telle quelle.
  */
 describe("PWA : lien magique hors cache", () => {
   const networkOnly = pwaRuntimeCaching.find(
@@ -56,6 +57,13 @@ describe("PWA : lien magique hors cache", () => {
 
     expect(authPattern).toBeDefined();
     expect(authPattern?.test("https://nudf.test/fr/restaurateur")).toBe(true);
+    expect(authPattern?.test("https://nudf.test/fr/admin/commandes")).toBe(true);
+    expect(
+      authPattern?.test("https://nudf.test/fr/admin/commandes/42"),
+    ).toBe(true);
+    expect(authPattern?.test("https://nudf.test/en/admin/commandes/42")).toBe(
+      true,
+    );
     expect(authPattern?.test("https://nudf.test/fr/restaurants")).toBe(false);
   });
 });

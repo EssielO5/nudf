@@ -12,6 +12,7 @@ use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -397,6 +398,29 @@ class OrderLifecycleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $foreign->id);
+
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_soft_deleted_restaurant_owner_cannot_read_or_act_on_its_orders(): void
+    {
+        $order = $this->makeOrder();
+        $this->restaurant->delete();
+
+        // La relation commande vers restaurant inclut les fiches supprimées
+        // (historique admin et suivi public). La Policy doit rester fermée au
+        // propriétaire d'une fiche supprimée, même si une future route part de
+        // l'identifiant de commande sans résoudre d'abord la fiche du compte.
+        $this->assertTrue(Gate::forUser($this->owner)->denies('view', $order->fresh()));
+        $this->assertTrue(Gate::forUser($this->owner)->denies('updateStatus', $order->fresh()));
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/orders/'.$order->id)
+            ->assertNotFound();
+
+        $this->postJson('/api/v1/restaurant/orders/'.$order->id.'/accept')
+            ->assertNotFound();
 
         $this->assertSame('pending', $order->fresh()->status);
     }

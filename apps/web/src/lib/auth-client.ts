@@ -4,6 +4,7 @@ import {
   type AuthSessionResponse,
 } from "@nudf/shared-types";
 import { ApiClientError } from "@/lib/api-error";
+import { clearPrivateServiceWorkerCaches } from "@/lib/pwa-caches";
 import { sessionWrite } from "@/lib/session-client";
 
 /**
@@ -42,18 +43,30 @@ async function sessionRequest(
 export async function register(
   payload: RegisterPayload,
 ): Promise<AuthSessionResponse> {
-  return sessionRequest("/register", { ...payload });
+  const session = await sessionRequest("/register", { ...payload });
+  await clearPrivateServiceWorkerCaches();
+
+  return session;
 }
 
 export async function login(
   identifier: string,
   password: string,
 ): Promise<AuthSessionResponse> {
-  return sessionRequest("/login", { identifier, password });
+  const session = await sessionRequest("/login", { identifier, password });
+  await clearPrivateServiceWorkerCaches();
+
+  return session;
 }
 
 export async function logout(): Promise<void> {
-  OkResponseSchema.parse(await authWrite("/logout", null));
+  try {
+    OkResponseSchema.parse(await authWrite("/logout", null));
+  } finally {
+    // Même si l'API ne répond pas, un autre utilisateur du même navigateur
+    // ne doit pas retrouver les écrans de session en cache hors ligne.
+    await clearPrivateServiceWorkerCaches();
+  }
 }
 
 export async function forgotPassword(email: string): Promise<void> {
