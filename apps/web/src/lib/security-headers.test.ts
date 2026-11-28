@@ -15,7 +15,7 @@ const API_ORIGIN = "https://api.nudutin.test";
 
 const PERMISSIONS_POLICY =
   "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), " +
-  "clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), " +
+  "clipboard-write=(self), display-capture=(), encrypted-media=(), fullscreen=(), " +
   "geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), midi=(), " +
   "notifications=(), payment=(), picture-in-picture=(), " +
   "publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()";

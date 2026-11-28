@@ -19,10 +19,13 @@ export const HSTS = "max-age=31536000; includeSubDomains; preload";
  * Géolocalisation seule utile : « Autour de moi » (ADR-002) la consomme côté
  * navigateur, sans persistance serveur. Caméra, micro, paiement et le reste
  * sont refusés au strict nécessaire.
+ *
+ * `clipboard-write=(self)` est borné à la copie de la référence de commande
+ * sur geste utilisateur (ADR-030, ticket #76). La lecture reste refusée.
  */
 export const PERMISSIONS_POLICY =
   "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), " +
-  "clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), " +
+  "clipboard-write=(self), display-capture=(), encrypted-media=(), fullscreen=(), " +
   "geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), midi=(), " +
   "notifications=(), payment=(), picture-in-picture=(), " +
   "publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()";

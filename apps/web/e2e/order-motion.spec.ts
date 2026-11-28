@@ -187,11 +187,64 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
   );
 
   // La référence reste copiable au clavier, jamais interprétée comme du HTML.
-  // La Permissions-Policy refuse l'API asynchrone : le chemin supporté est la
-  // zone texte et `execCommand`, capturé ici à la frontière du navigateur.
+  // L'API asynchrone est le chemin normal, autorisé par la Permissions-Policy.
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __copiedReference?: string;
+      __copyPath?: string;
+    };
+    const native = navigator.clipboard;
+
+    target.__copyPath = "none";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          target.__copyPath = "async";
+          await native.writeText(text);
+          target.__copiedReference = text;
+        },
+      },
+    });
+  });
+  const copyButton = page.getByRole("button", { name: "Copier la référence" });
+  await copyButton.focus();
+  await expect(copyButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("copy-status")).toHaveText("Référence copiée.");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __copyPath?: string }).__copyPath,
+      ),
+    )
+    .toBe("async");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __copiedReference?: string })
+            .__copiedReference,
+      ),
+    )
+    .toBe(reference);
+  await expect(copyButton).toBeFocused();
+
+  // Repli si l'API asynchrone refuse : la zone texte et `execCommand`
+  // prennent le relais, sans lecture du presse-papiers.
   await page.evaluate(() => {
     const target = window as unknown as { __copiedReference?: string };
 
+    target.__copiedReference = undefined;
+
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("clipboard-write refused");
+        },
+      },
+    });
     Object.defineProperty(document, "execCommand", {
       configurable: true,
       value: (command: string) => {
@@ -201,18 +254,16 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
       },
     });
   });
-  const copyButton = page.getByRole("button", { name: "Copier la référence" });
-  await copyButton.focus();
-  await expect(copyButton).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("copy-status")).toHaveText("Référence copiée.");
-  expect(
-    await page.evaluate(
-      () =>
-        (window as unknown as { __copiedReference?: string })
-          .__copiedReference,
-    ),
-  ).toBe(reference);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __copiedReference?: string })
+            .__copiedReference,
+      ),
+    )
+    .toBe(reference);
   await expect(copyButton).toBeFocused();
 
   await page.getByRole("link", { name: "Suivre ma commande" }).click();
@@ -319,9 +370,11 @@ test("contenus longs et HTML : texte lisible, aucun débordement ni exécution",
   page,
   request,
 }) => {
-  const longName = `E2E Motion ${"A".repeat(109)}`;
-  const longNote = `<img src=x onerror="window.__xss=1">${"B".repeat(450)}`;
-  const longAddress = `12 rue ${"C".repeat(248)}`;
+  const xssPayload = `<img src=x onerror="window.__xss=1">`;
+  const longName = `E2E Motion ${xssPayload}${"A".repeat(73)}`;
+  const longNote = `${xssPayload}${"B".repeat(450)}`;
+  const longAddress = `12 rue ${xssPayload}${"C".repeat(212)}`;
+  const cancelReason = `${xssPayload}${"D".repeat(100)}`;
 
   const reference = await createOrder(request, {
     customer_name: longName,
@@ -342,6 +395,27 @@ test("contenus longs et HTML : texte lisible, aucun débordement ni exécution",
   await expect(page.getByText(longName)).toBeVisible();
   await expect(page.getByText(longNote)).toBeVisible();
   await expect(page.getByText(longAddress)).toBeVisible();
+
+  // Le motif d'annulation est aussi un champ utilisateur affiché : même
+  // payload, même rendu texte, aucune exécution.
+  const cancellation = await request.post(`${API_URL}/api/v1/orders/cancel`, {
+    data: {
+      reference,
+      phone: CUSTOMER_PHONE,
+      reason: cancelReason,
+    },
+    headers: { Accept: "application/json" },
+  });
+
+  expect(cancellation.status()).toBe(200);
+  await page.getByRole("button", { name: "Rafraîchir le statut" }).click();
+  await expect(page.getByTestId("order-cancellation-reason")).toContainText(
+    cancelReason,
+  );
+
+  // Laisse le navigateur tenter les chargements d'images du payload avant de
+  // conclure qu'aucun gestionnaire ne s'est exécuté.
+  await page.waitForTimeout(100);
 
   const overflow = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,

@@ -35,9 +35,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   nouveau statut.
 - Les boutons de rafraîchissement, d'annulation et de confirmation gardent le
   focus avec `aria-disabled` au lieu de `disabled`.
-- Tests : Vitest sur `orderProgressFor`, `copyText` et la couverture des
-  statuts du contrat, Playwright ajout, panier, checkout, confirmation, suivi,
-  mouvement réduit, contenus longs et HTML, copie au clavier.
+- Tests : Vitest sur `orderProgressFor`, `copyText` (asynchrone et repli) et la
+  couverture des statuts du contrat, Playwright ajout, panier, checkout,
+  confirmation, suivi, mouvement réduit, contenus longs et HTML dans le nom,
+  l'adresse, la note et le motif d'annulation, copie au clavier (asynchrone et
+  repli).
 - Mesure : `docs/perf/animations-2026-11-27.md` (Lighthouse mobile 90/90/90 sur
   la fiche publique, 95/95/95 sur le panier vide, CLS 0 sur le panier, le
   checkout et la confirmation).
@@ -46,10 +48,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Aucun HTML utilisateur injecté : les animations ne reçoivent que des classes
   fixes et la référence serveur.
 - Aucune dépendance ajoutée ; le First Load JS partagé reste à 105 kB.
+- La Permissions-Policy autorise `clipboard-write=(self)` pour la copie de la
+  référence sur geste utilisateur et refuse `clipboard-read`. Décision ADR-030 ;
+  l'annexe `docs/annexes/security-headers.md` est mise à jour.
 - Aucune commande, aucun téléphone et aucune adresse dans une animation ou un
-  journal ; la copie ne transmet que la référence, par une zone texte
-  temporaire, jamais par une lecture du presse-papiers.
-- Tests négatifs : contenu long et HTML restent du texte, aucune exécution ;
+  journal ; la copie ne transmet que la référence, par l'API asynchrone avec
+  repli zone texte, jamais par une lecture du presse-papiers.
+- Tests négatifs : contenu long et HTML dans le nom, l'adresse, la note et le
+  motif d'annulation restent du texte, aucune exécution ;
   `prefers-reduced-motion` supprime le mouvement, le clavier et les régions
   live restent intacts.
 

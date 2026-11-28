@@ -94,10 +94,10 @@ et la copie utilisent les primitives et `lucide-react` déjà présents.
 
 ## Tests
 
-- Vitest : `orderProgressFor` (6 cas), `copyText` (1 cas), parité i18n et suite
-  web complète 193/193.
+- Vitest : `orderProgressFor` (6 cas), `copyText` (4 cas), parité i18n et suite
+  web complète verte.
 - Playwright `order-motion.spec.ts` : 4/4 (parcours animé, changement de statut,
-  mouvement réduit, contenus longs et HTML).
+  mouvement réduit, contenus longs et HTML, copie asynchrone et repli).
 - Playwright `cart.spec.ts` : 5/5, `order-lifecycle.spec.ts` : 3/3.
 - Suite complète : 118/120 au moment de la mesure. Les deux échecs sont hors
   #76 : `admin-orders.spec.ts` relève de #75 (échec observé avant son commit),
@@ -108,13 +108,14 @@ et la copie utilisent les primitives et `lucide-react` déjà présents.
 ## Sécurité
 
 - Les animations ne reçoivent aucun HTML : classes fixes, libellés i18n et
-  référence serveur. La Permissions-Policy refuse l'API asynchrone du
-  presse-papiers ; la copie utilise une zone texte temporaire et
+  référence serveur. La Permissions-Policy autorise l'écriture du presse-papiers
+  pour l'origine (`clipboard-write=(self)`, ADR-030) et refuse sa lecture ; la
+  copie utilise l'API asynchrone en priorité, avec repli zone texte et
   `document.execCommand("copy")`, déclenchée par le bouton, jamais une lecture
   du presse-papiers.
-- Les tests négatifs vérifient qu'un nom, une note ou une adresse très longs
-  restent du texte, ne provoquent aucun débordement horizontal à 360 px et
-  n'exécutent pas de HTML.
+- Les tests négatifs vérifient qu'un nom, une note, une adresse et un motif
+  d'annulation très longs ou HTML restent du texte, ne provoquent aucun
+  débordement horizontal à 360 px et n'exécutent pas de HTML.
 - Aucune commande, aucun téléphone et aucune adresse dans une animation ou un
   journal. La notice du suivi n'annonce que le statut ; le rail ne porte pas de
   région live et n'ajoute aucune donnée.

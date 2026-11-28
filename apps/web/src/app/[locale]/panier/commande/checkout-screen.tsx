@@ -222,7 +222,7 @@ export function CheckoutScreen({
       clearCheckoutAttempt();
       rememberOrder(order);
       clear();
-      router.push(`/${locale}/commandes/${order.reference}`);
+      router.push(`/${locale}/commandes/${encodeURIComponent(order.reference)}`);
     } catch (exception: unknown) {
       if (exception instanceof ApiClientError) {
         setValidation(fieldErrors(exception));

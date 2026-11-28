@@ -18,6 +18,6 @@ export default defineConfig({
     channel: "msedge",
     locale: "fr-FR",
     geolocation: { longitude: 2.4357, latitude: 6.3654 },
-    permissions: ["geolocation"],
+    permissions: ["geolocation", "clipboard-write"],
   },
 });

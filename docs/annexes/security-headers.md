@@ -80,16 +80,25 @@ lié à une réponse HTTPS pour ne pas casser un build local servi en HTTP.
 ### 2.3 Permissions
 
 Géolocalisation seule autorisée, pour « Autour de moi » (ADR-002). Caméra,
-micro, paiement, USB, presse-papiers, notifications et le reste sont refusés :
+micro, paiement, USB, lecture du presse-papiers, notifications et le reste sont
+refusés. L'écriture du presse-papiers est autorisée pour l'origine, sur geste
+utilisateur, pour la copie de la référence de commande (ADR-030, ticket #76).
+Aucune lecture n'est possible et le texte copié est fourni par la page.
 
 ```
 geolocation=(self), camera=(), microphone=(), payment=(), usb=(),
 serial=(), midi=(), notifications=(), display-capture=(),
 xr-spatial-tracking=(), accelerometer=(), gyroscope=(), magnetometer=(),
-clipboard-read=(), clipboard-write=(), encrypted-media=(),
+clipboard-read=(), clipboard-write=(self), encrypted-media=(),
 fullscreen=(), picture-in-picture=(), autoplay=(),
 publickey-credentials-get=()
 ```
+
+La copie utilise l'API asynchrone en priorité, avec repli zone texte et
+`document.execCommand` pour les navigateurs qui la refusent. Elle ne lit jamais
+le presse-papiers et ne transmet que la référence. Tests :
+`apps/web/src/lib/security-headers.test.ts` et
+`apps/web/e2e/order-motion.spec.ts`.
 
 ### 2.4 Lien magique
 

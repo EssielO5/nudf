@@ -1,16 +1,36 @@
 /**
  * Copie d'une valeur texte courte (ticket #76).
  *
- * La Permissions-Policy du site refuse l'API asynchrone du presse-papiers
- * (`clipboard-write=()`), donc le chemin supporté est la zone texte temporaire
- * et `document.execCommand("copy")`. Seul un geste de l'utilisateur déclenche
- * cet appel ; aucune lecture du presse-papiers n'est faite.
+ * La Permissions-Policy autorise l'écriture du presse-papiers pour l'origine
+ * (`clipboard-write=(self)`) et refuse sa lecture. L'API asynchrone est
+ * utilisée en priorité, avec un repli zone texte et `document.execCommand`
+ * pour les navigateurs qui ne l'exposent pas ou la refusent encore. Seul un
+ * geste de l'utilisateur déclenche cet appel ; aucune lecture du
+ * presse-papiers n'est faite.
  */
-export function copyText(text: string): boolean {
+export async function copyText(text: string): Promise<boolean> {
   if (typeof document === "undefined") {
     return false;
   }
 
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.writeText === "function"
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Permission refusée, contexte non sécurisé ou API indisponible :
+      // le repli reste borné à un geste utilisateur et au texte fourni.
+    }
+  }
+
+  return legacyCopyText(text);
+}
+
+/** Repli historique, sans lecture du presse-papiers ni HTML interprété. */
+function legacyCopyText(text: string): boolean {
   const previous =
     typeof HTMLElement !== "undefined" &&
     document.activeElement instanceof HTMLElement

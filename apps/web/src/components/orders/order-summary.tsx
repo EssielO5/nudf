@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { BadgeCheck, Check, Clock, Copy, MapPin, Phone, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Order, OrderStatus } from "@nudf/shared-types";
 import { OrderStatusRail } from "@/components/orders/order-status-rail";
 import { copyText } from "@/lib/clipboard";
@@ -35,6 +35,7 @@ export function OrderSummary({
   const t = useTranslations("Order");
   const cart = useTranslations("Cart");
   const [copyState, setCopyState] = useState<CopyState>("idle");
+  const copyInFlight = useRef(false);
 
   const statusKey = `status_${order.status}`;
   const fulfillment =
@@ -55,8 +56,19 @@ export function OrderSummary({
     return () => window.clearTimeout(timer);
   }, [copyState]);
 
-  function handleCopy(): void {
-    setCopyState(copyText(order.reference) ? "copied" : "failed");
+  async function handleCopy(): Promise<void> {
+    if (copyInFlight.current) {
+      return;
+    }
+
+    copyInFlight.current = true;
+
+    try {
+      const copied = await copyText(order.reference);
+      setCopyState(copied ? "copied" : "failed");
+    } finally {
+      copyInFlight.current = false;
+    }
   }
 
   return (
