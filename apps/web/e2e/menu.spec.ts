@@ -31,7 +31,7 @@ test.beforeAll(() => {
     `$user = new App\\Models\\User(); ` +
       `$user->forceFill(['name' => 'Menu E2E', 'email' => ${JSON.stringify(email)}, 'phone' => ${JSON.stringify(phone)}, 'password' => ${JSON.stringify(PASSWORD)}, 'role' => 'restaurant', 'email_verified_at' => now()])->save(); ` +
       `$restaurant = new App\\Models\\Restaurant(); ` +
-      `$restaurant->forceFill(['owner_id' => $user->id, 'name' => ${JSON.stringify(restaurantName)}, 'slug' => ${JSON.stringify(slug)}, 'description' => 'Menu de test.', 'phone' => ${JSON.stringify(phone)}, 'email' => ${JSON.stringify(email)}, 'address' => '2 rue du Menu', 'city' => 'Cotonou', 'country' => 'BJ', 'cuisine_type' => 'Béninoise', 'price_range' => '2', 'is_verified' => true, 'is_active' => true, 'onboarding_status' => 'approved'])->save(); ` +
+      `$restaurant->forceFill(['owner_id' => $user->id, 'name' => ${JSON.stringify(restaurantName)}, 'slug' => ${JSON.stringify(slug)}, 'description' => 'Menu de test.', 'phone' => ${JSON.stringify(phone)}, 'email' => ${JSON.stringify(email)}, 'address' => '2 rue du Menu', 'city' => 'Cotonou', 'country' => 'BJ', 'cuisine_type' => 'Cuisine E2E', 'price_range' => '2', 'is_verified' => true, 'is_active' => true, 'onboarding_status' => 'approved'])->save(); ` +
       `$category = new App\\Models\\Category(); ` +
       `$category->forceFill(['restaurant_id' => $restaurant->id, 'name' => ${JSON.stringify(categoryName)}, 'description' => null, 'display_order' => 0])->save(); ` +
       `$dish = new App\\Models\\Dish(); ` +
