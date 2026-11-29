@@ -109,8 +109,8 @@ une facturation ou introduire une commission exigera un nouvel ADR.
   quotas : `docs/annexes/rate-limits-v1.md`.
 - Tests : `apps/api/tests/Feature/PlanSubscriptionTest.php`,
   `apps/web/src/lib/plan-contract.test.ts` et `apps/web/e2e/plans.spec.ts`.
-  Les fixtures utilisent un plan de test à prix zéro : aucun prix commercial
-  n'est créé pour les besoins des tests.
+  Les fixtures utilisent un plan de test clairement identifié, à prix nul ou
+  symbolique : aucun nom ni prix d'offre commerciale n'est créé pour les tests.
 - Le plan `free` est un défaut système, pas une offre commerciale. Son nom et
   son prix zéro viennent de la configuration, et les offres payantes restent
   des données saisies en base.
