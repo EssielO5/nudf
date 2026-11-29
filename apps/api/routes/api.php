@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\ClientOrderController;
 use App\Http\Controllers\Api\V1\ClientProfileController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RestaurantCategoryController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantDishController;
@@ -81,6 +82,26 @@ Route::prefix('v1')->group(function (): void {
     Route::post('orders/cancel', [OrderController::class, 'cancel'])
         ->middleware([RequireJson::class, 'throttle:order-cancel'])
         ->name('api.v1.orders.cancel');
+
+    // Paiement en ligne (ticket #82, ADR-032). Les URLs de navigation sont
+    // signées et temporaires : aucune ne porte de téléphone ni de donnée
+    // client. Le webhook reçoit le corps brut, vérifie la signature et ne
+    // dépend d'aucune session.
+    Route::post('payments/start/{order}', [PaymentController::class, 'start'])
+        ->where('order', '[A-Za-z0-9\-]+')
+        ->middleware(['signed', 'throttle:payment-initiate'])
+        ->name('api.v1.payments.start');
+    Route::get('payments/{payment}/status', [PaymentController::class, 'status'])
+        ->where('payment', '[A-Za-z0-9\-]+')
+        ->middleware(['signed', 'throttle:payment-status'])
+        ->name('api.v1.payments.status');
+    Route::post('payments/{payment}/retry', [PaymentController::class, 'retry'])
+        ->where('payment', '[A-Za-z0-9\-]+')
+        ->middleware(['signed', 'throttle:payment-retry'])
+        ->name('api.v1.payments.retry');
+    Route::post('webhooks/fedapay', [PaymentController::class, 'webhook'])
+        ->middleware('throttle:payment-webhook')
+        ->name('api.v1.webhooks.fedapay');
 });
 
 // Comptes et sessions (ticket #59, ADR-018 et ADR-026).

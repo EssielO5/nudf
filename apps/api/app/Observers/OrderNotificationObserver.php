@@ -34,6 +34,13 @@ final class OrderNotificationObserver
         DB::afterCommit(function () use ($order): void {
             $order->loadMissing(['restaurant.owner', 'items', 'client']);
 
+            // Une commande en ligne n'entre chez le restaurant qu'après un
+            // paiement réussi (ADR-032 §4) : l'email de nouvelle commande part
+            // au succès, pas à la création.
+            if ((string) $order->payment_method === 'mobile_money') {
+                return;
+            }
+
             $this->sendRestaurantNewOrder($order);
             $this->sendClientUpdate($order);
         });
@@ -41,12 +48,25 @@ final class OrderNotificationObserver
 
     public function updated(Order $order): void
     {
-        if (! $order->wasChanged('status')) {
+        $statusChanged = $order->wasChanged('status');
+        $paymentSucceeded = $order->wasChanged('payment_status')
+            && $order->isPaymentSuccessful();
+
+        if (! $statusChanged && ! $paymentSucceeded) {
             return;
         }
 
-        DB::afterCommit(function () use ($order): void {
+        DB::afterCommit(function () use ($order, $statusChanged, $paymentSucceeded): void {
             $order->loadMissing(['restaurant.owner', 'items', 'client']);
+
+            if ($paymentSucceeded && (string) $order->status === 'pending') {
+                $this->sendRestaurantNewOrder($order);
+                $this->sendClientUpdate($order);
+            }
+
+            if (! $statusChanged) {
+                return;
+            }
 
             $this->sendClientUpdate($order);
 

@@ -19,6 +19,9 @@ describe("en-têtes des écrans privés", () => {
     expect(PRIVATE_PAGE_SOURCES).toContain(
       "/:locale(fr|en)/commandes/:path*",
     );
+    expect(PRIVATE_PAGE_SOURCES).toContain(
+      "/:locale(fr|en)/paiement/:path*",
+    );
     expect(PRIVATE_PAGE_SOURCES).toContain("/:locale(fr|en)/admin/:path*");
     expect(PRIVATE_PAGE_SOURCES).toContain(
       "/:locale(fr|en)/restaurateur/:path*",

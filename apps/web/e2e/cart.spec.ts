@@ -118,13 +118,15 @@ test("checkout invité en livraison, confirmation et suivi", async ({ page }) =>
     .fill("12 rue des Palmiers, Cotonou");
   await page.getByLabel("Note (facultative)").fill("Sans piment, merci.");
 
-  // Le message du paiement cash est visible, sans bouton en ligne.
-  await expect(page.getByText("Paiement en espèces")).toBeVisible();
+  // Le checkout propose les deux moyens du MVP, cash sélectionné par défaut.
   await expect(
-    page.getByText("Le paiement en ligne n'est pas encore disponible"),
+    page.getByRole("radio", { name: /Espèces à la remise/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: /Mobile Money/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /payer en ligne/i }),
+    page.getByRole("button", { name: "Payer maintenant" }),
   ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Confirmer la commande" }).click();

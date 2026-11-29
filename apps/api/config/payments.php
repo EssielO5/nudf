@@ -1,0 +1,75 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Prestataire de paiement (ticket #82, ADR-032)
+    |--------------------------------------------------------------------------
+    |
+    | `fedapay` est le provider de production et de sandbox. `fake` est réservé
+    | aux tests et au développement local : il ne sort jamais sur le réseau.
+    | Les secrets ne vivent que dans l'environnement, jamais en base.
+    |
+    */
+
+    'provider' => env('PAYMENT_PROVIDER', 'fedapay'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Échéance d'une intention de paiement
+    |--------------------------------------------------------------------------
+    |
+    | Une tentative non payée au-delà de ce délai est expirée par
+    | `orders:expire`, puis la commande encore en attente est annulée.
+    |
+    */
+
+    'checkout_ttl_minutes' => (int) env('PAYMENTS_CHECKOUT_TTL_MINUTES', 30),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tolérance des webhooks
+    |--------------------------------------------------------------------------
+    |
+    | Le timestamp signé doit rester dans cette fenêtre. Valeur par défaut
+    | alignée sur la librairie FedaPay (300 secondes).
+    |
+    */
+
+    'webhook_tolerance_seconds' => (int) env('PAYMENTS_WEBHOOK_TOLERANCE_SECONDS', 300),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retour navigateur
+    |--------------------------------------------------------------------------
+    |
+    | URL fixe configurée côté serveur, jamais fournie par le client. La page
+    | web relit ensuite le statut par une URL signée : les paramètres de
+    | retour du prestataire ne font jamais autorité.
+    |
+    */
+
+    'return_url' => env(
+        'PAYMENTS_RETURN_URL',
+        rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/')
+            .'/'.env('FRONTEND_LOCALE', 'fr').'/paiement/retour',
+    ),
+
+    'fedapay' => [
+        'secret_key' => env('FEDAPAY_SECRET_KEY'),
+        'public_key' => env('FEDAPAY_PUBLIC_KEY'),
+        'environment' => env('FEDAPAY_ENV', 'sandbox'),
+        'webhook_secret' => env('FEDAPAY_WEBHOOK_SECRET'),
+        'country' => env('FEDAPAY_COUNTRY', 'bj'),
+    ],
+
+    'fake' => [
+        // Secret local uniquement : les tests le remplacent explicitement.
+        // Une valeur vide retombe sur le secret de développement, pour que le
+        // parcours e2e local fonctionne sans configuration supplémentaire.
+        'webhook_secret' => env('PAYMENTS_FAKE_WEBHOOK_SECRET')
+            ?: 'fake-payment-webhook-secret',
+    ],
+
+];

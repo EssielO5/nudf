@@ -44,7 +44,8 @@ final class RestaurantOrderController extends Controller
 
         $query = Order::query()
             ->where('restaurant_id', $restaurant->id)
-            ->with(['restaurant', 'items', 'statusEvents']);
+            ->visibleToRestaurant()
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment']);
 
         if ($request->filled('status')) {
             $query->where('status', (string) $request->input('status'));
@@ -171,7 +172,8 @@ final class RestaurantOrderController extends Controller
 
         $order = Order::query()
             ->where('restaurant_id', $restaurant->id)
-            ->with(['restaurant', 'items', 'statusEvents'])
+            ->visibleToRestaurant()
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
             ->find($orderId);
 
         if ($order === null) {

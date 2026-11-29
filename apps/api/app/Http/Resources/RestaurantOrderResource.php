@@ -7,6 +7,7 @@ namespace App\Http\Resources;
 use App\Http\Resources\Concerns\BuildsOrderTimeline;
 use App\Http\Resources\Concerns\PresentsOrderItems;
 use App\Http\Resources\Concerns\PresentsOrderRestaurant;
+use App\Http\Resources\Concerns\PresentsPaymentSummary;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,7 @@ final class RestaurantOrderResource extends JsonResource
     use BuildsOrderTimeline;
     use PresentsOrderItems;
     use PresentsOrderRestaurant;
+    use PresentsPaymentSummary;
 
     /**
      * @return array<string, mixed>
@@ -36,6 +38,11 @@ final class RestaurantOrderResource extends JsonResource
             'fulfillment_type' => (string) $this->fulfillment_type,
             'payment_method' => $this->payment_method,
             'payment_status' => (string) $this->payment_status,
+            'paid_at' => $this->paid_at?->toISOString(),
+            'payment' => $this->paymentSummary(),
+            // Le restaurant n'a jamais besoin de démarrer un paiement : la clé
+            // reste présente pour que le contrat de commande soit identique.
+            'payment_start_url' => null,
             'is_guest' => $this->client_id === null,
             'customer_name' => $this->customer_name,
             'customer_phone' => $this->delivery_phone,

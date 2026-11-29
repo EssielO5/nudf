@@ -41,10 +41,19 @@ trait CleansAnalyticsFixtures
     protected function cleanUpAnalyticsFixtures(): void
     {
         if ($this->analyticsRestaurantIds !== []) {
-            // Les commandes restreignent la suppression du restaurant.
-            Order::withTrashed()
-                ->whereIn('restaurant_id', $this->analyticsRestaurantIds)
-                ->forceDelete();
+            // Les commandes restreignent la suppression du restaurant. La
+            // purge des commandes cascade vers les paiements et le journal
+            // append-only des webhooks : le drapeau dédié autorise ce nettoyage
+            // de fixtures, sans ouvrir la suppression en production.
+            DB::statement("SELECT set_config('nudutin.payment_event_prune', 'on', false)");
+
+            try {
+                Order::withTrashed()
+                    ->whereIn('restaurant_id', $this->analyticsRestaurantIds)
+                    ->forceDelete();
+            } finally {
+                DB::statement("SELECT set_config('nudutin.payment_event_prune', 'off', false)");
+            }
 
             DB::table('analytics_events')
                 ->whereIn('restaurant_id', $this->analyticsRestaurantIds)

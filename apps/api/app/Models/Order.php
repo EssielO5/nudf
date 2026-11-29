@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -62,6 +64,7 @@ class Order extends Model
         'prepared_at',
         'delivered_at',
         'cancelled_at',
+        'paid_at',
         'cancellation_reason',
     ];
 
@@ -75,6 +78,7 @@ class Order extends Model
             'prepared_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -105,6 +109,40 @@ class Order extends Model
     public function statusEvents(): HasMany
     {
         return $this->hasMany(OrderStatusEvent::class)->orderBy('id');
+    }
+
+    /**
+     * Dernière tentative de paiement (ticket #82, ADR-032).
+     */
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->latestOfMany('id');
+    }
+
+    /**
+     * Commandes visibles du restaurant : le cash immédiatement, l'en ligne
+     * seulement après un paiement réussi (ADR-032 §5). Le statut de succès
+     * historique couvre les commandes créées avant l'ajout de `paid_at`.
+     */
+    public function scopeVisibleToRestaurant(Builder $query): Builder
+    {
+        return $query->where(function (Builder $builder): void {
+            $builder->where('payment_method', 'cash')
+                ->orWhere(function (Builder $online): void {
+                    $online->where('payment_method', 'mobile_money')
+                        // Une commande en ligne annulée reste hors du
+                        // restaurant, même si un paiement tardif a été reçu
+                        // (ADR-032 §6) : le remboursement passe par l'admin.
+                        ->where('status', '!=', 'cancelled')
+                        ->where(function (Builder $paid): void {
+                            $paid->whereNotNull('paid_at')
+                                // `captured` est la seule valeur de succès de
+                                // l'ENUM historique ; `approved` et `paid` ne
+                                // peuvent pas être comparés sans erreur.
+                                ->orWhere('payment_status', 'captured');
+                        });
+                });
+        });
     }
 
     /**

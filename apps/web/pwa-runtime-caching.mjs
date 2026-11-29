@@ -31,7 +31,7 @@ export const pwaRuntimeCaching = [
     // contiennent des formulaires, des cookies, des coordonnées ou des
     // commandes et ne sont jamais mis en cache.
     urlPattern:
-      /^\w+:\/\/[^/]+\/(?:fr|en)\/(?:auth|restaurateur|compte|panier\/commande|commandes|admin)(?:\/|$)/,
+      /^\w+:\/\/[^/]+\/(?:fr|en)\/(?:auth|restaurateur|compte|panier\/commande|commandes|paiement|admin)(?:\/|$)/,
     handler: "NetworkOnly",
   },
 ];

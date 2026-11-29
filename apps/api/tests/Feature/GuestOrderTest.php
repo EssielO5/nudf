@@ -409,16 +409,24 @@ class GuestOrderTest extends TestCase
         $this->orderIds[] = Order::where('reference', $first->json('order.reference'))->value('id');
     }
 
-    public function test_online_payment_is_disabled_with_a_clear_code(): void
+    public function test_online_payment_creates_an_order_with_a_signed_start_url(): void
     {
-        $this->postJson('/api/v1/orders', $this->payload([
+        $response = $this->postJson('/api/v1/orders', $this->payload([
             'payment_method' => 'mobile_money',
-        ]))
-            ->assertStatus(422)
-            ->assertJsonPath('error.code', 'PAYMENT_METHOD_UNAVAILABLE');
+        ]))->assertCreated()
+            ->assertJsonPath('order.payment_method', 'mobile_money')
+            ->assertJsonPath('order.payment_status', 'pending')
+            ->assertJsonPath('order.payment', null);
+
+        $this->assertIsString($response->json('order.payment_start_url'));
+
+        $this->orderIds[] = (int) Order::where(
+            'reference',
+            $response->json('order.reference'),
+        )->value('id');
     }
 
-    public function test_replaying_a_key_with_an_online_method_is_still_refused(): void
+    public function test_replaying_a_key_returns_the_original_cash_order(): void
     {
         $payload = $this->payload();
         $created = $this->postJson('/api/v1/orders', $payload)->assertCreated();
@@ -432,8 +440,8 @@ class GuestOrderTest extends TestCase
         $replay['payment_method'] = 'mobile_money';
 
         $this->postJson('/api/v1/orders', $replay)
-            ->assertStatus(422)
-            ->assertJsonPath('error.code', 'PAYMENT_METHOD_UNAVAILABLE');
+            ->assertOk()
+            ->assertJsonPath('order.payment_method', 'cash');
 
         $this->assertSame(
             1,

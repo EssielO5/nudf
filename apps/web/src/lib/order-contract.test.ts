@@ -22,6 +22,9 @@ const order = {
   fulfillment_type: "restaurant_delivery",
   payment_method: "cash",
   payment_status: "pending",
+  paid_at: null,
+  payment: null,
+  payment_start_url: null,
   is_guest: true,
   customer_name: "Awa Sossou",
   customer_phone: "+229******89",
@@ -132,7 +135,7 @@ describe("contrat commande invitée", () => {
     ).not.toThrow();
   });
 
-  it("refuse un plat dupliqué et un moyen de paiement non cash", () => {
+  it("refuse un plat dupliqué et un moyen de paiement inconnu", () => {
     const base = {
       restaurant_id: 1,
       fulfillment_type: "pickup" as const,
@@ -154,10 +157,18 @@ describe("contrat commande invitée", () => {
     expect(() =>
       PlaceOrderPayloadSchema.parse({
         ...base,
-        payment_method: "mobile_money",
+        payment_method: "card",
         items: [{ dish_id: 4, quantity: 1 }],
       }),
     ).toThrow();
+
+    expect(() =>
+      PlaceOrderPayloadSchema.parse({
+        ...base,
+        payment_method: "mobile_money",
+        items: [{ dish_id: 4, quantity: 1 }],
+      }),
+    ).not.toThrow();
   });
 
   it("valide une recherche par référence et téléphone", () => {

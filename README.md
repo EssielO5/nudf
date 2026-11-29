@@ -81,6 +81,15 @@ pnpm --filter web dev    # Web : http://localhost:3000
 
 Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
 
+Paiement en ligne (ADR-032) : renseigner `FEDAPAY_SECRET_KEY`,
+`FEDAPAY_WEBHOOK_SECRET` et `FEDAPAY_ENV=sandbox` dans `apps/api/.env` pour
+le parcours FedaPay sandbox. Sans clés, `PAYMENT_PROVIDER=fake` permet le
+checkout Mobile Money et les tests e2e sans réseau ; il est refusé en
+production. Smoke sandbox, quand les clés sont fournies : créer une commande
+Mobile Money, payer avec un numéro de test FedaPay, vérifier que la page de
+retour affiche « Payé », que le restaurant ne voit la commande qu'après, et
+qu'un `payment_events` traité existe avec le payload expurgé.
+
 ## Jeu de démonstration
 
 `php artisan db:seed` produit un catalogue crédible pour tester pagination,

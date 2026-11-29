@@ -15,6 +15,44 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Paiement en ligne FedaPay (#82)
+
+### Ajouté
+- ADR-032 : cycle de paiement en ligne, abstraction `PaymentProvider`, mapping
+  des statuts et politique de webhook.
+- Tables additives `payments` (soft delete) et `payment_events`, et
+  `orders.paid_at`. Chaque tentative porte une `merchant_reference` unique ;
+  une seule tentative active par commande. Les événements sont dédupliqués par
+  identifiant prestataire, leur payload est expurgé (aucune PII, aucune carte)
+  et un trigger PostgreSQL protège les champs de preuve en append-only.
+- Adaptateur FedaPay sandbox et faux provider local, choisis par
+  `PAYMENT_PROVIDER`. Les clés restent uniquement dans l'environnement. Les
+  montants restent en centimes dans le domaine et sont convertis en unités
+  XOF entières à la frontière FedaPay (refus si le total n'est pas divisible
+  par 100).
+- Routes signées `POST /api/v1/payments/start/{order}`,
+  `GET /api/v1/payments/{payment}/status` et
+  `POST /api/v1/payments/{payment}/retry`, plus le webhook
+  `POST /api/v1/webhooks/fedapay` (signature, timestamp, rejeu).
+- Checkout cash ou Mobile Money, redirection FedaPay, page de retour
+  `/{locale}/paiement/retour` avec attente, actualisation et nouvelle
+  tentative, et reprise du paiement depuis la confirmation ou le suivi.
+- Une commande en ligne n'est visible du restaurant qu'après un paiement
+  réussi ; une commande annulée reste invisible même si un paiement tardif
+  arrive. L'email de nouvelle commande part au succès. Le délai d'acceptation
+  court à partir de `paid_at`.
+- Un paiement reçu après annulation, ou une commande annulée après paiement,
+  marque un remboursement à traiter (`payment_refund_required`). Aucun
+  remboursement automatique n'est promis au lot 5.
+- Audit `payment_initiated`, `payment_failed`, `payment_refund_required` et
+  `payment_webhook_received` ; quotas `payment-initiate`, `payment-status`,
+  `payment-retry` et `payment-webhook`.
+
+### Corrigé
+- `orders:expire` distingue les commandes cash, les commandes en ligne payées
+  et les paiements en ligne expirés, sans faire vieillir une commande non
+  payée depuis sa création.
+
 ## [Non publié] : Revue sécurité #74
 
 ### Corrigé

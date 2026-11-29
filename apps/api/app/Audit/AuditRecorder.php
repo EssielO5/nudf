@@ -7,8 +7,10 @@ namespace App\Audit;
 use App\Http\Middleware\AssignRequestId;
 use App\Jobs\WriteAuditEvent;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Payments\ProviderEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -172,6 +174,71 @@ final class AuditRecorder
             after: ['fields' => array_values($fields)],
             actor: AuditActor::user($admin),
             immediate: true,
+        );
+    }
+
+    /**
+     * Initiation d'une tentative de paiement (ticket #82, ADR-032).
+     *
+     * Le payload garde la référence marchande, le provider, le montant et la
+     * devise, jamais la référence prestataire brute ni une donnée client.
+     */
+    public function paymentInitiated(Order $order, Payment $payment): void
+    {
+        $this->record(
+            AuditEventType::PaymentInitiated,
+            $order,
+            after: [
+                'payment_reference' => (string) $payment->merchant_reference,
+                'provider' => (string) $payment->provider,
+                'payment_status' => (string) $payment->status,
+                'amount' => (int) $payment->amount,
+                'currency' => (string) $payment->currency,
+            ],
+        );
+    }
+
+    public function paymentFailed(Order $order, Payment $payment, string $reason): void
+    {
+        $this->record(
+            AuditEventType::PaymentFailed,
+            $order,
+            after: [
+                'payment_reference' => (string) $payment->merchant_reference,
+                'provider' => (string) $payment->provider,
+                'payment_status' => (string) $payment->status,
+                'reason' => $reason,
+            ],
+        );
+    }
+
+    public function paymentRefundRequired(Order $order, Payment $payment, string $reason): void
+    {
+        $this->record(
+            AuditEventType::PaymentRefundRequired,
+            $order,
+            after: [
+                'payment_reference' => (string) $payment->merchant_reference,
+                'payment_status' => (string) $payment->status,
+                'amount' => (int) $payment->amount,
+                'currency' => (string) $payment->currency,
+                'reason' => $reason,
+            ],
+        );
+    }
+
+    public function paymentWebhookReceived(Order $order, ProviderEvent $event, string $outcome): void
+    {
+        $this->record(
+            AuditEventType::PaymentWebhookReceived,
+            $order,
+            after: [
+                'event_type' => $event->type,
+                'payment_status' => $event->status->value,
+                'outcome' => $outcome,
+                'amount' => $event->amount,
+                'currency' => $event->currency,
+            ],
         );
     }
 

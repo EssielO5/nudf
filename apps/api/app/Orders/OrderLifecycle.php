@@ -25,6 +25,8 @@ final class OrderLifecycle
 {
     public const EXPIRED_REASON = 'Délai d\'acceptation dépassé.';
 
+    public const PAYMENT_EXPIRED_REASON = 'Délai de paiement dépassé.';
+
     public const CLIENT_CANCELLED_REASON = 'Annulation demandée par le client.';
 
     /**
@@ -113,14 +115,14 @@ final class OrderLifecycle
         );
     }
 
-    public function expire(Order $order): Order
+    public function expire(Order $order, ?string $reason = null): Order
     {
         return $this->apply(
             $order,
             'expired',
             'system',
             null,
-            self::EXPIRED_REASON,
+            $reason ?? self::EXPIRED_REASON,
         );
     }
 
@@ -216,7 +218,7 @@ final class OrderLifecycle
                 'reason' => $reason,
             ]);
 
-            return $locked->load(['restaurant', 'items', 'statusEvents']);
+            return $locked->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
         });
     }
 
@@ -242,7 +244,9 @@ final class OrderLifecycle
         ?string $reason,
     ): ?string {
         if ($action === 'expired') {
-            return self::EXPIRED_REASON;
+            return $reason === null || trim($reason) === ''
+                ? self::EXPIRED_REASON
+                : trim($reason);
         }
 
         if ($action === 'client_cancelled') {

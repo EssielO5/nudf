@@ -59,6 +59,7 @@ describe("PWA : données privées hors cache", () => {
       "https://nudf.test/fr/compte/commandes/NUD-20261127-ABCDEFGHIJ",
       "https://nudf.test/fr/panier/commande",
       "https://nudf.test/fr/commandes/NUD-20261127-ABCDEFGHIJ",
+      "https://nudf.test/fr/paiement/retour",
       "https://nudf.test/fr/admin/order",
       "https://nudf.test/fr/admin/commandes/42",
     ]);

@@ -49,11 +49,15 @@ final class OrderPlacer
         $restaurantId = (int) $data['restaurant_id'];
 
         // Le moyen de paiement est validé avant tout rejeu : une clé connue ne
-        // doit pas transformer un paiement en ligne en commande cash (ADR-028).
-        if (($data['payment_method'] ?? 'cash') !== 'cash') {
+        // doit pas transformer une commande en un moyen non supporté. Depuis
+        // le ticket #82, le cash et le Mobile Money sont les deux seuls moyens
+        // du MVP (ADR-032).
+        $paymentMethod = (string) ($data['payment_method'] ?? 'cash');
+
+        if (! in_array($paymentMethod, ['cash', 'mobile_money'], true)) {
             throw new OrderRejected(
                 'PAYMENT_METHOD_UNAVAILABLE',
-                'Le paiement en ligne n\'est pas encore disponible. Le paiement se fait en espèces au retrait ou à la livraison.',
+                'Ce moyen de paiement n\'est pas disponible. Choisissez les espèces ou le Mobile Money.',
                 422,
             );
         }
@@ -113,6 +117,7 @@ final class OrderPlacer
                         $keyHash,
                         $phone,
                         $fulfillmentType,
+                        $paymentMethod,
                     ): Order {
                         // Une course entre deux soumissions identiques peut
                         // passer la vérification hors transaction : l'index
@@ -128,7 +133,7 @@ final class OrderPlacer
                             'delivery_fee' => $deliveryFee,
                             'total' => $total,
                             'currency' => 'XOF',
-                            'payment_method' => 'cash',
+                            'payment_method' => $paymentMethod,
                             'payment_status' => 'pending',
                             'delivery_address' => $fulfillmentType === 'restaurant_delivery'
                                 ? ($data['delivery_address'] ?? null)
@@ -197,7 +202,7 @@ final class OrderPlacer
             ->whereNull('client_id')
             ->where('reference', Str::upper(trim($reference)))
             ->where('delivery_phone', PhoneNumber::normalize($phone))
-            ->with(['restaurant', 'items', 'statusEvents'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
             ->first();
     }
 
@@ -347,7 +352,7 @@ final class OrderPlacer
             );
         }
 
-        $order->load(['restaurant', 'items', 'statusEvents']);
+        $order->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
 
         return ['order' => $order, 'replayed' => true];
     }

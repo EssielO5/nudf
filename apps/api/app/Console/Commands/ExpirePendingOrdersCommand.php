@@ -5,26 +5,38 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\Order;
+use App\Models\Payment;
 use App\Orders\AcceptanceWindow;
 use App\Orders\OrderLifecycle;
 use App\Orders\OrderRejected;
+use App\Payments\PaymentRejected;
+use App\Payments\PaymentService;
+use App\Payments\PaymentStatus;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Annule les commandes restées sans réponse du restaurant (ticket #73).
+ * Annule les commandes restées sans réponse du restaurant (ticket #73) et les
+ * paiements en ligne expirés (ticket #82).
  *
- * Le délai vient de `orders.acceptance_timeout_minutes` (10 minutes par
- * défaut, décision produit). La commande verrouille chaque ligne et revérifie
- * le statut : une acceptation concurrente gagne sans double transition.
+ * Trois cas :
+ * - cash : `created_at` au-delà du délai d'acceptation ;
+ * - en ligne payée : `paid_at` au-delà du délai d'acceptation, puis
+ *   remboursement marqué par l'observateur ;
+ * - en ligne non payée : paiement `pending` expiré, puis annulation avec le
+ *   motif de paiement, sans jamais faire vieillir la commande depuis sa
+ *   création (ADR-032 §6).
+ *
+ * Chaque transition verrouille la ligne et revérifie l'état : une acceptation
+ * concurrente gagne sans double transition.
  */
 final class ExpirePendingOrdersCommand extends Command
 {
     protected $signature = 'orders:expire';
 
-    protected $description = 'Annule les commandes en attente au-delà du délai d\'acceptation.';
+    protected $description = 'Annule les commandes en attente au-delà du délai d\'acceptation ou de paiement.';
 
-    public function handle(OrderLifecycle $lifecycle): int
+    public function handle(OrderLifecycle $lifecycle, PaymentService $payments): int
     {
         $minutes = AcceptanceWindow::minutes();
         $cutoff = now()->subMinutes($minutes);
@@ -32,6 +44,7 @@ final class ExpirePendingOrdersCommand extends Command
 
         Order::query()
             ->where('status', 'pending')
+            ->where('payment_method', 'cash')
             ->where('created_at', '<=', $cutoff)
             ->orderBy('id')
             ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
@@ -42,6 +55,84 @@ final class ExpirePendingOrdersCommand extends Command
                     } catch (OrderRejected) {
                         // Acceptée ou annulée entre la lecture et le verrou :
                         // la transition concurrente fait foi.
+                    }
+                }
+            });
+
+        Order::query()
+            ->where('status', 'pending')
+            ->where('payment_method', 'mobile_money')
+            ->whereNotNull('paid_at')
+            ->where('paid_at', '<=', $cutoff)
+            ->orderBy('id')
+            ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
+                foreach ($orders as $order) {
+                    try {
+                        $lifecycle->expire($order);
+                        $expired++;
+                    } catch (OrderRejected) {
+                        // Une acceptation concurrente fait foi.
+                    }
+                }
+            });
+
+        Payment::query()
+            ->where('status', PaymentStatus::Pending->value)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($pendingPayments) use ($payments, $lifecycle, &$expired): void {
+                foreach ($pendingPayments as $payment) {
+                    $order = $payment->order;
+
+                    if ($order === null
+                        || (string) $order->status !== 'pending'
+                        || $order->paid_at !== null) {
+                        continue;
+                    }
+
+                    try {
+                        $expiredPayment = $payments->expire($payment);
+
+                        // Un webhook `approved` a pu gagner le verrou : la
+                        // commande est payée et ne doit pas être annulée pour
+                        // un motif de paiement expiré.
+                        if ((string) $expiredPayment->status !== PaymentStatus::Expired->value) {
+                            continue;
+                        }
+
+                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                        $expired++;
+                    } catch (PaymentRejected|OrderRejected) {
+                        // Le paiement ou la commande a changé entre-temps.
+                    }
+                }
+            });
+
+        // Un paiement refusé ou annulé est une tentative terminale : la
+        // commande reste ouverte le temps de la fenêtre de paiement, puis
+        // elle expire si le client n'a pas réessayé.
+        Order::query()
+            ->where('status', 'pending')
+            ->where('payment_method', 'mobile_money')
+            ->whereNull('paid_at')
+            ->whereHas('latestPayment', function ($query): void {
+                $query->whereIn('status', [
+                    PaymentStatus::Declined->value,
+                    PaymentStatus::Cancelled->value,
+                    PaymentStatus::Expired->value,
+                ])
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '<=', now());
+            })
+            ->orderBy('id')
+            ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
+                foreach ($orders as $order) {
+                    try {
+                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                        $expired++;
+                    } catch (OrderRejected) {
+                        // Une acceptation concurrente fait foi.
                     }
                 }
             });

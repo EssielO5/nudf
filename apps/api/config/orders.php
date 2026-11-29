@@ -24,8 +24,9 @@ return [
     |
     | Une commande cash reste en attente d'acceptation pendant ce délai
     | (10 minutes par défaut, ticket #73). Passé ce délai, `orders:expire`
-    | l'annule et le client est informé. Le paiement en ligne du lot 5
-    | réutilisera la même règle avant remboursement éventuel.
+    | l'annule et le client est informé. Une commande en ligne ne commence à
+    | vieillir qu'après `paid_at` (ADR-032) ; une commande payée puis annulée
+    | est marquée pour remboursement.
     |
     */
 

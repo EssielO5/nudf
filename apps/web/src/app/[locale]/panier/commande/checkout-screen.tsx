@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import {
   PlaceOrderPayloadSchema,
   type AuthUser,
+  type Order,
   type OrderFulfillmentType,
   type PlaceOrderPayload,
 } from "@nudf/shared-types";
@@ -29,6 +30,12 @@ import {
   placeOrder,
   rememberOrder,
 } from "@/lib/order-client";
+import {
+  rememberPaymentContext,
+  startOrderPayment,
+} from "@/lib/payment-client";
+
+type PaymentMethod = "cash" | "mobile_money";
 
 interface CheckoutFields {
   name: string;
@@ -36,6 +43,7 @@ interface CheckoutFields {
   fulfillment: OrderFulfillmentType;
   address: string;
   notes: string;
+  payment: PaymentMethod;
 }
 
 /**
@@ -79,6 +87,7 @@ export function CheckoutScreen({
     fulfillment: "pickup",
     address: "",
     notes: "",
+    payment: "cash",
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +186,7 @@ export function CheckoutScreen({
             : address
           : null,
       delivery_notes: notes === "" ? null : notes,
-      payment_method: "cash",
+      payment_method: fields.payment,
       items: cart.lines.map((line) => ({
         dish_id: line.dish_id,
         quantity: line.quantity,
@@ -221,15 +230,13 @@ export function CheckoutScreen({
     setError(null);
     setPending(true);
 
+    let order: Order;
+
     try {
-      const order =
+      order =
         client === null
           ? await placeOrder(parsed.data)
           : await placeClientOrder(parsed.data);
-      clearCheckoutAttempt();
-      rememberOrder(order);
-      clear();
-      router.push(`/${locale}/commandes/${encodeURIComponent(order.reference)}`);
     } catch (exception: unknown) {
       if (exception instanceof ApiClientError) {
         setValidation(fieldErrors(exception));
@@ -237,7 +244,43 @@ export function CheckoutScreen({
 
       setError(orderErrorMessage(exception, t("error")));
       setPending(false);
+      return;
     }
+
+    clearCheckoutAttempt();
+    rememberOrder(order);
+
+    if (fields.payment === "mobile_money" && order.payment_start_url !== null) {
+      try {
+        const intent = await startOrderPayment(order.payment_start_url);
+
+        if (intent.payment.checkout_url === null) {
+          throw new Error("checkout_url_absent");
+        }
+
+        rememberPaymentContext({
+          order: intent.order,
+          payment: intent.payment,
+        });
+        rememberOrder(intent.order);
+        clear();
+        window.location.assign(intent.payment.checkout_url);
+
+        return;
+      } catch {
+        // La commande existe déjà : la confirmation propose de reprendre le
+        // paiement au lieu de laisser le client créer un doublon.
+        clear();
+        router.push(
+          `/${locale}/commandes/${encodeURIComponent(order.reference)}?paiement=indisponible`,
+        );
+
+        return;
+      }
+    }
+
+    clear();
+    router.push(`/${locale}/commandes/${encodeURIComponent(order.reference)}`);
   }
 
   return (
@@ -420,10 +463,61 @@ export function CheckoutScreen({
                 {t("payment_title")}
               </h2>
             </div>
-            <p className="mt-2 text-sm leading-relaxed">{t("cash_notice")}</p>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {t("online_disabled")}
-            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label
+                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 transition-colors ${
+                  fields.payment === "cash"
+                    ? "border-primary bg-primary/5"
+                    : "border-border"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value="cash"
+                  checked={fields.payment === "cash"}
+                  onChange={() => change("payment", "cash")}
+                  className="mt-1 h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                />
+                <span>
+                  <span className="block text-sm font-bold">
+                    {t("cash_title")}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {t("cash_notice")}
+                  </span>
+                </span>
+              </label>
+              <label
+                className={`flex min-h-14 cursor-pointer items-start gap-3 border p-3 transition-colors ${
+                  fields.payment === "mobile_money"
+                    ? "border-primary bg-primary/5"
+                    : "border-border"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value="mobile_money"
+                  checked={fields.payment === "mobile_money"}
+                  onChange={() => change("payment", "mobile_money")}
+                  className="mt-1 h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                />
+                <span>
+                  <span className="block text-sm font-bold">
+                    {t("mobile_money_title")}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {t("mobile_money_hint")}
+                  </span>
+                </span>
+              </label>
+            </div>
+            {fields.payment === "mobile_money" ? (
+              <p className="motion-step mt-3 border border-primary/40 bg-background/60 p-3 text-xs leading-relaxed">
+                {t("mobile_money_notice")}
+              </p>
+            ) : null}
           </section>
 
           {error === null ? null : (
@@ -447,7 +541,11 @@ export function CheckoutScreen({
               {pending ? (
                 <Loader2 size={16} aria-hidden="true" className="animate-spin" />
               ) : null}
-              {pending ? t("submitting") : t("submit")}
+              {pending
+                ? fields.payment === "mobile_money"
+                  ? t("redirecting")
+                  : t("submitting")
+                : t("submit")}
             </button>
             <Link
               href={`/${locale}/panier`}

@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { Order } from "@nudf/shared-types";
 import { AuthField } from "@/components/auth/auth-field";
 import { OrderSummary } from "@/components/orders/order-summary";
+import { PaymentPendingPanel } from "@/components/orders/payment-pending";
 import { ApiClientError } from "@/lib/api-error";
 import {
   cancelOrder,
@@ -14,6 +15,7 @@ import {
   orderErrorMessage,
   trackOrder,
 } from "@/lib/order-client";
+import { isOrderPaid } from "@/lib/order-status";
 
 /**
  * Recherche d'une commande invitée par référence et téléphone (tickets #72
@@ -133,6 +135,11 @@ export function OrderLookup({
   }
 
   if (order !== null) {
+    const onlinePending =
+      order.payment_method === "mobile_money" &&
+      !isOrderPaid(order) &&
+      order.status !== "cancelled";
+
     return (
       <div className="motion-page flex flex-col gap-6">
         {notice === null ? null : (
@@ -155,6 +162,8 @@ export function OrderLookup({
         )}
 
         <OrderSummary order={order} locale={locale} />
+
+        {onlinePending ? <PaymentPendingPanel order={order} /> : null}
 
         {order.status === "pending" ? (
           <section

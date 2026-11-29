@@ -141,15 +141,21 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
-| `PAYMENT_INIT_FAILED` | 502 | Échec de l'initialisation du paiement. Réessayez. | FedaPay |
-| `PAYMENT_METHOD_UNAVAILABLE` | 422 | Le paiement en ligne n'est pas encore disponible. Le paiement se fait en espèces au retrait ou à la livraison. | Lot 4 (#72) : seul `cash` est accepté, message clair pour le checkout |
-| `PAYMENT_INVALID_AMOUNT` | 422 | Montant invalide. | |
-| `PAYMENT_GATEWAY_NOT_CONFIGURED` | 422 | Ce restaurant n'a pas configuré sa passerelle de paiement. | |
-| `PAYMENT_GATEWAY_INVALID_MODE` | 422 | Mode de passerelle invalide. | sandbox/live |
-| `PAYMENT_WEBHOOK_SIGNATURE_INVALID` | 401 | Signature du webhook invalide. | FedaPay |
-| `PAYMENT_WEBHOOK_ALREADY_PROCESSED` | 409 | Cette notification a déjà été traitée. | Idempotence |
-| `PAYMENT_STATUS_FETCH_FAILED` | 502 | Échec de récupération du statut. Réessayez. | |
-| `PAYMENT_REFUND_FORBIDDEN` | 403 | Cette commande ne peut pas être remboursée. | |
+| `PAYMENT_INIT_FAILED` | 502 | Échec de l'initialisation du paiement. Réessayez. | FedaPay sandbox, ticket #82 |
+| `PAYMENT_METHOD_UNAVAILABLE` | 422 | Ce moyen de paiement n'est pas disponible. | Moyen inconnu à la création ; une commande cash répond aussi ce code avec « Cette commande se règle en espèces au retrait ou à la livraison. » |
+| `PAYMENT_LINK_INVALID` | 403 | Lien de paiement invalide ou expiré. | Signature absente ou altérée sur une URL de démarrage, de statut ou de nouvelle tentative |
+| `PAYMENT_NOT_FOUND` | 404 | Paiement introuvable. | URL signée de statut ou de nouvelle tentative |
+| `PAYMENT_ALREADY_SUCCEEDED` | 409 | Cette commande est déjà payée. | Aucune seconde tentative après succès |
+| `PAYMENT_ORDER_CANCELLED` | 409 | Cette commande est annulée. | Aucun paiement ne démarre sur une commande annulée |
+| `PAYMENT_ORDER_NOT_PAYABLE` | 409 | Cette commande ne peut plus être payée. | Commande déjà terminée |
+| `PAYMENT_INVALID_AMOUNT` | 422 | Montant invalide. | Montant ou devise du webhook différent du paiement et de la commande ; total non divisible par 100 pour FedaPay ; jamais appliqué |
+| `PAYMENT_GATEWAY_NOT_CONFIGURED` | 422 | Ce restaurant n'a pas configuré sa passerelle de paiement. | Réservé : la configuration FedaPay est globale à l'environnement (ADR-032) |
+| `PAYMENT_GATEWAY_INVALID_MODE` | 422 | Mode de passerelle invalide. | sandbox/live, réservé |
+| `PAYMENT_WEBHOOK_SIGNATURE_INVALID` | 401 | Signature du webhook invalide. | Signature absente, invalide ou timestamp hors tolérance (300 s) |
+| `PAYMENT_WEBHOOK_PAYLOAD_INVALID` | 400 | Le contenu du webhook est invalide. | Signature valide mais JSON illisible |
+| `PAYMENT_WEBHOOK_ALREADY_PROCESSED` | 409 | Cette notification a déjà été traitée. | Réservé : un rejeu répond `200` pour arrêter les tentatives, sans retraitement |
+| `PAYMENT_STATUS_FETCH_FAILED` | 502 | Échec de récupération du statut. Réessayez. | Code conservé pour un appel direct ; le retour navigateur garde le dernier statut connu et répond 200 |
+| `PAYMENT_REFUND_FORBIDDEN` | 403 | Cette commande ne peut pas être remboursée. | Réservé au remboursement admin (lot ultérieur) |
 
 ---
 

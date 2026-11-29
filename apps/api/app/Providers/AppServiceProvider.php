@@ -9,7 +9,11 @@ use App\Models\Restaurant;
 use App\Observers\OrderAuditObserver;
 use App\Observers\OrderNotificationObserver;
 use App\Observers\OrderObserver;
+use App\Observers\OrderPaymentObserver;
 use App\Observers\RestaurantAuditObserver;
+use App\Payments\FakePaymentProvider;
+use App\Payments\FedapayPaymentProvider;
+use App\Payments\PaymentProvider;
 use App\RateLimiting\SsrServiceKey;
 use App\Support\DeploymentGuards;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,7 +29,13 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Le provider est résolu à l'usage, pas au boot : les tests peuvent
+        // basculer sur le faux provider après le démarrage de l'application.
+        $this->app->singleton(PaymentProvider::class, function (): PaymentProvider {
+            return config('payments.provider') === 'fake'
+                ? new FakePaymentProvider
+                : new FedapayPaymentProvider;
+        });
     }
 
     public function boot(): void
@@ -52,6 +62,11 @@ class AppServiceProvider extends ServiceProvider
         // restaurant, changements de statut au client lié à un compte. L'envoi
         // est différé après le commit par l'observateur.
         Order::observe(OrderNotificationObserver::class);
+
+        // Paiement en ligne (ticket #82, ADR-032) : une annulation après
+        // paiement marque le remboursement à faire, sans promettre un
+        // remboursement automatique.
+        Order::observe(OrderPaymentObserver::class);
     }
 
     /**
@@ -86,6 +101,23 @@ class AppServiceProvider extends ServiceProvider
             'FRONTEND_URL',
             is_string($frontendUrl) ? $frontendUrl : null,
         );
+
+        // ADR-032 : aucun démarrage de production avec le faux provider, ni
+        // avec FedaPay sans clé secrète. Une valeur vide produirait des
+        // paiements en échec silencieux au lieu d'un refus net au déploiement.
+        if ($environment === 'production' && config('payments.provider') === 'fake') {
+            throw new \RuntimeException(
+                'PAYMENT_PROVIDER=fake est interdit en production.',
+            );
+        }
+
+        if ($environment === 'production'
+            && config('payments.provider') === 'fedapay'
+            && trim((string) config('payments.fedapay.secret_key', '')) === '') {
+            throw new \RuntimeException(
+                'FEDAPAY_SECRET_KEY est obligatoire en production avec le provider FedaPay.',
+            );
+        }
     }
 
     /**
@@ -123,6 +155,10 @@ class AppServiceProvider extends ServiceProvider
      *   invitée (#72, ADR-028).
      * - `order-track`      : 30 req/min/IP pour le suivi référence +
      *   téléphone (#72, ADR-028).
+     * - `payment-initiate` : 10 req/min/IP pour démarrer un paiement signé.
+     * - `payment-status`   : 60 req/min/IP pour relire un statut signé.
+     * - `payment-retry`    : 10 req/min/IP pour une nouvelle tentative signée.
+     * - `payment-webhook`  : 120 req/min/IP pour le webhook prestataire.
      * - `magic-link-writes`: 60 req/min par restaurant signé, après validation
      *   de la signature : une rafale invalide ne consomme pas le quota.
      * - `sanctum-csrf`     : 10 req/min/IP pour `/sanctum/csrf-cookie`, séparé
@@ -208,6 +244,27 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by('order-cancel-ip:'.$request->ip()),
                 Limit::perMinute(10)->by('order-cancel-ref:'.$request->ip().':'.$reference),
             ];
+        });
+
+        // Paiement en ligne (ticket #82, ADR-032) : le démarrage et la
+        // nouvelle tentative ouvrent une intention chez le prestataire, donc
+        // un budget resserré. La lecture de statut est plus fréquente (retour
+        // navigateur, attente active) et le webhook doit absorber les reprises
+        // du prestataire sans bloquer la file.
+        RateLimiter::for('payment-initiate', function (Request $request) {
+            return Limit::perMinute(10)->by('payment-initiate:'.$request->ip());
+        });
+
+        RateLimiter::for('payment-status', function (Request $request) {
+            return Limit::perMinute(60)->by('payment-status:'.$request->ip());
+        });
+
+        RateLimiter::for('payment-retry', function (Request $request) {
+            return Limit::perMinute(10)->by('payment-retry:'.$request->ip());
+        });
+
+        RateLimiter::for('payment-webhook', function (Request $request) {
+            return Limit::perMinute(120)->by('payment-webhook:'.$request->ip());
         });
 
         // Cycle de commande restaurateur (ticket #73) : les lectures de la

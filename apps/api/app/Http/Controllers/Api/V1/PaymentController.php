@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Concerns\AbortsWithErrorCode;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\OrderResource;
+use App\Http\Resources\PaymentResource;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Payments\PaymentProvider;
+use App\Payments\PaymentRejected;
+use App\Payments\PaymentService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+/**
+ * Paiement en ligne d'une commande (ticket #82, ADR-032).
+ *
+ * Les trois routes de navigation sont signées et temporaires : la possession
+ * de l'URL prouve que le navigateur vient de créer ou de suivre la commande,
+ * sans transporter le téléphone dans l'URL. Aucune ne porte de donnée client.
+ */
+final class PaymentController extends Controller
+{
+    use AbortsWithErrorCode;
+
+    public function __construct(
+        private readonly PaymentService $payments,
+        private readonly PaymentProvider $provider,
+    ) {}
+
+    public function start(string $order): JsonResponse
+    {
+        $model = Order::query()
+            ->where('reference', Str::upper(trim($order)))
+            ->first();
+
+        if ($model === null) {
+            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        return $this->respond($this->run(fn (): Payment => $this->payments->start($model)), $model);
+    }
+
+    public function status(string $payment): JsonResponse
+    {
+        $model = $this->findPayment($payment);
+
+        return $this->respond(
+            $this->run(fn (): Payment => $this->payments->refresh($model)),
+            $model->order,
+        );
+    }
+
+    public function retry(string $payment): JsonResponse
+    {
+        $model = $this->findPayment($payment);
+
+        return $this->respond(
+            $this->run(fn (): Payment => $this->payments->retry($model)),
+            $model->order,
+        );
+    }
+
+    public function webhook(Request $request): JsonResponse
+    {
+        try {
+            $event = $this->provider->parseWebhook(
+                $request->getContent(),
+                $request->header('X-FEDAPAY-SIGNATURE'),
+            );
+
+            $this->payments->handleWebhook($event);
+        } catch (PaymentRejected $rejection) {
+            $this->abortWithErrorCode(
+                $rejection->errorCode,
+                $rejection->getMessage(),
+                $rejection->status,
+                $rejection->details,
+            );
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function findPayment(string $reference): Payment
+    {
+        $payment = Payment::query()
+            ->where('merchant_reference', Str::upper(trim($reference)))
+            ->first();
+
+        if ($payment === null) {
+            $this->abortWithErrorCode('PAYMENT_NOT_FOUND', 'Paiement introuvable.', 404);
+        }
+
+        return $payment;
+    }
+
+    /**
+     * @param  callable(): Payment  $action
+     */
+    private function run(callable $action): Payment
+    {
+        try {
+            return $action();
+        } catch (PaymentRejected $rejection) {
+            $this->abortWithErrorCode(
+                $rejection->errorCode,
+                $rejection->getMessage(),
+                $rejection->status,
+                $rejection->details,
+            );
+        }
+    }
+
+    private function respond(Payment $payment, ?Order $order): JsonResponse
+    {
+        $order ??= $payment->order;
+
+        if ($order === null) {
+            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        $fresh = $order->fresh();
+
+        if ($fresh === null) {
+            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
+
+        return response()->json([
+            'order' => new OrderResource($fresh),
+            'payment' => new PaymentResource($payment),
+        ]);
+    }
+}

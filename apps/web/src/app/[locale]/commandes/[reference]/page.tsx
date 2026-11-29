@@ -18,10 +18,19 @@ export async function generateMetadata({
 
 export default async function ConfirmationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; reference: string }>;
+  searchParams: Promise<{ paiement?: string | string[] }>;
 }): Promise<React.JSX.Element> {
   const { locale, reference } = await params;
+  const query = await searchParams;
 
-  return <ConfirmationScreen locale={locale} reference={reference} />;
+  return (
+    <ConfirmationScreen
+      locale={locale}
+      reference={reference}
+      paymentUnavailable={query.paiement === "indisponible"}
+    />
+  );
 }

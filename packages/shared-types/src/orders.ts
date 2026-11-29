@@ -74,12 +74,48 @@ export const OrderTimelineEntrySchema = z.object({
 });
 export type OrderTimelineEntry = z.infer<typeof OrderTimelineEntrySchema>;
 
+/**
+ * Statuts normalisés du paiement en ligne (ticket #82, ADR-032). Distincts de
+ * `orders.payment_status`, qui reste l'ENUM historique de la commande.
+ */
+export const PaymentStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "declined",
+  "cancelled",
+  "expired",
+  "refunded",
+]);
+export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
+
+export const PaymentSummarySchema = z.object({
+  reference: z.string(),
+  status: PaymentStatusSchema,
+  amount: z.number().int().nonnegative(),
+  currency: z.literal("XOF"),
+  expires_at: z.string().nullable(),
+  paid_at: z.string().nullable(),
+  refund_required: z.boolean(),
+});
+export type PaymentSummary = z.infer<typeof PaymentSummarySchema>;
+
+export const PaymentSchema = PaymentSummarySchema.extend({
+  checkout_url: z.string().nullable(),
+  status_url: z.string(),
+  retry_url: z.string(),
+});
+export type Payment = z.infer<typeof PaymentSchema>;
+
 export const OrderSchema = z.object({
   reference: z.string(),
   status: OrderStatusSchema,
   fulfillment_type: OrderFulfillmentTypeSchema,
   payment_method: z.string(),
   payment_status: z.string(),
+  paid_at: z.string().nullable(),
+  payment: PaymentSummarySchema.nullable(),
+  /** URL signée de démarrage, présente pour une commande en ligne à payer. */
+  payment_start_url: z.string().nullable(),
   is_guest: z.boolean(),
   /** Nul après anonymisation au-delà de la rétention (ADR-028). */
   customer_name: z.string().nullable(),
@@ -103,6 +139,19 @@ export const OrderResponseSchema = z.object({
   order: OrderSchema,
 });
 export type OrderResponse = z.infer<typeof OrderResponseSchema>;
+
+/**
+ * Réponse d'initiation ou de statut de paiement (ticket #82). Les URLs
+ * signées permettent au navigateur de suivre et de relancer le paiement sans
+ * renvoyer le téléphone ni exposer une référence interne.
+ */
+export const PaymentIntentResponseSchema = z.object({
+  order: OrderSchema,
+  payment: PaymentSchema,
+});
+export type PaymentIntentResponse = z.infer<
+  typeof PaymentIntentResponseSchema
+>;
 
 /**
  * Historique du compte client (ticket #74). La liste ne porte que les
@@ -136,7 +185,7 @@ export const PlaceOrderPayloadSchema = z
     customer_phone: PhoneSchema,
     delivery_address: z.string().trim().min(5).max(255).nullable(),
     delivery_notes: z.string().trim().max(500).nullable(),
-    payment_method: z.literal("cash"),
+    payment_method: z.enum(["cash", "mobile_money"]),
     idempotency_key: z
       .string()
       .min(16)

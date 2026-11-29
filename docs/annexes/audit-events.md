@@ -85,8 +85,12 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
 | `admin_order_viewed` | Lecture du détail d'une commande par un admin, révélation comprise (#75) | `order` | `status`, `fulfillment_type` ; aucune PII ni référence publique |
 | `admin_order_personal_data_revealed` | Révélation explicite des coordonnées client par un admin (#75) | `order` | `fields` (noms des champs révélés), jamais leurs valeurs |
+| `payment_initiated` | Intention de paiement créée chez le prestataire (#82) | `order` | `payment_reference`, `provider`, `payment_status`, `amount`, `currency` ; jamais de téléphone |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
+| `payment_failed` | Échec d'initiation ou refus du prestataire (#82) | `order` | `payment_reference`, `provider`, `payment_status`, `reason` ; aucune donnée carte |
 | `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
+| `payment_refund_required` | Paiement reçu après annulation ou commande annulée après paiement (#82) | `order` | `payment_reference`, `payment_status`, `amount`, `currency`, `reason` |
+| `payment_webhook_received` | Webhook signé appliqué (#82) | `order` | `event_type`, `payment_status`, `outcome`, `amount`, `currency` ; payload expurgé, jamais de PII |
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |

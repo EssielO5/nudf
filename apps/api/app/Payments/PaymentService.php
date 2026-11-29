@@ -1,0 +1,885 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Payments;
+
+use App\Audit\AuditRecorder;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Cycle de paiement en ligne (ticket #82, ADR-032).
+ *
+ * Le service est le seul à créer une tentative, à relire le statut du
+ * prestataire et à appliquer un webhook. Les montants viennent toujours de la
+ * commande relue ; un événement rejoué ne crédite jamais deux fois.
+ */
+final class PaymentService
+{
+    private const MAX_REFERENCE_ATTEMPTS = 3;
+
+    public function __construct(
+        private readonly PaymentProvider $provider,
+        private readonly AuditRecorder $audit,
+    ) {}
+
+    public function start(Order $order): Payment
+    {
+        $order = $order->fresh();
+
+        if ($order === null) {
+            throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        $this->assertPayable($order);
+
+        // Réparation : une tentative approved dont la commande n'a pas été
+        // créditée ne doit pas rester invisible après un crash.
+        $approved = Payment::query()
+            ->where('order_id', $order->id)
+            ->where('status', PaymentStatus::Approved->value)
+            ->latest('id')
+            ->first();
+
+        if ($approved !== null) {
+            return $this->applyStatus($approved, PaymentStatus::Approved);
+        }
+
+        $active = Payment::query()
+            ->where('order_id', $order->id)
+            ->where('status', PaymentStatus::Pending->value)
+            ->latest('id')
+            ->first();
+
+        // Une ligne pending sans référence prestataire vient d'un crash
+        // entre la création locale et la réponse du provider : elle ne peut
+        // jamais produire d'URL de paiement, donc on la libère.
+        if ($active !== null
+            && ($active->provider_reference === null || $active->checkout_url === null)) {
+            $this->markFailed($active, 'PAYMENT_INIT_FAILED');
+            $active = null;
+        }
+
+        if ($active !== null && ! $this->isExpired($active)) {
+            $refreshed = $this->refresh($active);
+
+            if ((string) $refreshed->status === PaymentStatus::Pending->value) {
+                return $refreshed;
+            }
+
+            if ($refreshed->isSuccessful()
+                || (string) $refreshed->status === PaymentStatus::Refunded->value) {
+                return $refreshed;
+            }
+
+            // Le provider a refusé entre-temps : la nouvelle demande ouvre
+            // directement une tentative propre.
+            $active = null;
+        }
+
+        if ($active !== null) {
+            $active = $this->applyStatus($active, PaymentStatus::Expired);
+        }
+
+        return $this->createAttempt($order);
+    }
+
+    public function retry(Payment $payment): Payment
+    {
+        $payment = $payment->fresh();
+
+        if ($payment === null) {
+            throw new PaymentRejected('PAYMENT_NOT_FOUND', 'Paiement introuvable.', 404);
+        }
+
+        if ($payment->isSuccessful()) {
+            throw new PaymentRejected(
+                'PAYMENT_ALREADY_SUCCEEDED',
+                'Cette commande est déjà payée.',
+                409,
+            );
+        }
+
+        if ((string) $payment->status === PaymentStatus::Pending->value) {
+            if ($payment->provider_reference === null || $payment->checkout_url === null) {
+                $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
+            } elseif (! $this->isExpired($payment)) {
+                $refreshed = $this->refresh($payment);
+
+                if ((string) $refreshed->status === PaymentStatus::Pending->value
+                    || $refreshed->isSuccessful()
+                    || (string) $refreshed->status === PaymentStatus::Refunded->value) {
+                    return $refreshed;
+                }
+            } else {
+                $this->applyStatus($payment, PaymentStatus::Expired);
+            }
+        }
+
+        $order = $payment->order;
+
+        if ($order === null) {
+            throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        return $this->start($order);
+    }
+
+    /**
+     * Relit le statut auprès du prestataire. Une panne ne casse pas la page de
+     * retour : le dernier statut connu reste affiché et le client peut
+     * actualiser.
+     */
+    public function refresh(Payment $payment): Payment
+    {
+        $payment = $payment->fresh();
+
+        if ($payment === null) {
+            throw new PaymentRejected('PAYMENT_NOT_FOUND', 'Paiement introuvable.', 404);
+        }
+
+        if ((string) $payment->status !== PaymentStatus::Pending->value
+            || $payment->provider_reference === null) {
+            return $payment;
+        }
+
+        try {
+            $status = $this->provider->fetch((string) $payment->provider_reference);
+        } catch (PaymentRejected $rejection) {
+            Log::warning('payments.status_fetch_failed', [
+                'payment_reference' => $payment->merchant_reference,
+                'error' => $rejection->errorCode,
+            ]);
+
+            return $payment;
+        }
+
+        if (! $this->statusMatchesPayment($status, $payment)) {
+            Log::warning('payments.status_mismatch', [
+                'payment_reference' => $payment->merchant_reference,
+            ]);
+
+            return $payment;
+        }
+
+        return $this->applyProviderStatus($payment, $status);
+    }
+
+    /**
+     * Traite un webhook déjà vérifié et normalisé. Une ligne déjà terminée
+     * n'est jamais retraitée ; une ligne laissée en cours par un crash est
+     * reprise par le rejeu.
+     */
+    public function handleWebhook(ProviderEvent $event): void
+    {
+        $payment = $this->findPaymentForEvent($event);
+
+        $eventRow = $this->claimEvent($event, $payment);
+
+        if ($eventRow === null) {
+            if ($payment?->order !== null) {
+                $this->audit->paymentWebhookReceived($payment->order, $event, 'replayed');
+            }
+
+            return;
+        }
+
+        if ($payment === null) {
+            $eventRow->forceFill(['rejection_reason' => 'PAYMENT_UNKNOWN_PAYMENT'])->save();
+
+            Log::warning('payments.webhook_unknown_payment', [
+                'event_type' => $event->type,
+                'payment_reference' => $event->merchantReference,
+            ]);
+
+            return;
+        }
+
+        if (! $this->eventMatchesPayment($event, $payment)) {
+            $eventRow->forceFill(['rejection_reason' => 'PAYMENT_INVALID_AMOUNT'])->save();
+
+            if ($payment->order !== null) {
+                $this->audit->paymentWebhookReceived($payment->order, $event, 'rejected');
+            }
+
+            throw new PaymentRejected(
+                'PAYMENT_INVALID_AMOUNT',
+                'Montant invalide.',
+                422,
+            );
+        }
+
+        $applied = $this->applyProviderStatus($payment, new ProviderPaymentStatus(
+            providerReference: $event->providerReference ?? (string) $payment->provider_reference,
+            status: $event->status,
+            amount: $event->amount,
+            currency: $event->currency,
+            merchantReference: $event->merchantReference,
+        ), $event);
+
+        $eventRow->forceFill([
+            'payment_id' => $applied->id,
+            'status' => $event->status->value,
+            'processed_at' => now(),
+            'rejection_reason' => null,
+        ])->save();
+
+        if ($applied->order !== null) {
+            $this->audit->paymentWebhookReceived($applied->order, $event, 'applied');
+        }
+
+        if (in_array($event->status, [
+            PaymentStatus::Declined,
+            PaymentStatus::Cancelled,
+            PaymentStatus::Expired,
+        ], true) && $applied->order !== null) {
+            $this->audit->paymentFailed(
+                $applied->order,
+                $applied,
+                'PAYMENT_'.$event->status->value,
+            );
+        }
+    }
+
+    public function flagRefundIfPaid(Order $order, string $reason): void
+    {
+        $payment = Payment::query()
+            ->where('order_id', $order->id)
+            ->where('status', PaymentStatus::Approved->value)
+            ->latest('id')
+            ->first();
+
+        if ($payment === null) {
+            return;
+        }
+
+        $this->flagRefundRequired($payment, $reason);
+    }
+
+    public function flagRefundRequired(Payment $payment, string $reason): void
+    {
+        if ($payment->refund_required_at !== null) {
+            return;
+        }
+
+        DB::transaction(function () use ($payment, $reason): void {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
+
+            if ($locked === null
+                || $locked->refund_required_at !== null
+                || ! $locked->isSuccessful()) {
+                return;
+            }
+
+            $locked->forceFill(['refund_required_at' => now()])->save();
+
+            $order = $locked->order;
+
+            if ($order !== null) {
+                $this->audit->paymentRefundRequired($order, $locked, $reason);
+            }
+        });
+    }
+
+    public function expire(Payment $payment): Payment
+    {
+        return $this->applyStatus($payment, PaymentStatus::Expired);
+    }
+
+    private function createAttempt(Order $order): Payment
+    {
+        $attempts = 0;
+
+        do {
+            try {
+                $payment = DB::transaction(function () use ($order): Payment {
+                    // Sérialise avec un webhook `approved` concurrent : la
+                    // commande ne peut pas être créditée pendant qu'une
+                    // nouvelle tentative se crée.
+                    $lockedOrder = Order::whereKey($order->id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($lockedOrder === null) {
+                        throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+                    }
+
+                    if ($lockedOrder->isPaymentSuccessful() || $lockedOrder->paid_at !== null) {
+                        throw new PaymentRejected(
+                            'PAYMENT_ALREADY_SUCCEEDED',
+                            'Cette commande est déjà payée.',
+                            409,
+                        );
+                    }
+
+                    if ((string) $lockedOrder->status === 'cancelled') {
+                        throw new PaymentRejected(
+                            'PAYMENT_ORDER_CANCELLED',
+                            'Cette commande est annulée.',
+                            409,
+                        );
+                    }
+
+                    $existing = Payment::query()
+                        ->where('order_id', $lockedOrder->id)
+                        ->whereIn('status', [
+                            PaymentStatus::Pending->value,
+                            PaymentStatus::Approved->value,
+                        ])
+                        ->latest('id')
+                        ->first();
+
+                    if ($existing !== null) {
+                        return $existing;
+                    }
+
+                    return Payment::create([
+                        'order_id' => $lockedOrder->id,
+                        'provider' => $this->provider->name(),
+                        'merchant_reference' => $this->merchantReference(),
+                        'status' => PaymentStatus::Pending->value,
+                        'amount' => (int) $lockedOrder->total,
+                        'currency' => (string) $lockedOrder->currency,
+                        'expires_at' => now()->addMinutes(
+                            max(1, (int) config('payments.checkout_ttl_minutes', 30)),
+                        ),
+                    ]);
+                });
+
+                if (! $payment->wasRecentlyCreated) {
+                    return $payment;
+                }
+
+                break;
+            } catch (QueryException $exception) {
+                if ($this->isActiveAttemptCollision($exception)) {
+                    $existing = Payment::query()
+                        ->where('order_id', $order->id)
+                        ->whereIn('status', [
+                            PaymentStatus::Pending->value,
+                            PaymentStatus::Approved->value,
+                        ])
+                        ->latest('id')
+                        ->first();
+
+                    if ($existing !== null) {
+                        return $existing;
+                    }
+                }
+
+                if (! $this->isReferenceCollision($exception)
+                    || ++$attempts >= self::MAX_REFERENCE_ATTEMPTS) {
+                    throw $exception;
+                }
+            }
+        } while (true);
+
+        try {
+            $initiation = $this->provider->initiate(new PaymentIntent(
+                orderReference: (string) $order->reference,
+                merchantReference: (string) $payment->merchant_reference,
+                amount: (int) $payment->amount,
+                currency: (string) $payment->currency,
+                returnUrl: (string) config('payments.return_url'),
+                customerName: $order->customer_name,
+                customerPhone: $order->delivery_phone,
+            ));
+        } catch (PaymentRejected $rejection) {
+            $this->markFailed($payment, $rejection->errorCode);
+
+            throw $rejection;
+        } catch (\Throwable $exception) {
+            // Un provider peut recopier sa requête dans l'exception : seule
+            // sa classe entre dans le journal.
+            Log::warning('payments.init_failed', [
+                'provider' => $this->provider->name(),
+                'exception' => $exception::class,
+            ]);
+            $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
+
+            throw new PaymentRejected(
+                'PAYMENT_INIT_FAILED',
+                'Échec de l\'initialisation du paiement. Réessayez.',
+                502,
+            );
+        }
+
+        $checkoutUrl = trim($initiation->checkoutUrl);
+
+        // La page de retour redirige le navigateur vers cette URL : elle doit
+        // rester HTTPS, jamais un schéma fourni ou altéré par le client.
+        if (! str_starts_with(strtolower($checkoutUrl), 'https://')) {
+            $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
+
+            throw new PaymentRejected(
+                'PAYMENT_INIT_FAILED',
+                'Échec de l\'initialisation du paiement. Réessayez.',
+                502,
+            );
+        }
+
+        $payment->forceFill([
+            'provider_reference' => $initiation->providerReference,
+            'checkout_url' => $checkoutUrl,
+            'expires_at' => $initiation->expiresAt ?? $payment->expires_at,
+            'metadata' => [
+                'provider_currency_id' => $initiation->providerCurrencyId,
+            ],
+        ])->save();
+
+        if ((string) $order->payment_status !== PaymentStatus::Pending->orderPaymentStatus()) {
+            $order->forceFill([
+                'payment_status' => PaymentStatus::Pending->orderPaymentStatus(),
+            ])->save();
+        }
+
+        $this->audit->paymentInitiated($order, $payment);
+
+        return $payment->fresh();
+    }
+
+    private function markFailed(Payment $payment, string $reason): void
+    {
+        DB::transaction(function () use ($payment, $reason): void {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
+
+            if ($locked === null
+                || (string) $locked->status !== PaymentStatus::Pending->value) {
+                return;
+            }
+
+            $locked->forceFill([
+                'status' => PaymentStatus::Declined->value,
+                'failed_at' => now(),
+            ])->save();
+
+            $order = Order::whereKey($locked->order_id)->lockForUpdate()->first();
+
+            // Un webhook `approved` a pu créditer la commande entre-temps :
+            // un échec d'initiation ne la rétrograde jamais.
+            if ($order !== null
+                && ! $order->isPaymentSuccessful()
+                && $order->paid_at === null) {
+                $order->forceFill([
+                    'payment_status' => PaymentStatus::Declined->orderPaymentStatus(),
+                ])->save();
+            }
+
+            if ($order !== null) {
+                $this->audit->paymentFailed($order, $locked, $reason);
+            }
+        });
+    }
+
+    private function applyProviderStatus(
+        Payment $payment,
+        ProviderPaymentStatus $status,
+        ?ProviderEvent $event = null,
+    ): Payment {
+        return $this->applyStatus($payment, $status->status, $status, $event);
+    }
+
+    private function applyStatus(
+        Payment $payment,
+        PaymentStatus $status,
+        ?ProviderPaymentStatus $source = null,
+        ?ProviderEvent $event = null,
+    ): Payment {
+        return DB::transaction(function () use ($payment, $status, $source, $event): Payment {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
+
+            if ($locked === null) {
+                throw new PaymentRejected('PAYMENT_NOT_FOUND', 'Paiement introuvable.', 404);
+            }
+
+            $order = Order::whereKey($locked->order_id)->lockForUpdate()->first();
+
+            if ($order === null) {
+                throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+            }
+
+            $current = PaymentStatus::from((string) $locked->status);
+
+            // Un succès ne se dégrade jamais en échec, même si un webhook
+            // tardif ou un rafraîchissement arrive après coup.
+            if ($current->isSuccessful() && ! $status->isSuccessful() && $status !== PaymentStatus::Refunded) {
+                return $locked;
+            }
+
+            // Un paiement remboursé ne redevient jamais approuvé, et un
+            // événement `created` tardif ne ressuscite pas une tentative
+            // terminale.
+            if ($current === PaymentStatus::Refunded && $status !== PaymentStatus::Refunded) {
+                return $locked;
+            }
+
+            if ($current->isTerminal() && $status === PaymentStatus::Pending) {
+                return $locked;
+            }
+
+            if ($current === $status && $current !== PaymentStatus::Pending) {
+                // Réparation idempotente : un paiement déjà approuvé dont la
+                // commande n'a pas encore été créditée (crash entre les deux
+                // écritures) est réconcilié au rejeu.
+                if ($current === PaymentStatus::Approved
+                    && ($order->paid_at === null || ! $order->isPaymentSuccessful())) {
+                    $this->applyApproved($locked, $order);
+                }
+
+                return $locked->fresh();
+            }
+
+            if ($status === PaymentStatus::Approved) {
+                // Un webhook approuvé peut arriver sur une ancienne tentative
+                // alors qu'une nouvelle est déjà en cours. Une seule ligne
+                // active est permise : on annule les tentatives pending, sauf
+                // si une autre tentative est déjà approuvée (la commande est
+                // alors déjà créditée et l'ancienne notification est ignorée).
+                $otherApproved = Payment::query()
+                    ->where('order_id', $order->id)
+                    ->whereKeyNot($locked->id)
+                    ->where('status', PaymentStatus::Approved->value)
+                    ->exists();
+
+                if ($otherApproved) {
+                    return $locked;
+                }
+
+                Payment::query()
+                    ->where('order_id', $order->id)
+                    ->whereKeyNot($locked->id)
+                    ->where('status', PaymentStatus::Pending->value)
+                    ->update([
+                        'status' => PaymentStatus::Cancelled->value,
+                        'failed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $attributes = ['status' => $status->value];
+
+            if ($status === PaymentStatus::Approved) {
+                if ($locked->paid_at === null) {
+                    $attributes['paid_at'] = $source?->paidAt ?? now();
+                }
+
+                $attributes['failed_at'] = null;
+            }
+
+            if (in_array($status, [
+                PaymentStatus::Declined,
+                PaymentStatus::Cancelled,
+                PaymentStatus::Expired,
+            ], true) && $locked->failed_at === null) {
+                $attributes['failed_at'] = now();
+            }
+
+            if ($status === PaymentStatus::Refunded) {
+                $attributes['refunded_at'] = now();
+            }
+
+            if ($source?->providerReference !== null && $locked->provider_reference === null) {
+                $attributes['provider_reference'] = $source->providerReference;
+            }
+
+            if ($locked->provider_reference === null && $event?->providerReference !== null) {
+                $attributes['provider_reference'] = $event->providerReference;
+            }
+
+            $locked->forceFill($attributes)->save();
+
+            if ($status === PaymentStatus::Approved) {
+                $this->applyApproved($locked, $order);
+            } elseif ($status === PaymentStatus::Refunded) {
+                $order->forceFill([
+                    'payment_status' => PaymentStatus::Refunded->orderPaymentStatus(),
+                ])->save();
+            } elseif ($status->isTerminal() && ! $order->isPaymentSuccessful()) {
+                $order->forceFill([
+                    'payment_status' => $status->orderPaymentStatus(),
+                ])->save();
+            }
+
+            return $locked->fresh();
+        });
+    }
+
+    private function applyApproved(Payment $payment, Order $order): void
+    {
+        // `paid_at` date la commande que le restaurant peut traiter. Un
+        // paiement reçu après annulation ne la rouvre jamais : les fonds sont
+        // tracés sur le paiement et le remboursement est signalé plus bas.
+        if ($order->paid_at === null && (string) $order->status !== 'cancelled') {
+            $order->paid_at = $payment->paid_at ?? now();
+        }
+
+        $order->payment_status = PaymentStatus::Approved->orderPaymentStatus();
+        $order->save();
+
+        // Paiement reçu après annulation : la commande reste annulée, aucune
+        // préparation ne doit démarrer, et un remboursement est à traiter.
+        if ((string) $order->status === 'cancelled') {
+            $this->flagRefundRequired($payment, 'PAYMENT_CANCELLED_ORDER');
+        }
+    }
+
+    private function assertPayable(Order $order): void
+    {
+        if ((string) $order->payment_method !== 'mobile_money') {
+            throw new PaymentRejected(
+                'PAYMENT_METHOD_UNAVAILABLE',
+                'Cette commande se règle en espèces au retrait ou à la livraison.',
+                422,
+            );
+        }
+
+        if ($order->isPaymentSuccessful() || $order->paid_at !== null) {
+            throw new PaymentRejected(
+                'PAYMENT_ALREADY_SUCCEEDED',
+                'Cette commande est déjà payée.',
+                409,
+            );
+        }
+
+        if ((string) $order->status === 'cancelled') {
+            throw new PaymentRejected(
+                'PAYMENT_ORDER_CANCELLED',
+                'Cette commande est annulée.',
+                409,
+            );
+        }
+
+        if (in_array((string) $order->status, ['delivered'], true)) {
+            throw new PaymentRejected(
+                'PAYMENT_ORDER_NOT_PAYABLE',
+                'Cette commande ne peut plus être payée.',
+                409,
+            );
+        }
+
+        if ((int) $order->total <= 0 || (int) $order->total % 100 !== 0) {
+            // Le XOF n'a pas de sous-unité : un total en centimes doit être
+            // convertible en unités entières avant l'appel au prestataire.
+            throw new PaymentRejected(
+                'PAYMENT_INVALID_AMOUNT',
+                'Montant invalide.',
+                422,
+            );
+        }
+    }
+
+    private function isExpired(Payment $payment): bool
+    {
+        return $payment->expires_at !== null
+            && $payment->expires_at->lessThanOrEqualTo(now());
+    }
+
+    private function findPaymentForEvent(ProviderEvent $event): ?Payment
+    {
+        $query = Payment::query();
+
+        if ($event->merchantReference !== null) {
+            $payment = (clone $query)
+                ->where('merchant_reference', $event->merchantReference)
+                ->first();
+
+            if ($payment !== null) {
+                return $payment;
+            }
+        }
+
+        if ($event->providerReference !== null) {
+            return (clone $query)
+                ->where('provider', $this->provider->name())
+                ->where('provider_reference', $event->providerReference)
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Réserve l'identifiant d'événement avant le traitement. Une ligne déjà
+     * terminée renvoie null (rejeu acquitté) ; une ligne non traitée est
+     * reprise pour couvrir un crash entre réception et application.
+     */
+    private function claimEvent(ProviderEvent $event, ?Payment $payment): ?PaymentEvent
+    {
+        $existing = PaymentEvent::query()
+            ->where('provider', $this->provider->name())
+            ->where('provider_event_id', $event->eventId)
+            ->first();
+
+        if ($existing !== null) {
+            return $this->claimExistingEvent($existing);
+        }
+
+        try {
+            return PaymentEvent::create([
+                'payment_id' => $payment?->id,
+                'provider' => $this->provider->name(),
+                'provider_event_id' => $event->eventId,
+                'event_type' => $event->type,
+                'provider_reference' => $event->providerReference,
+                'merchant_reference' => $event->merchantReference,
+                'status' => $event->status->value,
+                'amount' => $event->amount,
+                'currency' => $event->currency,
+                'payload' => $event->payload,
+            ]);
+        } catch (QueryException $exception) {
+            if (! $this->isEventCollision($exception)) {
+                throw $exception;
+            }
+
+            $existing = PaymentEvent::query()
+                ->where('provider', $this->provider->name())
+                ->where('provider_event_id', $event->eventId)
+                ->first();
+
+            return $existing === null ? null : $this->claimExistingEvent($existing);
+        }
+    }
+
+    private function claimExistingEvent(PaymentEvent $event): ?PaymentEvent
+    {
+        if ($event->processed_at !== null) {
+            return null;
+        }
+
+        // Un paiement inconnu peut apparaître après une course avec
+        // l'initiation : ce rejet est réessayable. Un montant incohérent reste
+        // définitif.
+        if ($event->rejection_reason !== null
+            && $event->rejection_reason !== 'PAYMENT_UNKNOWN_PAYMENT') {
+            return null;
+        }
+
+        return $event;
+    }
+
+    private function providerCurrencyMatches(?string $providerCurrencyId, Payment $payment): bool
+    {
+        if ($providerCurrencyId === null || $providerCurrencyId === '') {
+            return false;
+        }
+
+        $metadata = $payment->metadata ?? [];
+        $stored = $metadata['provider_currency_id'] ?? null;
+
+        // FedaPay renvoie parfois `currency_id` dans le webhook sans l'avoir
+        // répété à la création. La plateforme est mono-devise XOF : un
+        // identifiant présent suffit alors que l'ISO soit déjà connu ou non.
+        if ($stored === null || $stored === '') {
+            return true;
+        }
+
+        return (string) $stored === $providerCurrencyId;
+    }
+
+    private function statusMatchesPayment(ProviderPaymentStatus $status, Payment $payment): bool
+    {
+        if ($status->amount !== null && $status->amount !== (int) $payment->amount) {
+            return false;
+        }
+
+        if ($status->currency !== null
+            && strtoupper($status->currency) !== strtoupper((string) $payment->currency)) {
+            return false;
+        }
+
+        if ($status->providerCurrencyId !== null) {
+            $metadata = $payment->metadata ?? [];
+            $stored = $metadata['provider_currency_id'] ?? null;
+
+            if ($stored !== null
+                && $stored !== ''
+                && (string) $stored !== $status->providerCurrencyId) {
+                return false;
+            }
+        }
+
+        if ($status->merchantReference !== null
+            && $status->merchantReference !== ''
+            && $status->merchantReference !== (string) $payment->merchant_reference) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function eventMatchesPayment(ProviderEvent $event, Payment $payment): bool
+    {
+        // Un succès sans montant ne peut pas être comparé, et la devise doit
+        // être connue soit par son ISO, soit par l'identifiant de devise du
+        // prestataire enregistré à l'initiation. Sinon, refus plutôt qu'un
+        // crédit à l'aveugle.
+        if ($event->status === PaymentStatus::Approved) {
+            if ($event->amount === null) {
+                return false;
+            }
+
+            if ($event->currency === null && ! $this->providerCurrencyMatches($event->providerCurrencyId, $payment)) {
+                return false;
+            }
+        }
+
+        if ($event->merchantReference !== null
+            && $event->merchantReference !== ''
+            && $event->merchantReference !== (string) $payment->merchant_reference) {
+            return false;
+        }
+
+        if (! $this->statusMatchesPayment(new ProviderPaymentStatus(
+            providerReference: $event->providerReference ?? (string) $payment->provider_reference,
+            status: $event->status,
+            amount: $event->amount,
+            currency: $event->currency,
+            merchantReference: $event->merchantReference,
+        ), $payment)) {
+            return false;
+        }
+
+        $order = $payment->order;
+
+        if ($order === null) {
+            return false;
+        }
+
+        if ((int) $payment->amount !== (int) $order->total
+            || strtoupper((string) $payment->currency) !== strtoupper((string) $order->currency)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function merchantReference(): string
+    {
+        return 'PAY-'.now()->format('Ymd').'-'.strtoupper(Str::random(10));
+    }
+
+    private function isActiveAttemptCollision(QueryException $exception): bool
+    {
+        return ($exception->errorInfo[0] ?? null) === '23505'
+            && str_contains($exception->getMessage(), 'payments_one_active_per_order');
+    }
+
+    private function isReferenceCollision(QueryException $exception): bool
+    {
+        return ($exception->errorInfo[0] ?? null) === '23505'
+            && str_contains($exception->getMessage(), 'payments_merchant_reference_unique');
+    }
+
+    private function isEventCollision(QueryException $exception): bool
+    {
+        return ($exception->errorInfo[0] ?? null) === '23505'
+            && str_contains($exception->getMessage(), 'payment_events_provider_provider_event_id_unique');
+    }
+}

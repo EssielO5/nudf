@@ -47,8 +47,15 @@ enum AuditEventType: string
     // valeur personnelle n'entre dans le payload.
     case AdminOrderViewed = 'admin_order_viewed';
     case AdminOrderPersonalDataRevealed = 'admin_order_personal_data_revealed';
+    // Paiement en ligne (ticket #82, ADR-032) : l'initiation, l'échec, le
+    // remboursement à faire et le webhook reçu sont distincts du succès et du
+    // remboursement déjà exposés. Aucune PII, aucun payload brut.
+    case PaymentInitiated = 'payment_initiated';
     case PaymentSucceeded = 'payment_succeeded';
+    case PaymentFailed = 'payment_failed';
     case PaymentRefunded = 'payment_refunded';
+    case PaymentRefundRequired = 'payment_refund_required';
+    case PaymentWebhookReceived = 'payment_webhook_received';
     case PaymentStatusChanged = 'payment_status_changed';
     // Réservé au lot abonnement : le hook sera branché avec le modèle.
     case SubscriptionChanged = 'subscription_changed';

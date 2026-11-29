@@ -21,13 +21,28 @@ final class AcceptanceWindow
         return max(1, (int) config('orders.acceptance_timeout_minutes', 10));
     }
 
+    /**
+     * Une commande en ligne ne commence à vieillir qu'après le paiement : le
+     * restaurant ne la voit pas avant, et le client ne doit pas perdre son
+     * délai d'acceptation pendant qu'il règle (ADR-032 §4).
+     */
     public static function isExpired(Order $order, ?DateTimeInterface $now = null): bool
     {
-        if ($order->created_at === null) {
-            return false;
+        if ((string) $order->payment_method === 'mobile_money') {
+            if ($order->paid_at === null) {
+                return false;
+            }
+
+            $start = $order->paid_at;
+        } else {
+            if ($order->created_at === null) {
+                return false;
+            }
+
+            $start = $order->created_at;
         }
 
-        $deadline = $order->created_at->copy()->addMinutes(self::minutes());
+        $deadline = $start->copy()->addMinutes(self::minutes());
 
         return $deadline->lessThanOrEqualTo($now ?? now());
     }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { OrderStatusSchema } from "@nudf/shared-types";
-import { ORDER_PROGRESS_STEPS, orderProgressFor } from "@/lib/order-status";
+import {
+  ORDER_PROGRESS_STEPS,
+  isOrderPaid,
+  orderProgressFor,
+} from "@/lib/order-status";
 
 /**
  * Progression d'une commande affichée au client (ticket #76).
@@ -68,5 +72,19 @@ describe("orderProgressFor", () => {
 
     expect(progress.cancelled).toBe(true);
     expect(progress.steps.every((step) => step.state === "upcoming")).toBe(true);
+  });
+});
+
+describe("isOrderPaid", () => {
+  it("reconnaît paid_at et les statuts de succès historiques", () => {
+    expect(
+      isOrderPaid({ paid_at: "2026-11-29T10:00:00Z", payment_status: "pending" }),
+    ).toBe(true);
+    expect(isOrderPaid({ paid_at: null, payment_status: "captured" })).toBe(
+      true,
+    );
+    expect(isOrderPaid({ paid_at: null, payment_status: "pending" })).toBe(
+      false,
+    );
   });
 });

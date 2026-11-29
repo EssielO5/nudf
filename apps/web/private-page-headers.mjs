@@ -17,6 +17,7 @@ export const PRIVATE_PAGE_SOURCES = [
   "/:locale(fr|en)/compte/:path*",
   "/:locale(fr|en)/panier/commande",
   "/:locale(fr|en)/commandes/:path*",
+  "/:locale(fr|en)/paiement/:path*",
   "/:locale(fr|en)/admin/:path*",
 ];
 

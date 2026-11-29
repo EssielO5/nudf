@@ -107,12 +107,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // ─────────────────────────────────────────────────────────────
         $middleware->validateCsrfTokens(except: [
             // FedaPay webhook - appelé serveur-à-serveur, pas de cookie
-            // (la signature est vérifiée en amont, cf. ADR-007b).
-            'api/v1/payment/webhook',
+            // (la signature est vérifiée en amont, cf. ADR-007b et ADR-032).
+            'api/v1/webhooks/fedapay',
             // Routes publiques d'écriture sans session : elles sont
-            // stateless depuis #52. Les exceptions restent une ceinture de
+            // stateless depuis #52. Les URLs de paiement sont signées et
+            // temporaires (ADR-032). Les exceptions restent une ceinture de
             // sécurité si un middleware stateful était réappliqué par erreur ;
             // le lien magique reste protégé par signature + expiration.
+            'api/v1/payments/*',
             'api/v1/restaurants/*/click',
             'api/v1/r/*',
         ]);
@@ -201,6 +203,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($request->is('api/v1/auth/email/verify/*')) {
                     $code = 'AUTH_EMAIL_VERIFICATION_INVALID';
                     $message = 'Lien de vérification invalide ou expiré.';
+                } elseif ($request->is('api/v1/payments/*')) {
+                    $code = 'PAYMENT_LINK_INVALID';
+                    $message = 'Lien de paiement invalide ou expiré.';
                 } else {
                     $code = 'AUTH_MAGIC_LINK_INVALID';
                     $message = 'Lien invalide ou expiré.';

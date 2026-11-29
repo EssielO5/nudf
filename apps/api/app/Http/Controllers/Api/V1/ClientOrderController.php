@@ -46,7 +46,7 @@ final class ClientOrderController extends Controller
 
         $orders = Order::query()
             ->where('client_id', $user->getKey())
-            ->with(['restaurant', 'items', 'statusEvents'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($request->integer('per_page', ClientOrderIndexRequest::DEFAULT_PER_PAGE))
@@ -127,7 +127,7 @@ final class ClientOrderController extends Controller
         $order = Order::query()
             ->where('client_id', $user->getKey())
             ->where('reference', Str::upper(trim($reference)))
-            ->with(['restaurant', 'items', 'statusEvents'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
             ->first();
 
         if ($order === null) {

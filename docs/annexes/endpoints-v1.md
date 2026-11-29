@@ -140,26 +140,36 @@ absent ou email vide), aucun email n'est envoyé et la commande continue.
 ## 2 bis. Commandes invitées (implémenté #72, cycle #73, ADR-028)
 
 Routes publiques stateless, sans session ni cookie, corps JSON obligatoire.
-Aucun compte n'est nécessaire. Le paiement en ligne n'est pas encore ouvert :
-seul `payment_method = cash` est accepté et le message
-`PAYMENT_METHOD_UNAVAILABLE` renvoie au règlement à la remise ou à la
-livraison.
+Aucun compte n'est nécessaire. Le checkout propose `cash` et `mobile_money`.
+Une commande en ligne reste `pending` avec `payment_status = pending` et
+n'entre chez le restaurant qu'après un paiement réussi (ADR-032). Un moyen
+inconnu répond `422 PAYMENT_METHOD_UNAVAILABLE`.
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| POST | `/api/v1/orders` | 🌐 | `{ restaurant_id, fulfillment_type: pickup\|restaurant_delivery, customer_name, customer_phone, delivery_address?, delivery_notes?, payment_method: cash, idempotency_key, items: [{ dish_id, quantity, unit_price? }] }` | `{ order }` (201 création, 200 rejeu de la même clé) ; `unit_price` est un prix attendu, jamais utilisé pour le calcul ; 404 `RESTAURANT_NOT_FOUND`, 403 `RESTAURANT_INACTIVE` ou `RESTAURANT_UNVERIFIED`, 404 `DISH_NOT_FOUND`, 422 `ORDER_RESTAURANT_MISMATCH`, 409 `DISH_UNAVAILABLE`, 409 `ORDER_DISH_PRICE_CHANGED`, 409 `ORDER_IDEMPOTENCY_CONFLICT`, 422 `PAYMENT_METHOD_UNAVAILABLE`, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/orders` | 🌐 | `{ restaurant_id, fulfillment_type: pickup\|restaurant_delivery, customer_name, customer_phone, delivery_address?, delivery_notes?, payment_method: cash\|mobile_money, idempotency_key, items: [{ dish_id, quantity, unit_price? }] }` | `{ order }` (201 création, 200 rejeu de la même clé) ; `unit_price` est un prix attendu, jamais utilisé pour le calcul ; 404 `RESTAURANT_NOT_FOUND`, 403 `RESTAURANT_INACTIVE` ou `RESTAURANT_UNVERIFIED`, 404 `DISH_NOT_FOUND`, 422 `ORDER_RESTAURANT_MISMATCH`, 409 `DISH_UNAVAILABLE`, 409 `ORDER_DISH_PRICE_CHANGED`, 409 `ORDER_IDEMPOTENCY_CONFLICT`, 422 `PAYMENT_METHOD_UNAVAILABLE`, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 | POST | `/api/v1/orders/track` | 🌐 | `{ reference, phone }` | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une référence inconnue ou un téléphone différent, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 | POST | `/api/v1/orders/cancel` | 🌐 | `{ reference, phone, reason? }` (`reason` de 3 à 500 caractères) | `{ order }` ; annulation autorisée uniquement avant acceptation ; 404 `ORDER_NOT_FOUND` si le couple ne correspond pas, 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
 
 `order` expose `reference`, `status`, `fulfillment_type`, `payment_method`,
-`payment_status`, `is_guest`, `customer_name`, `customer_phone` masqué,
-`delivery_address`, `delivery_notes`, `cancellation_reason`, `subtotal`,
-`delivery_fee`, `total`, `currency` (`XOF`), `restaurant` (`id`, `name`,
-`slug`, `phone`, `address`, `city`, `delivery_fee`), `items` (`dish_id`,
-`dish_name`, `quantity`, `unit_price`, `total_price`), `timeline` et
-`created_at`. Il ne porte aucun identifiant interne, aucune clé d'idempotence et
-aucun téléphone en clair. `customer_name` et `customer_phone` deviennent nuls
-après l'anonymisation au-delà de la rétention (ADR-028).
+`payment_status`, `paid_at`, `payment`, `payment_start_url`, `is_guest`,
+`customer_name`, `customer_phone` masqué, `delivery_address`,
+`delivery_notes`, `cancellation_reason`, `subtotal`, `delivery_fee`, `total`,
+`currency` (`XOF`), `restaurant` (`id`, `name`, `slug`, `phone`, `address`,
+`city`, `delivery_fee`), `items` (`dish_id`, `dish_name`, `quantity`,
+`unit_price`, `total_price`), `timeline` et `created_at`. Il ne porte aucun
+identifiant interne, aucune clé d'idempotence et aucun téléphone en clair.
+`customer_name` et `customer_phone` deviennent nuls après l'anonymisation
+au-delà de la rétention (ADR-028).
+
+`payment` est nul hors paiement en ligne et, sinon, résume la dernière
+tentative sans donnée sensible : `reference` marchande, `status` (voir
+ADR-032), `amount`, `currency`, `expires_at`, `paid_at` et
+`refund_required`. `payment_status` reste la valeur historique de la commande
+(`pending`, `captured`, `failed`, `refunded`). `payment_start_url` est une URL
+signée et temporaire, présente uniquement pour une commande en ligne non
+payée : `POST` dessus démarre ou reprend le paiement sans renvoyer le
+téléphone.
 
 `timeline` liste les transitions dans l'ordre, sous la forme
 `{ status, action, at }`. `action` distingue `created`, `accepted`,
@@ -190,6 +200,31 @@ avec 10 caractères aléatoires environ 51 bits pour freiner l'énumération. Le
 suivi public ne renvoie que les commandes invitées (`client_id` nul) : une
 commande liée à un compte répond le même `404 ORDER_NOT_FOUND` et passe par
 l'historique du compte.
+
+---
+
+## 2 ter. Paiement en ligne (implémenté #82, ADR-032)
+
+URLs signées et temporaires (`signed`), corps JSON non requis. La signature
+est la preuve d'accès : aucun téléphone ni identifiant interne ne voyage. Une
+signature absente ou modifiée répond `403 PAYMENT_LINK_INVALID`. Le provider
+`fake` est réservé au local et aux tests.
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/v1/payments/start/{order}` | 🔏 signé | - | `{ order, payment }` ; démarre ou reprend la tentative active. `payment` porte `reference`, `status`, `amount`, `currency`, `checkout_url`, `expires_at`, `paid_at`, `refund_required`, `status_url` et `retry_url` ; 404 `ORDER_NOT_FOUND`, 409 `PAYMENT_ALREADY_SUCCEEDED`, 409 `PAYMENT_ORDER_CANCELLED`, 409 `PAYMENT_ORDER_NOT_PAYABLE`, 422 `PAYMENT_METHOD_UNAVAILABLE` pour une commande cash, 502 `PAYMENT_INIT_FAILED`, 429 `RATE_LIMITED` |
+| GET | `/api/v1/payments/{payment}/status` | 🔏 signé | - | `{ order, payment }` ; relit le statut auprès du prestataire ; 404 `PAYMENT_NOT_FOUND`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/payments/{payment}/retry` | 🔏 signé | - | `{ order, payment }` ; reprend une tentative en attente ou en crée une nouvelle après échec, expiration ou annulation ; 409 `PAYMENT_ALREADY_SUCCEEDED`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/webhooks/fedapay` | 🌐 signature HMAC | payload brut FedaPay | `{ ok: true }` ; signature `X-FEDAPAY-SIGNATURE` et timestamp vérifiés (300 s), événement dédupliqué, montant et devise comparés au serveur, paiement et commande mis à jour ; 401 `PAYMENT_WEBHOOK_SIGNATURE_INVALID`, 400 `PAYMENT_WEBHOOK_PAYLOAD_INVALID`, 422 `PAYMENT_INVALID_AMOUNT`, 429 `RATE_LIMITED` ; un rejeu répond `200` sans retraitement |
+
+Le montant et la devise viennent de `orders.total` et `orders.currency`,
+jamais du client ni du webhook. Une commande en ligne n'est visible du
+restaurant qu'après `paid_at` : la liste et le détail du restaurant la
+renvoient en `404 ORDER_NOT_FOUND` avant paiement. Le retour navigateur
+(web `/{locale}/paiement/retour`) affiche le statut lu par
+`status_url` ; les paramètres `id` et `status` de FedaPay ne font pas
+autorité. La table `payment_events` conserve un payload expurgé, sans nom,
+téléphone, email, adresse ni donnée carte.
 
 ---
 
@@ -240,7 +275,7 @@ ne renvoient que les commandes du compte, par référence publique.
 | Méthode | Path | Auth | Corps / Query | Réponse |
 |---|---|---|---|---|
 | GET | `/api/v1/client/orders` | 🧑 | `?page=&per_page=` (1..50, défaut 20) | `{ data: [order], meta }` ; tri des plus récentes aux plus anciennes ; 422 `VALIDATION_FAILED` hors bornes |
-| POST | `/api/v1/client/orders` | 🧑 | même charge que `POST /api/v1/orders` (`restaurant_id`, `fulfillment_type`, `customer_name`, `customer_phone`, `delivery_address?`, `delivery_notes?`, `payment_method: cash`, `idempotency_key`, `items`) | `{ order }` (201 création, 200 rejeu de la même clé) ; `client_id` posé par le serveur ; mêmes erreurs qu'ADR-028 ; 409 `ORDER_IDEMPOTENCY_CONFLICT` si la clé appartient à un autre compte ou à une commande invitée |
+| POST | `/api/v1/client/orders` | 🧑 | même charge que `POST /api/v1/orders` (`restaurant_id`, `fulfillment_type`, `customer_name`, `customer_phone`, `delivery_address?`, `delivery_notes?`, `payment_method: cash\|mobile_money`, `idempotency_key`, `items`) | `{ order }` (201 création, 200 rejeu de la même clé) ; `client_id` posé par le serveur ; mêmes erreurs qu'ADR-028 ; 409 `ORDER_IDEMPOTENCY_CONFLICT` si la clé appartient à un autre compte ou à une commande invitée |
 | GET | `/api/v1/client/orders/{reference}` | 🧑 | - | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une commande d'un autre client, une commande invitée ou une référence inconnue |
 | POST | `/api/v1/client/orders/{reference}/cancel` | 🧑 | `{ reason? }` (3 à 500 caractères) | `{ order }` ; autorisé avant acceptation ; 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 404 `ORDER_NOT_FOUND` hors compte |
 
@@ -603,11 +638,10 @@ lecture suivante remasque tout : la révélation n'est jamais persistée.
 
 ## 7. Payment (FedaPay)
 
-| Méthode | Path | Auth | Corps | Réponse |
-|---|---|---|---|---|
-| POST | `/api/v1/payment/init` | 👤 | `{ order_id, gateway: fedapay }` | `{ transaction_id, payment_url, expires_at }` |
-| GET  | `/api/v1/payment/{id}/status` | 👤 | - | `{ status: pending\|authorized\|captured\|failed, payment }` |
-| POST | `/api/v1/payment/webhook/fedapay` | 🔓 (signature HMAC) | payload FedaPay | `{ ok: true }` ; vérifie signature, met à jour `orders.payment_status` |
+Le contrat du lot 5 remplace l'ébauche `payment/init` : voir
+[2 ter. Paiement en ligne](#2-ter-paiement-en-ligne-implémenté-82-adr-032).
+Les routes `/api/v1/payment/init`, `/api/v1/payment/{id}/status` et
+`/api/v1/payment/webhook/fedapay` ne sont pas livrées.
 
 ---
 

@@ -7,7 +7,10 @@ import { useTranslations } from "next-intl";
 import type { Order } from "@nudf/shared-types";
 import { OrderLookup } from "@/components/orders/order-lookup";
 import { OrderSummary } from "@/components/orders/order-summary";
+import { PaymentPendingPanel } from "@/components/orders/payment-pending";
 import { recallOrder } from "@/lib/order-client";
+import { isOrderPaid } from "@/lib/order-status";
+import { recallPaymentContext } from "@/lib/payment-client";
 
 /**
  * Confirmation de commande (ticket #72).
@@ -19,16 +22,27 @@ import { recallOrder } from "@/lib/order-client";
 export function ConfirmationScreen({
   locale,
   reference,
+  paymentUnavailable = false,
 }: {
   locale: string;
   reference: string;
+  paymentUnavailable?: boolean;
 }): React.JSX.Element {
   const t = useTranslations("Order");
   const [order, setOrder] = useState<Order | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setOrder(recallOrder(reference));
+    const paymentContext = recallPaymentContext();
+
+    // Le contexte de paiement est plus récent que la commande mémorisée à la
+    // création : après un retour FedaPay, il porte le statut payé.
+    setOrder(
+      paymentContext !== null &&
+        paymentContext.order.reference === reference
+        ? paymentContext.order
+        : recallOrder(reference),
+    );
     setLoaded(true);
   }, [reference]);
 
@@ -68,6 +82,13 @@ export function ConfirmationScreen({
     );
   }
 
+  const paymentSucceeded = isOrderPaid(order);
+  const onlinePending =
+    order.payment_method === "mobile_money" &&
+    !paymentSucceeded &&
+    order.status !== "cancelled";
+  const refundRequired = order.payment?.refund_required === true;
+
   return (
     <main className="container py-10">
       <div className="flex items-start gap-3">
@@ -94,6 +115,30 @@ export function ConfirmationScreen({
       >
         <OrderSummary order={order} locale={locale} />
       </div>
+
+      {onlinePending ? (
+        <div className="motion-step mt-6 max-w-3xl">
+          <PaymentPendingPanel order={order} notice={paymentUnavailable} />
+        </div>
+      ) : null}
+
+      {paymentSucceeded && order.payment_method === "mobile_money" ? (
+        <p
+          data-testid="payment-succeeded"
+          className="mt-6 max-w-3xl border border-primary/40 bg-primary/5 p-4 text-sm font-semibold"
+        >
+          {t("payment_succeeded_notice")}
+        </p>
+      ) : null}
+
+      {refundRequired ? (
+        <p
+          data-testid="payment-refund-required"
+          className="mt-6 max-w-3xl border border-accent bg-accent/10 p-4 text-sm"
+        >
+          {t("payment_refund_notice")}
+        </p>
+      ) : null}
 
       <div className="mt-8 flex flex-wrap gap-4">
         {order.is_guest ? (

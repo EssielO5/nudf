@@ -8,6 +8,7 @@ import type { Order, OrderStatus } from "@nudf/shared-types";
 import { OrderStatusRail } from "@/components/orders/order-status-rail";
 import { copyText } from "@/lib/clipboard";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
+import { isOrderPaid } from "@/lib/order-status";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -42,6 +43,9 @@ export function OrderSummary({
     order.fulfillment_type === "pickup"
       ? t("fulfillment_pickup")
       : t("fulfillment_delivery");
+  const onlinePayment = order.payment_method === "mobile_money";
+  const paymentSucceeded = isOrderPaid(order);
+  const refundRequired = order.payment?.refund_required === true;
 
   useEffect(() => {
     if (copyState === "idle") {
@@ -183,7 +187,14 @@ export function OrderSummary({
           </div>
           <div className="min-w-0">
             <dt className="text-muted-foreground">{t("payment")}</dt>
-            <dd className="font-medium">{t("payment_cash")}</dd>
+            <dd className="font-medium">
+              {onlinePayment ? t("payment_mobile_money") : t("payment_cash")}
+              {onlinePayment && order.payment !== null ? (
+                <span className="ml-1 text-muted-foreground">
+                  ({t(`payment_state_${order.payment.status}`)})
+                </span>
+              ) : null}
+            </dd>
           </div>
         </dl>
       </section>
@@ -289,7 +300,15 @@ export function OrderSummary({
       <section className="border border-primary/40 bg-primary/5 p-4 text-sm">
         <p className="flex items-start gap-2">
           <BadgeCheck size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <span>{t("cash_reminder")}</span>
+          <span>
+            {onlinePayment
+              ? refundRequired
+                ? t("payment_refund_notice")
+                : paymentSucceeded
+                  ? t("payment_paid_reminder")
+                  : t("payment_pending_reminder")
+              : t("cash_reminder")}
+          </span>
         </p>
         {order.restaurant.phone === null ? null : (
           <p className="mt-2 flex items-center gap-2 text-muted-foreground">

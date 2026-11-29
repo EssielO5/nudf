@@ -6,10 +6,12 @@ import type { Order } from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { OrderSummary } from "@/components/orders/order-summary";
+import { PaymentPendingPanel } from "@/components/orders/payment-pending";
 import { ApiClientError } from "@/lib/api-error";
 import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyClientOrder } from "@/lib/client-account-server";
+import { isOrderPaid } from "@/lib/order-status";
 import { ClientCancelOrder } from "./client-cancel-order";
 
 interface ClientOrderPageProps {
@@ -80,6 +82,11 @@ export default async function ClientOrderPage({
         </Link>
 
         <OrderSummary order={order} locale={locale} />
+        {order.payment_method === "mobile_money" &&
+        !isOrderPaid(order) &&
+        order.status !== "cancelled" ? (
+          <PaymentPendingPanel order={order} />
+        ) : null}
         <ClientCancelOrder order={order} />
       </div>
     </AuthShell>
