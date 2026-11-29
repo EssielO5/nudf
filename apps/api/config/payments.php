@@ -56,6 +56,20 @@ return [
             .'/'.env('FRONTEND_LOCALE', 'fr').'/paiement/retour',
     ),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sandbox en production
+    |--------------------------------------------------------------------------
+    |
+    | La production refuse FEDAPAY_ENV=sandbox par défaut. Une démonstration
+    | explicitement assumée doit poser PAYMENTS_ALLOW_SANDBOX=true, et le boot
+    | journalise un avertissement. Ne jamais activer pour encaisser de vrais
+    | fonds.
+    |
+    */
+
+    'allow_sandbox' => (bool) env('PAYMENTS_ALLOW_SANDBOX', false),
+
     'fedapay' => [
         'secret_key' => env('FEDAPAY_SECRET_KEY'),
         'public_key' => env('FEDAPAY_PUBLIC_KEY'),

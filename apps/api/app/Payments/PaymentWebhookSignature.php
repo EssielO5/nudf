@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Payments;
 
-use FedaPay\Error\SignatureVerification;
 use FedaPay\WebhookSignature;
 
 /**
@@ -29,14 +28,26 @@ final class PaymentWebhookSignature
             throw self::invalid();
         }
 
+        // FedaPay envoie `t=<timestamp>,s=<hmac>` et le SDK officiel indexe
+        // `s` sans vérifier sa forme. Un en-tête tronqué (`t=123,s`) produit
+        // un warning puis un TypeError : on valide la forme avant l'appel.
+        $header = trim($signature);
+
+        if (! preg_match('/(?:^|,)t=\d+(?:,|$)/', $header)
+            || ! preg_match('/(?:^|,)s=[0-9a-fA-F]{64}(?:,|$)/', $header)) {
+            throw self::invalid();
+        }
+
         try {
             WebhookSignature::verifyHeader(
                 $payload,
                 $signature,
                 $secret,
-                max(0, $toleranceSeconds),
+                max(1, $toleranceSeconds),
             );
-        } catch (SignatureVerification|\UnexpectedValueException) {
+        } catch (\Throwable) {
+            // Toute anomalie du SDK (signature, en-tête malformé, TypeError
+            // sur un champ absent) reste un refus de signature, jamais un 500.
             throw self::invalid();
         }
 

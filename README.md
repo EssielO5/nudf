@@ -84,11 +84,16 @@ Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart lo
 Paiement en ligne (ADR-032) : renseigner `FEDAPAY_SECRET_KEY`,
 `FEDAPAY_WEBHOOK_SECRET` et `FEDAPAY_ENV=sandbox` dans `apps/api/.env` pour
 le parcours FedaPay sandbox. Sans clés, `PAYMENT_PROVIDER=fake` permet le
-checkout Mobile Money et les tests e2e sans réseau ; il est refusé en
-production. Smoke sandbox, quand les clés sont fournies : créer une commande
-Mobile Money, payer avec un numéro de test FedaPay, vérifier que la page de
-retour affiche « Payé », que le restaurant ne voit la commande qu'après, et
-qu'un `payment_events` traité existe avec le payload expurgé.
+checkout Mobile Money et les tests e2e sans réseau, uniquement en local et en
+test : staging et production refusent le faux provider. En staging et en
+production, les deux secrets FedaPay sont obligatoires et
+`PAYMENTS_RETURN_URL` doit être HTTPS. `FEDAPAY_ENV=live` est attendu en
+production ; un sandbox de démonstration exige `PAYMENTS_ALLOW_SANDBOX=true`
+et le boot journalise un avertissement. Smoke sandbox, quand les clés sont
+fournies : créer une commande Mobile Money, payer avec un numéro de test
+FedaPay, vérifier que la page de retour affiche « Payé », que le restaurant ne
+voit la commande qu'après, et qu'un `payment_events` traité existe avec le
+payload expurgé.
 
 ## Jeu de démonstration
 

@@ -53,6 +53,41 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   et les paiements en ligne expirés, sans faire vieillir une commande non
   payée depuis sa création.
 
+## [Non publié] : Revue sécurité #82
+
+### Corrigé
+- Double débit : `start` et `retry` relisent le prestataire avant de remplacer
+  une tentative expirée ; une charge approuvée qui ne peut pas être créditée
+  (seconde tentative déjà approuvée) est marquée `refund_required_at` et
+  auditée, au lieu d'être ignorée.
+- Garde-fous de déploiement : `PAYMENT_PROVIDER=fake` est refusé en staging et
+  en production, `FEDAPAY_SECRET_KEY` et `FEDAPAY_WEBHOOK_SECRET` sont
+  obligatoires, un sandbox en production exige `PAYMENTS_ALLOW_SANDBOX=true`,
+  et `PAYMENTS_RETURN_URL` doit être HTTPS. Un `PAYMENT_PROVIDER` inconnu
+  refuse le boot.
+- Signature de webhook malformée : le SDK ne peut plus provoquer un 500, le
+  refus reste `401 PAYMENT_WEBHOOK_SIGNATURE_INVALID` ; la tolérance de
+  timestamp ne peut plus être désactivée par une valeur 0.
+- Audit : les webhooks ignorés sont tracés `ignored`, les charges non capturées
+  `refund_required`, et un échec tardif ne produit plus un faux
+  `payment_failed`.
+- Statut relu : un `approved` sans montant ni devise est refusé, comme pour le
+  webhook.
+- Expiration : une commande `mobile_money` sans tentative de paiement est
+  annulée après la fenêtre de checkout, avec le motif de paiement.
+- Probes : `payment-link-probe` borne les URLs signées invalides avant
+  `signed` ; les signatures invalides sont journalisées sans payload ni PII.
+
+### Ajouté
+- Tests négatifs : double débit, signature malformée, payload invalide,
+  paiement inconnu, 404 paiement, URL expirée, 429 statut et webhook,
+  append-only DELETE/TRUNCATE, garde-fous de déploiement et expiration sans
+  tentative.
+- Limiteur `payment-link-probe` et variable `PAYMENTS_ALLOW_SANDBOX`.
+- Ticket #86 pour les suites : minimisation de la réponse de statut, smoke
+  FedaPay sandbox réel, réconciliation #83, back-office #84 et isolation de la
+  base de test.
+
 ## [Non publié] : Revue sécurité #74
 
 ### Corrigé

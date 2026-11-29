@@ -143,7 +143,9 @@ Routes publiques stateless, sans session ni cookie, corps JSON obligatoire.
 Aucun compte n'est nécessaire. Le checkout propose `cash` et `mobile_money`.
 Une commande en ligne reste `pending` avec `payment_status = pending` et
 n'entre chez le restaurant qu'après un paiement réussi (ADR-032). Un moyen
-inconnu répond `422 PAYMENT_METHOD_UNAVAILABLE`.
+inconnu répond `422 PAYMENT_METHOD_UNAVAILABLE`. Une commande en ligne sans
+tentative de paiement est annulée après la fenêtre de checkout
+(`PAYMENTS_CHECKOUT_TTL_MINUTES`), avec le motif de paiement.
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|

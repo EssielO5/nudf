@@ -17,6 +17,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -204,6 +205,10 @@ return Application::configure(basePath: dirname(__DIR__))
                     $code = 'AUTH_EMAIL_VERIFICATION_INVALID';
                     $message = 'Lien de vérification invalide ou expiré.';
                 } elseif ($request->is('api/v1/payments/*')) {
+                    Log::warning('payments.link_signature_invalid', [
+                        'request_id' => $request->attributes->get(AssignRequestId::ATTRIBUTE),
+                        'route' => $request->route()?->getName(),
+                    ]);
                     $code = 'PAYMENT_LINK_INVALID';
                     $message = 'Lien de paiement invalide ou expiré.';
                 } else {

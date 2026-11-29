@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Concerns\AbortsWithErrorCode;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\PaymentResource;
 use App\Models\Order;
@@ -15,6 +16,7 @@ use App\Payments\PaymentRejected;
 use App\Payments\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -76,6 +78,15 @@ final class PaymentController extends Controller
 
             $this->payments->handleWebhook($event);
         } catch (PaymentRejected $rejection) {
+            if ($rejection->errorCode === 'PAYMENT_WEBHOOK_SIGNATURE_INVALID') {
+                // Trace bornée, sans payload ni en-tête : la valeur de la
+                // signature et le contenu FedaPay ne doivent pas entrer au
+                // journal. Le request_id corrèle avec les logs du proxy.
+                Log::warning('payments.webhook_signature_invalid', [
+                    'request_id' => $request->attributes->get(AssignRequestId::ATTRIBUTE),
+                ]);
+            }
+
             $this->abortWithErrorCode(
                 $rejection->errorCode,
                 $rejection->getMessage(),
@@ -133,6 +144,8 @@ final class PaymentController extends Controller
 
         $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
 
+        // TODO(#86): minimiser la réponse de statut (PII) et le TTL glissant
+        // des URLs signées, cf. revue sécurité #82.
         return response()->json([
             'order' => new OrderResource($fresh),
             'payment' => new PaymentResource($payment),

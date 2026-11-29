@@ -18,6 +18,7 @@ use App\RateLimiting\SsrServiceKey;
 use App\Support\DeploymentGuards;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -32,7 +33,9 @@ class AppServiceProvider extends ServiceProvider
         // Le provider est résolu à l'usage, pas au boot : les tests peuvent
         // basculer sur le faux provider après le démarrage de l'application.
         $this->app->singleton(PaymentProvider::class, function (): PaymentProvider {
-            return config('payments.provider') === 'fake'
+            $provider = strtolower(trim((string) config('payments.provider')));
+
+            return $provider === 'fake'
                 ? new FakePaymentProvider
                 : new FedapayPaymentProvider;
         });
@@ -102,21 +105,24 @@ class AppServiceProvider extends ServiceProvider
             is_string($frontendUrl) ? $frontendUrl : null,
         );
 
-        // ADR-032 : aucun démarrage de production avec le faux provider, ni
-        // avec FedaPay sans clé secrète. Une valeur vide produirait des
-        // paiements en échec silencieux au lieu d'un refus net au déploiement.
-        if ($environment === 'production' && config('payments.provider') === 'fake') {
-            throw new \RuntimeException(
-                'PAYMENT_PROVIDER=fake est interdit en production.',
-            );
-        }
+        // ADR-032 et revue sécurité #82 : le faux provider et les secrets
+        // FedaPay incomplets sont refusés hors local/testing. Un sandbox en
+        // production exige un opt-in explicite, et l'URL de retour doit être
+        // HTTPS. Un démarrage raté vaut mieux qu'un paiement perdu.
+        DeploymentGuards::assertPaymentConfiguration(
+            $environment,
+            (string) config('payments.provider'),
+            config('payments.fedapay.secret_key'),
+            config('payments.fedapay.webhook_secret'),
+            config('payments.fedapay.environment'),
+            (bool) config('payments.allow_sandbox', false),
+            config('payments.return_url'),
+        );
 
         if ($environment === 'production'
-            && config('payments.provider') === 'fedapay'
-            && trim((string) config('payments.fedapay.secret_key', '')) === '') {
-            throw new \RuntimeException(
-                'FEDAPAY_SECRET_KEY est obligatoire en production avec le provider FedaPay.',
-            );
+            && strtolower(trim((string) config('payments.fedapay.environment'))) === 'sandbox'
+            && (bool) config('payments.allow_sandbox', false)) {
+            Log::warning('payments.sandbox_in_production', []);
         }
     }
 
@@ -156,6 +162,8 @@ class AppServiceProvider extends ServiceProvider
      * - `order-track`      : 30 req/min/IP pour le suivi référence +
      *   téléphone (#72, ADR-028).
      * - `payment-initiate` : 10 req/min/IP pour démarrer un paiement signé.
+     * - `payment-link-probe` : 120 req/min/IP avant la vérification de
+     *   signature, pour borner les URLs de paiement invalides.
      * - `payment-status`   : 60 req/min/IP pour relire un statut signé.
      * - `payment-retry`    : 10 req/min/IP pour une nouvelle tentative signée.
      * - `payment-webhook`  : 120 req/min/IP pour le webhook prestataire.
@@ -250,7 +258,13 @@ class AppServiceProvider extends ServiceProvider
         // nouvelle tentative ouvrent une intention chez le prestataire, donc
         // un budget resserré. La lecture de statut est plus fréquente (retour
         // navigateur, attente active) et le webhook doit absorber les reprises
-        // du prestataire sans bloquer la file.
+        // du prestataire sans bloquer la file. `payment-link-probe` s'exécute
+        // avant la signature pour borner les URLs invalides sans consommer le
+        // budget métier.
+        RateLimiter::for('payment-link-probe', function (Request $request) {
+            return Limit::perMinute(120)->by('payment-link-probe:'.$request->ip());
+        });
+
         RateLimiter::for('payment-initiate', function (Request $request) {
             return Limit::perMinute(10)->by('payment-initiate:'.$request->ip());
         });

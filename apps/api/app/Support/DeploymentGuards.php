@@ -33,6 +33,64 @@ final class DeploymentGuards
     }
 
     /**
+     * Vérifie la configuration du paiement en ligne avant tout démarrage
+     * (revue sécurité #82, ADR-032).
+     *
+     * Le faux provider et les secrets FedaPay incomplets sont refusés hors
+     * local/testing. Un sandbox en production exige un opt-in explicite, et
+     * l'URL de retour doit être HTTPS.
+     */
+    public static function assertPaymentConfiguration(
+        string $environment,
+        string $provider,
+        ?string $secretKey,
+        ?string $webhookSecret,
+        ?string $fedapayEnvironment,
+        bool $allowSandbox,
+        ?string $returnUrl,
+    ): void {
+        $provider = strtolower(trim($provider));
+
+        if (! in_array($provider, ['fedapay', 'fake'], true)) {
+            throw new RuntimeException(
+                'PAYMENT_PROVIDER doit valoir fedapay ou fake.',
+            );
+        }
+
+        if (! self::isDeployed($environment)) {
+            return;
+        }
+
+        if ($provider === 'fake') {
+            throw new RuntimeException(
+                'PAYMENT_PROVIDER=fake est interdit en staging/production.',
+            );
+        }
+
+        if (trim((string) $secretKey) === '') {
+            throw new RuntimeException(
+                'FEDAPAY_SECRET_KEY est obligatoire en staging/production avec le provider FedaPay.',
+            );
+        }
+
+        if (trim((string) $webhookSecret) === '') {
+            throw new RuntimeException(
+                'FEDAPAY_WEBHOOK_SECRET est obligatoire en staging/production avec le provider FedaPay.',
+            );
+        }
+
+        if ($environment === 'production'
+            && strtolower(trim((string) $fedapayEnvironment)) === 'sandbox'
+            && ! $allowSandbox) {
+            throw new RuntimeException(
+                'FEDAPAY_ENV=sandbox est interdit en production sans PAYMENTS_ALLOW_SANDBOX=true.',
+            );
+        }
+
+        self::assertHttpsUrl($environment, 'PAYMENTS_RETURN_URL', $returnUrl);
+    }
+
+    /**
      * Les liens de vérification et de réinitialisation portent un secret :
      * ils ne doivent jamais partir en HTTP hors local/testing.
      */
@@ -55,7 +113,7 @@ final class DeploymentGuards
         }
     }
 
-    private static function isDeployed(string $environment): bool
+    public static function isDeployed(string $environment): bool
     {
         return in_array($environment, ['production', 'staging'], true);
     }

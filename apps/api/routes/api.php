@@ -86,18 +86,19 @@ Route::prefix('v1')->group(function (): void {
     // Paiement en ligne (ticket #82, ADR-032). Les URLs de navigation sont
     // signées et temporaires : aucune ne porte de téléphone ni de donnée
     // client. Le webhook reçoit le corps brut, vérifie la signature et ne
-    // dépend d'aucune session.
+    // dépend d'aucune session. `payment-link-probe` s'exécute avant `signed`
+    // pour borner les signatures invalides sans consommer le budget métier.
     Route::post('payments/start/{order}', [PaymentController::class, 'start'])
         ->where('order', '[A-Za-z0-9\-]+')
-        ->middleware(['signed', 'throttle:payment-initiate'])
+        ->middleware(['throttle:payment-link-probe', 'signed', 'throttle:payment-initiate'])
         ->name('api.v1.payments.start');
     Route::get('payments/{payment}/status', [PaymentController::class, 'status'])
         ->where('payment', '[A-Za-z0-9\-]+')
-        ->middleware(['signed', 'throttle:payment-status'])
+        ->middleware(['throttle:payment-link-probe', 'signed', 'throttle:payment-status'])
         ->name('api.v1.payments.status');
     Route::post('payments/{payment}/retry', [PaymentController::class, 'retry'])
         ->where('payment', '[A-Za-z0-9\-]+')
-        ->middleware(['signed', 'throttle:payment-retry'])
+        ->middleware(['throttle:payment-link-probe', 'signed', 'throttle:payment-retry'])
         ->name('api.v1.payments.retry');
     Route::post('webhooks/fedapay', [PaymentController::class, 'webhook'])
         ->middleware('throttle:payment-webhook')

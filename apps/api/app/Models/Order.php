@@ -120,6 +120,15 @@ class Order extends Model
     }
 
     /**
+     * Toutes les tentatives de paiement d'une commande. Sert à l'expiration
+     * des commandes en ligne qui n'ont jamais ouvert de paiement.
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
      * Commandes visibles du restaurant : le cash immédiatement, l'en ligne
      * seulement après un paiement réussi (ADR-032 §5). Le statut de succès
      * historique couvre les commandes créées avant l'ajout de `paid_at`.

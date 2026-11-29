@@ -24,6 +24,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `order-track` | 30 req/min par IP et 10 req/min par référence et IP | suivi par référence et téléphone, corps JSON obligatoire | `POST /api/v1/orders/track` |
 | `order-cancel` | 10 req/min par IP et 10 req/min par référence et IP | annulation invitée, corps JSON obligatoire | `POST /api/v1/orders/cancel` |
 | `payment-initiate` | 10 req/min par IP | démarrage ou reprise d'un paiement signé | `POST /api/v1/payments/start/{order}` |
+| `payment-link-probe` | 120 req/min par IP | avant vérification de signature : borne les URLs de paiement invalides | `POST /api/v1/payments/start/{order}`, `GET /api/v1/payments/{payment}/status`, `POST /api/v1/payments/{payment}/retry` |
 | `payment-status` | 60 req/min par IP | lecture du statut de paiement par URL signée | `GET /api/v1/payments/{payment}/status` |
 | `payment-retry` | 10 req/min par IP | nouvelle tentative de paiement par URL signée | `POST /api/v1/payments/{payment}/retry` |
 | `payment-webhook` | 120 req/min par IP | webhook signé du prestataire, dédupliqué ensuite | `POST /api/v1/webhooks/fedapay` |
@@ -67,13 +68,16 @@ par utilisateur, `restaurant-orders`) des actions qui changent l'état réel
 (30 req/min par utilisateur, `order-actions`). Le limiteur `api` de 60 req/min
 reste appliqué en plus, comme seconde borne par compte.
 
-Le paiement en ligne (#82, ADR-032) a quatre budgets : `payment-initiate` et
-`payment-retry` ouvrent une intention chez le prestataire, donc restent à
-10 req/min par IP ; `payment-status` accompagne une attente active et le retour
-navigateur à 60 req/min ; `payment-webhook` accepte 120 reprises par minute et
-par IP, la déduplication par identifiant d'événement évitant tout double
-crédit. Les trois URLs de navigation sont signées et temporaires : une
-signature invalide répond 403 avant de consommer le budget métier.
+Le paiement en ligne (#82, ADR-032) a cinq budgets : `payment-link-probe`
+(120 req/min par IP) s'exécute avant `signed` pour borner les URLs invalides
+sans consommer le budget métier ; `payment-initiate` et `payment-retry`
+ouvrent une intention chez le prestataire, donc restent à 10 req/min par IP ;
+`payment-status` accompagne une attente active et le retour navigateur à
+60 req/min ; `payment-webhook` accepte 120 reprises par minute et par IP, la
+déduplication par identifiant d'événement évitant tout double crédit. Les
+trois URLs de navigation sont signées et temporaires : une signature invalide
+répond 403 sans consommer le budget métier, mais elle est bornée par
+`payment-link-probe`.
 
 Le back-office des commandes (#75) sépare la lecture de support
 (`admin-orders`, 30 req/min par admin, liste, options de filtre et détail
@@ -244,10 +248,11 @@ docker compose exec -T api php artisan tinker --execute="echo Cache::get('metric
 Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
-`api`, `order-create`, `order-track`, `order-cancel`, `payment-initiate`,
-`payment-status`, `payment-retry`, `payment-webhook`, `restaurant-orders`,
-`order-actions`, `admin-orders`, `admin-order-reveals`, `client-orders`,
-`client-order-create`, `client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`api`, `order-create`, `order-track`, `order-cancel`, `payment-link-probe`,
+`payment-initiate`, `payment-status`, `payment-retry`, `payment-webhook`,
+`restaurant-orders`, `order-actions`, `admin-orders`, `admin-order-reveals`,
+`client-orders`, `client-order-create`, `client-order-cancel` et
+`client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de

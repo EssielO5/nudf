@@ -66,25 +66,52 @@ final class PaymentService
             $active = null;
         }
 
-        if ($active !== null && ! $this->isExpired($active)) {
-            $refreshed = $this->refresh($active);
+        // Une tentative terminale (échec, annulation, expiration) n'est pas
+        // une preuve suffisante : le webhook peut être retardé. On relit le
+        // provider avant d'ouvrir une nouvelle tentative, sinon un paiement
+        // approuvé juste avant l'échéance serait remplacé, avec un risque de
+        // double débit.
+        $latest = Payment::query()
+            ->where('order_id', $order->id)
+            ->latest('id')
+            ->first();
 
-            if ((string) $refreshed->status === PaymentStatus::Pending->value) {
+        if ($latest !== null
+            && ! $latest->isSuccessful()
+            && ! in_array((string) $latest->status, [
+                PaymentStatus::Pending->value,
+                PaymentStatus::Refunded->value,
+            ], true)
+            && $latest->provider_reference !== null) {
+            $refreshed = $this->refresh($latest);
+
+            if ($refreshed->isSuccessful()
+                || (string) $refreshed->status === PaymentStatus::Refunded->value) {
                 return $refreshed;
             }
+        }
+
+        if ($active !== null) {
+            // Relit aussi une tentative pending dont l'échéance locale est
+            // passée : un paiement approuvé juste avant l'échéance ne doit pas
+            // être remplacé par une nouvelle tentative.
+            $refreshed = $this->refresh($active);
 
             if ($refreshed->isSuccessful()
                 || (string) $refreshed->status === PaymentStatus::Refunded->value) {
                 return $refreshed;
             }
 
-            // Le provider a refusé entre-temps : la nouvelle demande ouvre
-            // directement une tentative propre.
-            $active = null;
-        }
+            if ((string) $refreshed->status === PaymentStatus::Pending->value) {
+                if (! $this->isExpired($refreshed)) {
+                    return $refreshed;
+                }
 
-        if ($active !== null) {
-            $active = $this->applyStatus($active, PaymentStatus::Expired);
+                $this->applyStatus($refreshed, PaymentStatus::Expired);
+            }
+
+            // Le provider a refusé, annulé ou expiré entre-temps : la nouvelle
+            // demande ouvre directement une tentative propre.
         }
 
         return $this->createAttempt($order);
@@ -109,16 +136,33 @@ final class PaymentService
         if ((string) $payment->status === PaymentStatus::Pending->value) {
             if ($payment->provider_reference === null || $payment->checkout_url === null) {
                 $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
-            } elseif (! $this->isExpired($payment)) {
+            } else {
+                // Même règle que start : relire le provider avant de déclarer
+                // l'échéance locale définitive.
                 $refreshed = $this->refresh($payment);
 
-                if ((string) $refreshed->status === PaymentStatus::Pending->value
-                    || $refreshed->isSuccessful()
+                if ($refreshed->isSuccessful()
                     || (string) $refreshed->status === PaymentStatus::Refunded->value) {
                     return $refreshed;
                 }
-            } else {
-                $this->applyStatus($payment, PaymentStatus::Expired);
+
+                if ((string) $refreshed->status === PaymentStatus::Pending->value) {
+                    if (! $this->isExpired($refreshed)) {
+                        return $refreshed;
+                    }
+
+                    $this->applyStatus($refreshed, PaymentStatus::Expired);
+                }
+            }
+        } else {
+            // Une tentative terminale peut avoir été approuvée par le
+            // prestataire avant que son webhook n'arrive. On relit avant de
+            // créer une nouvelle tentative, pour ne pas débiter deux fois.
+            $refreshed = $this->refresh($payment);
+
+            if ($refreshed->isSuccessful()
+                || (string) $refreshed->status === PaymentStatus::Refunded->value) {
+                return $refreshed;
             }
         }
 
@@ -132,9 +176,11 @@ final class PaymentService
     }
 
     /**
-     * Relit le statut auprès du prestataire. Une panne ne casse pas la page de
-     * retour : le dernier statut connu reste affiché et le client peut
-     * actualiser.
+     * Relit le statut auprès du prestataire. Les statuts terminaux locaux
+     * (échec, annulation, expiration) sont aussi relus : le webhook peut être
+     * retardé et une charge approuvée ne doit pas rester invisible. Une panne
+     * ne casse pas la page de retour : le dernier statut connu reste affiché
+     * et le client peut actualiser.
      */
     public function refresh(Payment $payment): Payment
     {
@@ -144,8 +190,14 @@ final class PaymentService
             throw new PaymentRejected('PAYMENT_NOT_FOUND', 'Paiement introuvable.', 404);
         }
 
-        if ((string) $payment->status !== PaymentStatus::Pending->value
-            || $payment->provider_reference === null) {
+        $current = PaymentStatus::from((string) $payment->status);
+
+        if (! in_array($current, [
+            PaymentStatus::Pending,
+            PaymentStatus::Declined,
+            PaymentStatus::Cancelled,
+            PaymentStatus::Expired,
+        ], true) || $payment->provider_reference === null) {
             return $payment;
         }
 
@@ -223,26 +275,40 @@ final class PaymentService
             merchantReference: $event->merchantReference,
         ), $event);
 
+        $statusAfter = (string) $applied->status;
+        $eventStatus = $event->status->value;
+        $outcome = $statusAfter === $eventStatus ? 'applied' : 'ignored';
+
+        if ($event->status === PaymentStatus::Approved
+            && $statusAfter !== PaymentStatus::Approved->value
+            && $applied->refund_required_at !== null) {
+            $outcome = 'refund_required';
+        }
+
         $eventRow->forceFill([
             'payment_id' => $applied->id,
-            'status' => $event->status->value,
+            'status' => $eventStatus,
             'processed_at' => now(),
             'rejection_reason' => null,
         ])->save();
 
         if ($applied->order !== null) {
-            $this->audit->paymentWebhookReceived($applied->order, $event, 'applied');
+            $this->audit->paymentWebhookReceived($applied->order, $event, $outcome);
         }
 
+        // Un événement tardif ne doit pas inventer un échec : on n'audite
+        // `payment_failed` que si le paiement a réellement pris ce statut.
         if (in_array($event->status, [
             PaymentStatus::Declined,
             PaymentStatus::Cancelled,
             PaymentStatus::Expired,
-        ], true) && $applied->order !== null) {
+        ], true)
+            && $applied->order !== null
+            && $statusAfter === $eventStatus) {
             $this->audit->paymentFailed(
                 $applied->order,
                 $applied,
-                'PAYMENT_'.$event->status->value,
+                'PAYMENT_'.$eventStatus,
             );
         }
     }
@@ -285,6 +351,27 @@ final class PaymentService
                 $this->audit->paymentRefundRequired($order, $locked, $reason);
             }
         });
+    }
+
+    /**
+     * Signale une charge approuvée par le prestataire mais non capturée par la
+     * commande, par exemple une seconde tentative approuvée. La ligne peut
+     * rester `expired` ou `cancelled` : `refund_required_at` est la preuve
+     * exploitable par le support, sans changer le statut local ni violer
+     * l'index d'une seule tentative active.
+     */
+    private function flagRefundRequiredForUncapturedCharge(
+        Payment $payment,
+        Order $order,
+        string $reason,
+    ): void {
+        if ($payment->refund_required_at !== null) {
+            return;
+        }
+
+        $payment->forceFill(['refund_required_at' => now()])->save();
+
+        $this->audit->paymentRefundRequired($order, $payment, $reason);
     }
 
     public function expire(Payment $payment): Payment
@@ -539,8 +626,9 @@ final class PaymentService
                 // Un webhook approuvé peut arriver sur une ancienne tentative
                 // alors qu'une nouvelle est déjà en cours. Une seule ligne
                 // active est permise : on annule les tentatives pending, sauf
-                // si une autre tentative est déjà approuvée (la commande est
-                // alors déjà créditée et l'ancienne notification est ignorée).
+                // si une autre tentative est déjà approuvée. Dans ce cas la
+                // commande est déjà créditée, mais la charge arrivée en plus
+                // doit être signalée pour remboursement, jamais ignorée.
                 $otherApproved = Payment::query()
                     ->where('order_id', $order->id)
                     ->whereKeyNot($locked->id)
@@ -548,6 +636,12 @@ final class PaymentService
                     ->exists();
 
                 if ($otherApproved) {
+                    $this->flagRefundRequiredForUncapturedCharge(
+                        $locked,
+                        $order,
+                        'PAYMENT_MULTIPLE_APPROVED',
+                    );
+
                     return $locked;
                 }
 
@@ -785,6 +879,19 @@ final class PaymentService
 
     private function statusMatchesPayment(ProviderPaymentStatus $status, Payment $payment): bool
     {
+        if ($status->status === PaymentStatus::Approved) {
+            // Un succès relu sans montant ni devise ne peut pas être comparé :
+            // on refuse plutôt que de créditer à l'aveugle, comme le webhook.
+            if ($status->amount === null) {
+                return false;
+            }
+
+            if ($status->currency === null
+                && ! $this->providerCurrencyMatches($status->providerCurrencyId, $payment)) {
+                return false;
+            }
+        }
+
         if ($status->amount !== null && $status->amount !== (int) $payment->amount) {
             return false;
         }
@@ -842,6 +949,7 @@ final class PaymentService
             amount: $event->amount,
             currency: $event->currency,
             merchantReference: $event->merchantReference,
+            providerCurrencyId: $event->providerCurrencyId,
         ), $payment)) {
             return false;
         }

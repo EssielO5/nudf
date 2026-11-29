@@ -14,8 +14,16 @@ use App\Models\PaymentEvent;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Payments\FakePaymentProvider;
+use App\Payments\PaymentInitiation;
+use App\Payments\PaymentIntent;
+use App\Payments\PaymentProvider;
+use App\Payments\PaymentService;
+use App\Payments\PaymentStatus;
+use App\Payments\ProviderEvent;
+use App\Payments\ProviderPaymentStatus;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -274,7 +282,9 @@ class OnlinePaymentTest extends TestCase
 
         $this->assertSame('approved', $payment->fresh()->status);
         $this->assertNotNull($order->fresh()->paid_at);
-        $this->assertNotNull(PaymentEvent::firstOrFail()->processed_at);
+        $this->assertNotNull(
+            PaymentEvent::where('payment_id', $payment->id)->firstOrFail()->processed_at,
+        );
     }
 
     public function test_webhook_with_invalid_signature_is_rejected(): void
@@ -288,7 +298,7 @@ class OnlinePaymentTest extends TestCase
             ->assertJsonPath('error.code', 'PAYMENT_WEBHOOK_SIGNATURE_INVALID');
 
         $this->assertSame('pending', $payment->fresh()->status);
-        $this->assertSame(0, PaymentEvent::count());
+        $this->assertSame(0, PaymentEvent::where('payment_id', $payment->id)->count());
     }
 
     public function test_webhook_with_a_stale_timestamp_is_rejected(): void
@@ -779,6 +789,340 @@ class OnlinePaymentTest extends TestCase
             ->assertJsonPath('order.payment.status', 'approved');
     }
 
+    public function test_webhook_with_a_malformed_signature_header_is_rejected(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->postRawWebhook('{}', 't=123,s')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'PAYMENT_WEBHOOK_SIGNATURE_INVALID');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_webhook_with_an_invalid_payload_is_rejected(): void
+    {
+        $payload = '{not-json';
+
+        $this->postRawWebhook($payload, $this->signWebhook($payload))
+            ->assertStatus(400)
+            ->assertJsonPath('error.code', 'PAYMENT_WEBHOOK_PAYLOAD_INVALID');
+    }
+
+    public function test_webhook_for_an_unknown_payment_is_acknowledged_without_effect(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+        $payload = $this->approvedPayload($payment);
+        $payload['object']['merchant_reference'] = 'PAY-UNKNOWN-'.Str::upper(Str::random(10));
+        $payload['object']['id'] = 987654321;
+
+        $this->sendWebhook($payload)->assertOk();
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertNull($order->fresh()->paid_at);
+        $this->assertDatabaseHas('payment_events', [
+            'payment_id' => null,
+            'rejection_reason' => 'PAYMENT_UNKNOWN_PAYMENT',
+        ]);
+    }
+
+    public function test_status_url_returns_404_for_an_unknown_payment(): void
+    {
+        $url = URL::temporarySignedRoute(
+            'api.v1.payments.status',
+            now()->addHours(2),
+            ['payment' => 'PAY-UNKNOWN-'.Str::upper(Str::random(10))],
+        );
+
+        $this->getJson($url)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PAYMENT_NOT_FOUND');
+    }
+
+    public function test_an_expired_signed_url_is_rejected(): void
+    {
+        $order = $this->createOnlineOrder();
+        $url = URL::temporarySignedRoute(
+            'api.v1.payments.start',
+            now()->subMinute(),
+            ['order' => $order->reference],
+        );
+
+        $this->postJson($url)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'PAYMENT_LINK_INVALID');
+    }
+
+    public function test_status_is_rate_limited(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+        $url = $this->statusUrlFor($payment);
+
+        for ($attempt = 0; $attempt < 60; $attempt++) {
+            $this->getJson($url)->assertOk();
+        }
+
+        $this->getJson($url)
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    public function test_webhook_is_rate_limited(): void
+    {
+        Log::spy();
+
+        for ($attempt = 0; $attempt < 120; $attempt++) {
+            $this->postRawWebhook('{}', 't=123,s=deadbeef')
+                ->assertUnauthorized();
+        }
+
+        $this->postRawWebhook('{}', 't=123,s=deadbeef')
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    public function test_an_invalid_signed_url_is_logged(): void
+    {
+        Log::spy();
+
+        $order = $this->createOnlineOrder();
+
+        $this->postJson($this->startUrlFor($order).'tampered=1')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'PAYMENT_LINK_INVALID');
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(function (string $message, array $context): bool {
+                return $message === 'payments.link_signature_invalid'
+                    && array_key_exists('request_id', $context);
+            })
+            ->once();
+    }
+
+    public function test_an_invalid_webhook_signature_is_logged(): void
+    {
+        Log::spy();
+
+        $this->postRawWebhook('{}', 't=123,s=deadbeef')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'PAYMENT_WEBHOOK_SIGNATURE_INVALID');
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(function (string $message, array $context): bool {
+                return $message === 'payments.webhook_signature_invalid'
+                    && array_key_exists('request_id', $context);
+            })
+            ->once();
+    }
+
+    public function test_retry_refreshes_an_expired_attempt_before_creating_a_new_one(): void
+    {
+        $order = $this->createOnlineOrder();
+        $first = $this->initiate($order);
+
+        app(PaymentService::class)->expire($first);
+        FakePaymentProvider::complete((string) $first->provider_reference, 'approved');
+
+        $response = $this->postJson($this->retryUrlFor($first->fresh()))
+            ->assertOk()
+            ->assertJsonPath('payment.reference', $first->merchant_reference)
+            ->assertJsonPath('payment.status', 'approved')
+            ->assertJsonPath('order.payment_status', 'captured');
+
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+        $this->assertNotNull($order->fresh()->paid_at);
+        $this->assertSame($response->json('payment.reference'), $first->merchant_reference);
+    }
+
+    public function test_start_refreshes_an_expired_attempt_before_creating_a_new_one(): void
+    {
+        $order = $this->createOnlineOrder();
+        $first = $this->initiate($order);
+
+        app(PaymentService::class)->expire($first);
+        FakePaymentProvider::complete((string) $first->provider_reference, 'approved');
+
+        $this->postJson($this->startUrlFor($order))
+            ->assertOk()
+            ->assertJsonPath('payment.reference', $first->merchant_reference)
+            ->assertJsonPath('payment.status', 'approved');
+
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+        $this->assertNotNull($order->fresh()->paid_at);
+    }
+
+    public function test_two_provider_approved_attempts_flag_the_second_charge_for_refund(): void
+    {
+        $order = $this->createOnlineOrder();
+        $first = $this->initiate($order);
+
+        app(PaymentService::class)->expire($first);
+
+        $retry = $this->postJson($this->retryUrlFor($first->fresh()))->assertOk();
+        $second = Payment::where('merchant_reference', $retry->json('payment.reference'))
+            ->firstOrFail();
+
+        $this->assertNotSame($first->id, $second->id);
+
+        FakePaymentProvider::complete((string) $second->provider_reference, 'approved');
+        FakePaymentProvider::complete((string) $first->provider_reference, 'approved');
+
+        // La seconde charge arrive avant le webhook tardif de la première.
+        $this->sendWebhook($this->approvedPayload($second))->assertOk();
+        $this->sendWebhook($this->approvedPayload($first))->assertOk();
+
+        $this->assertSame('approved', $second->fresh()->status);
+        $this->assertSame('expired', $first->fresh()->status);
+        $this->assertNotNull($first->fresh()->refund_required_at);
+        $this->assertSame('captured', (string) $order->fresh()->payment_status);
+        $this->assertSame(2, Payment::where('order_id', $order->id)->count());
+        $this->assertSame(
+            1,
+            Payment::where('order_id', $order->id)
+                ->where('status', PaymentStatus::Approved->value)
+                ->count(),
+        );
+        $this->assertSame(
+            1,
+            AuditEvent::where('type', 'payment_succeeded')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+        $this->assertDatabaseHas('audit_events', [
+            'type' => 'payment_refund_required',
+            'subject_type' => 'order',
+            'subject_id' => $order->id,
+        ]);
+
+        $refundOutcome = AuditEvent::where('type', 'payment_webhook_received')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->id)
+            ->get()
+            ->first(static fn (AuditEvent $event): bool => ($event->after['outcome'] ?? null) === 'refund_required');
+
+        $this->assertNotNull($refundOutcome);
+    }
+
+    public function test_an_online_order_without_a_payment_attempt_expires_after_the_payment_window(): void
+    {
+        $order = $this->createOnlineOrder();
+
+        $this->assertSame(0, Payment::where('order_id', $order->id)->count());
+
+        $order->forceFill(['created_at' => now()->subMinutes(31)])->save();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $this->assertSame('cancelled', (string) $order->fresh()->status);
+        $this->assertSame(
+            'Délai de paiement dépassé.',
+            $order->fresh()->cancellation_reason,
+        );
+    }
+
+    public function test_a_late_declined_webhook_does_not_audit_a_payment_failure(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+        $this->assertSame('approved', $payment->fresh()->status);
+
+        $this->sendWebhook($this->declinedPayload($payment))->assertOk();
+
+        $this->assertSame('approved', $payment->fresh()->status);
+        $this->assertSame(
+            0,
+            AuditEvent::where('type', 'payment_failed')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+
+        $ignoredOutcome = AuditEvent::where('type', 'payment_webhook_received')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->id)
+            ->get()
+            ->first(static fn (AuditEvent $event): bool => ($event->after['outcome'] ?? null) === 'ignored');
+
+        $this->assertNotNull($ignoredOutcome);
+    }
+
+    public function test_approved_status_without_amount_is_not_applied_on_refresh(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->app->instance(PaymentProvider::class, new class implements PaymentProvider
+        {
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function initiate(PaymentIntent $intent): PaymentInitiation
+            {
+                throw new \LogicException('initiate ne doit pas être appelé.');
+            }
+
+            public function fetch(string $providerReference): ProviderPaymentStatus
+            {
+                return new ProviderPaymentStatus(
+                    providerReference: $providerReference,
+                    status: PaymentStatus::Approved,
+                    amount: null,
+                    currency: null,
+                    merchantReference: null,
+                );
+            }
+
+            public function parseWebhook(string $payload, ?string $signature): ProviderEvent
+            {
+                throw new \LogicException('parseWebhook ne doit pas être appelé.');
+            }
+        });
+
+        $this->getJson($this->statusUrlFor($payment))
+            ->assertOk()
+            ->assertJsonPath('payment.status', 'pending');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertNull($order->fresh()->paid_at);
+    }
+
+    public function test_payment_event_cannot_be_deleted(): void
+    {
+        $event = $this->createWebhookEvent();
+
+        $this->expectException(QueryException::class);
+
+        DB::table('payment_events')->where('id', $event->id)->delete();
+    }
+
+    public function test_payment_event_cannot_be_truncated(): void
+    {
+        $this->createWebhookEvent();
+
+        $this->expectException(QueryException::class);
+
+        DB::statement('TRUNCATE payment_events');
+    }
+
+    public function test_payment_event_proof_fields_cannot_be_updated(): void
+    {
+        $event = $this->createWebhookEvent();
+
+        $this->expectException(QueryException::class);
+
+        DB::table('payment_events')
+            ->where('id', $event->id)
+            ->update(['provider_event_id' => 'tampered-event']);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
@@ -835,6 +1179,16 @@ class OnlinePaymentTest extends TestCase
         $response = $this->postJson($this->startUrlFor($order))->assertOk();
 
         return Payment::where('merchant_reference', $response->json('payment.reference'))->firstOrFail();
+    }
+
+    private function createWebhookEvent(): PaymentEvent
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        return PaymentEvent::where('payment_id', $payment->id)->firstOrFail();
     }
 
     private function startUrlFor(Order $order): string

@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\Log;
  * Annule les commandes restées sans réponse du restaurant (ticket #73) et les
  * paiements en ligne expirés (ticket #82).
  *
- * Trois cas :
+ * Quatre cas :
  * - cash : `created_at` au-delà du délai d'acceptation ;
+ * - en ligne sans tentative : `created_at` au-delà du délai de checkout,
+ *   annulée avec le motif de paiement ;
  * - en ligne payée : `paid_at` au-delà du délai d'acceptation, puis
  *   remboursement marqué par l'observateur ;
  * - en ligne non payée : paiement `pending` expiré, puis annulation avec le
@@ -40,6 +42,8 @@ final class ExpirePendingOrdersCommand extends Command
     {
         $minutes = AcceptanceWindow::minutes();
         $cutoff = now()->subMinutes($minutes);
+        $paymentWindow = max(1, (int) config('payments.checkout_ttl_minutes', 30));
+        $paymentCutoff = now()->subMinutes($paymentWindow);
         $expired = 0;
 
         Order::query()
@@ -55,6 +59,27 @@ final class ExpirePendingOrdersCommand extends Command
                     } catch (OrderRejected) {
                         // Acceptée ou annulée entre la lecture et le verrou :
                         // la transition concurrente fait foi.
+                    }
+                }
+            });
+
+        // Une commande en ligne qui n'a jamais ouvert de paiement ne doit pas
+        // rester pending pour toujours : le client peut créer un panier puis
+        // abandonner avant l'initiation. Le délai est celui du checkout.
+        Order::query()
+            ->where('status', 'pending')
+            ->where('payment_method', 'mobile_money')
+            ->whereNull('paid_at')
+            ->where('created_at', '<=', $paymentCutoff)
+            ->whereDoesntHave('payments')
+            ->orderBy('id')
+            ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
+                foreach ($orders as $order) {
+                    try {
+                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                        $expired++;
+                    } catch (OrderRejected) {
+                        // Une transition concurrente fait foi.
                     }
                 }
             });
@@ -76,6 +101,8 @@ final class ExpirePendingOrdersCommand extends Command
                 }
             });
 
+        // TODO(#86): réconcilier avec FedaPay avant expiration (ticket #83),
+        // pour ne pas rembourser un paiement approuvé juste avant l'échéance.
         Payment::query()
             ->where('status', PaymentStatus::Pending->value)
             ->whereNotNull('expires_at')
