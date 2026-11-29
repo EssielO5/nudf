@@ -207,13 +207,16 @@ aucun chemin public ne donne accès au fichier d'origine.
 
 ---
 
-## SUBSCRIPTION_*
+## PLAN_* et abonnement (#85, ADR-033)
 
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
-| `SUBSCRIPTION_NOT_FOUND` | 404 | Aucun abonnement actif. | |
-| `SUBSCRIPTION_PLAN_INVALID` | 422 | Plan d'abonnement invalide. | essentiel/pro/elite |
-| `SUBSCRIPTION_ALREADY_ACTIVE` | 409 | Un abonnement est déjà actif. | |
+| `PLAN_NOT_FOUND` | 422 | Ce plan n'existe pas. | Code inconnu à l'assignation admin |
+| `PLAN_INACTIVE` | 422 | Ce plan n'est pas actif. | Offre désactivée à l'assignation admin |
+
+L'ancien code `SUBSCRIPTION_PLAN_INVALID` et les valeurs `essentiel`, `pro`,
+`elite` ne sont plus lus par le domaine. Une fiche sans abonnement reçoit le
+plan `free` par défaut, sans erreur.
 
 ---
 

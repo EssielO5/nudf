@@ -12,6 +12,7 @@ use App\Http\Requests\Api\V1\SubmitRestaurantOnboardingRequest;
 use App\Http\Resources\RestaurantOnboardingResource;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Subscriptions\SubscriptionService;
 use App\Support\RestaurantSlug;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,10 @@ final class RestaurantOnboardingController extends Controller
 {
     use AbortsWithErrorCode;
 
-    public function __construct(private readonly AuditRecorder $audit) {}
+    public function __construct(
+        private readonly AuditRecorder $audit,
+        private readonly SubscriptionService $subscriptions,
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -106,6 +110,11 @@ final class RestaurantOnboardingController extends Controller
                             [(float) $data['lng'], (float) $data['lat'], $restaurant->id],
                         );
                     }
+
+                    // Plan gratuit dès la création (ticket #85, ADR-033) :
+                    // une fiche neuve n'attend pas le premier affichage du
+                    // tableau de bord pour avoir son abonnement.
+                    $this->subscriptions->ensureFree($restaurant);
 
                     return $restaurant;
                 });

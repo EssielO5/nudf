@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -174,5 +175,24 @@ class Restaurant extends Model implements HasMedia
     public function dishes(): HasMany
     {
         return $this->hasMany(Dish::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * Abonnement actif courant (ADR-033).
+     *
+     * L'index unique partiel garantit qu'il n'y en a qu'un. Une fiche sans
+     * ligne active reste utilisable : le service d'abonnement lui applique le
+     * plan gratuit par défaut.
+     */
+    public function activeSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)
+            ->where('is_active', true)
+            ->latestOfMany();
     }
 }

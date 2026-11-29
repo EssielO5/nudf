@@ -40,7 +40,7 @@ final class AdminRestaurantController extends Controller
             $this->abortForbidden();
         }
 
-        $query = Restaurant::query()->with('owner');
+        $query = Restaurant::query()->with(['owner', 'activeSubscription.planRecord']);
 
         $status = $request->status();
 

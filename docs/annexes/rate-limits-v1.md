@@ -34,6 +34,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `admin-order-reveals` | 10 req/min par admin authentifié | révélation explicite des coordonnées client | `POST /api/v1/admin/orders/{id}/reveal` |
 | `admin-refunds` | 10 req/min par admin authentifié | demande et clôture d'un remboursement | `POST /api/v1/admin/payments/{id}/refunds`, `PATCH /api/v1/admin/refunds/{id}` |
 | `admin-settlements` | 10 req/min par admin authentifié | liste et enregistrement des reversements | `GET` et `POST /api/v1/admin/settlements` |
+| `admin-plans` | 10 req/min par admin authentifié | catalogue des plans et assignation d'un plan | `GET /api/v1/admin/plans`, `POST /api/v1/admin/restaurants/{id}/plan` |
 | `client-orders` | 30 req/min par compte client | historique et détail des commandes du compte | `GET /api/v1/client/orders`, `GET /api/v1/client/orders/{reference}` |
 | `client-order-create` | 10 req/min par compte client | création d'une commande liée au compte | `POST /api/v1/client/orders` |
 | `client-order-cancel` | 10 req/min par compte client | annulation avant acceptation | `POST /api/v1/client/orders/{reference}/cancel` |
@@ -41,7 +42,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `magic-link-writes` | 60 req/min par restaurant signé | écritures du lien magique, après validation de signature | `POST /api/v1/r/verify/{restaurant}`, `PATCH /api/v1/r/verify/{restaurant}/dishes/{dish}` |
 | `sanctum-csrf` | 10 req/min par IP | session CSRF, séparée du login | `GET /sanctum/csrf-cookie` |
 | `auth` | 10 req/min par IP | inscription, connexion, mot de passe oublié, réinitialisation, vérification email et renvoi | `/api/v1/auth/*` (lot 3), sauf `me` et `logout` |
-| `api` | 60 req/min par utilisateur authentifié | lecture et écriture privées | `GET /api/v1/restaurant/dashboard/stats`, `/api/v1/restaurant/onboarding`, `/api/v1/admin/restaurants` et les décisions admin |
+| `api` | 60 req/min par utilisateur authentifié | lecture et écriture privées | `GET /api/v1/restaurant/dashboard/stats`, `GET /api/v1/restaurant/subscription`, `/api/v1/restaurant/onboarding`, `/api/v1/admin/restaurants` et les décisions admin |
 | `uploads` | 10 req/min par utilisateur et 30 req/min par IP | uploads et suppressions de photos | `POST`/`DELETE /api/v1/restaurant/profile/cover`, `/logo`, `POST`/`DELETE /api/v1/restaurant/dishes/{id}/image` |
 | `public-reads` avec clé SSR | 300 req/min par visiteur (IP transmise par Next) + 6000 req/min global | lectures SSR de confiance | mêmes lectures publiques, sans consommer le quota public de 300 |
 
@@ -260,8 +261,8 @@ remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `api`, `order-create`, `order-track`, `order-cancel`, `payment-link-probe`,
 `payment-initiate`, `payment-status`, `payment-retry`, `payment-webhook`,
 `restaurant-orders`, `order-actions`, `admin-orders`, `admin-order-reveals`,
-`admin-refunds`, `admin-settlements`, `client-orders`, `client-order-create`,
-`client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`admin-refunds`, `admin-settlements`, `admin-plans`, `client-orders`,
+`client-order-create`, `client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de

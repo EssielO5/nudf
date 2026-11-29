@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Concerns\AbortsWithErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\RestaurantStatsRequest;
+use App\Http\Resources\RestaurantPlanResource;
 use App\Models\Restaurant;
 use App\Models\RestaurantDailyStat;
 use App\Models\User;
+use App\Subscriptions\SubscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
@@ -18,26 +20,14 @@ use Illuminate\Support\Facades\Gate;
  *
  * Lecture seule sur les agrégats quotidiens. L'isolation est portée par la
  * Policy `RestaurantPolicy::viewStats` : un restaurateur ne lit jamais les
- * statistiques d'un autre restaurant.
+ * statistiques d'un autre restaurant. Le plan affiché vient de la table
+ * `plans` (ticket #85, ADR-033), avec le plan gratuit par défaut.
  */
 class RestaurantStatsController extends Controller
 {
     use AbortsWithErrorCode;
 
-    /**
-     * Plan du pilote (ticket #64) : gratuit, sans facturation et sans donnée
-     * de paiement. Les offres payantes viendront avec la table `plans`
-     * (suivi #70).
-     *
-     * @var array{code: string, is_free: bool, price: int, currency: string, billing: string}
-     */
-    private const PILOT_PLAN = [
-        'code' => 'free',
-        'is_free' => true,
-        'price' => 0,
-        'currency' => 'XOF',
-        'billing' => 'none',
-    ];
+    public function __construct(private readonly SubscriptionService $subscriptions) {}
 
     public function __invoke(RestaurantStatsRequest $request): JsonResponse
     {
@@ -102,9 +92,10 @@ class RestaurantStatsController extends Controller
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'currency' => 'XOF',
-            // Plan du pilote : gratuit et sans facturation. Aucun prix, moyen
-            // de paiement ou échéance n'entre dans cette réponse.
-            'plan' => self::PILOT_PLAN,
+            // Plan courant depuis `plans` (ticket #85) : le prix est relu en
+            // base, aucun moyen de paiement ni échéance de facturation n'entre
+            // dans cette réponse.
+            'plan' => new RestaurantPlanResource($this->subscriptions->current($restaurant)),
             'totals' => $totals,
             'daily' => $daily,
         ]);

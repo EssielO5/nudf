@@ -11,8 +11,10 @@ use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Restaurant;
 use App\Models\Settlement;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Payments\ProviderEvent;
+use App\Subscriptions\CurrentSubscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -409,6 +411,40 @@ final class AuditRecorder
                 'payment_count' => (int) $settlement->payment_count,
                 'period_start' => $settlement->period_start?->toDateString(),
                 'period_end' => $settlement->period_end?->toDateString(),
+            ],
+            actor: AuditActor::user($admin),
+        );
+    }
+
+    /**
+     * Changement de plan ou de statut d'abonnement par un admin (ADR-033).
+     *
+     * Le payload garde le plan et le statut avant et après, jamais un prix
+     * fourni par le client, une référence de paiement ou une donnée bancaire.
+     */
+    public function subscriptionChanged(
+        User $admin,
+        Subscription $subscription,
+        Restaurant $restaurant,
+        CurrentSubscription $before,
+        CurrentSubscription $after,
+    ): void {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::SubscriptionChanged,
+            $subscription,
+            before: [
+                'restaurant_id' => (int) $restaurant->getKey(),
+                'plan' => (string) $before->plan->code,
+                'status' => $before->status->value,
+                'is_active' => $before->isActive,
+            ],
+            after: [
+                'restaurant_id' => (int) $restaurant->getKey(),
+                'plan' => (string) $after->plan->code,
+                'status' => $after->status->value,
+                'is_active' => $after->isActive,
             ],
             actor: AuditActor::user($admin),
         );

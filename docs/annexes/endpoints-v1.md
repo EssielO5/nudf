@@ -371,7 +371,7 @@ route n'est active au ticket #74.
 
 | Méthode | Path | Auth | Query | Réponse |
 |---|---|---|---|---|
-| GET | `/api/v1/restaurant/dashboard/stats` | 🏪 | `?period=today\|7d\|30d` (défaut `7d`, `period=` vide retombe sur `7d`) `&restaurant={slug}` (optionnel, premier restaurant actif du compte par défaut) | `{ restaurant: {id, name, slug, onboarding_status, is_active, is_public, menu_updated_at, freshness_days}, period, from, to, currency: "XOF", plan: {code: "free", is_free: true, price: 0, currency: "XOF", billing: "none"}, totals: {views, clicks, orders, revenue}, daily: [{date, views, clicks, orders, revenue}] }` ; agrégats quotidiens recalculés par `analytics:aggregate`, journées dans `Africa/Porto-Novo` ; 401 `AUTH_UNAUTHENTICATED` sans session, 403 `AUTH_FORBIDDEN` pour un client ou le restaurant d'un autre, 404 `RESTAURANT_NOT_FOUND` si le slug est inconnu ou la fiche désactivée, 422 `VALIDATION_FAILED` si `period` ou `restaurant` est invalide, 429 `RATE_LIMITED` au-delà du quota |
+| GET | `/api/v1/restaurant/dashboard/stats` | 🏪 | `?period=today\|7d\|30d` (défaut `7d`, `period=` vide retombe sur `7d`) `&restaurant={slug}` (optionnel, premier restaurant actif du compte par défaut) | `{ restaurant: {id, name, slug, onboarding_status, is_active, is_public, menu_updated_at, freshness_days}, period, from, to, currency: "XOF", plan: {code, name, price, currency, period, is_free, billing: "none", status}, totals: {views, clicks, orders, revenue}, daily: [{date, views, clicks, orders, revenue}] }` ; le plan vient de `plans` avec le plan `free` par défaut (#85, ADR-033) ; agrégats quotidiens recalculés par `analytics:aggregate`, journées dans `Africa/Porto-Novo` ; 401 `AUTH_UNAUTHENTICATED` sans session, 403 `AUTH_FORBIDDEN` pour un client ou le restaurant d'un autre, 404 `RESTAURANT_NOT_FOUND` si le slug est inconnu ou la fiche désactivée, 422 `VALIDATION_FAILED` si `period` ou `restaurant` est invalide, 429 `RATE_LIMITED` au-delà du quota |
 
 `avg_basket` et `top_dishes` restent des extensions prévues (lot 3) ; le
 ticket #48 livre les quatre agrégats demandés par la spec (vues, clics,
@@ -577,12 +577,19 @@ l'adresse restent expurgés par `AuditPayload` (ADR-021).
 | PUT  | `/api/v1/restaurant/payment-gateway` | 🏪 | (mêmes champs) | `{ gateway }` |
 | DELETE | `/api/v1/restaurant/payment-gateway` | 🏪 | - | `{ ok: true }` |
 
-### Abonnement
+### Abonnement (implémenté #85, ADR-033)
 
 | Méthode | Path | Auth | Réponse |
 |---|---|---|---|
-| GET  | `/api/v1/restaurant/subscription` | 🏪 | `{ subscription }` ou `null` |
-| POST | `/api/v1/restaurant/subscription` | 🏪 | `{ subscription, payment_init }` ; init paiement FedaPay |
+| GET | `/api/v1/restaurant/subscription` | 🏪 | `{ subscription: { plan: {code, name, price, currency, period, is_free}, status, is_active, billing: "none", starts_at, ends_at } }` ; lecture seule, plan `free` par défaut sans ligne d'abonnement ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN`, 429 `RATE_LIMITED` |
+
+Le restaurateur ne peut ni changer son plan ni fournir un prix. Aucune
+facturation automatique n'existe pendant le pilote : `status` peut valoir
+`trialing`, `active`, `past_due`, `cancelled` ou `expired`, sans blocage de
+fonctionnalité. Aucune donnée de paiement, aucun identifiant de prestataire et
+aucun secret n'entre dans cette réponse. Aucune route d'écriture restaurateur
+n'est exposée : la future facturation ajoutera son endpoint après un nouvel
+ADR.
 
 ---
 
@@ -608,11 +615,26 @@ l'adresse restent expurgés par `AuditPayload` (ADR-021).
 | POST | `/api/v1/admin/restaurants/{id}/suspend` | 🛡️ | `{ reason }` (3..500 caractères) | `{ restaurant }` ; statut `suspended`, disparition publique immédiate ; réservé à une fiche `approved` ; 409 `ONBOARDING_INVALID_TRANSITION` sinon ; 422 `VALIDATION_FAILED` sans motif |
 
 L'objet `adminRestaurant` reprend les champs de `onboardingRestaurant`, ajoute
-`is_verified`, `is_demo` et `owner` (`{ id, name, email, phone }`). Le
-téléphone et l'email du responsable servent à vérifier une demande ; ils sont
-renvoyés pour une fiche `pending`, `rejected` ou `suspended`, et remis à
-`null` pour une fiche `approved` afin de limiter les PII dans la liste. Ils ne
-sont jamais recopiés dans le journal d'audit.
+`is_verified`, `is_demo`, `owner` (`{ id, name, email, phone }`) et `plan`
+(`{ code, name, is_free }` ou `null`). Le téléphone et l'email du responsable
+servent à vérifier une demande ; ils sont renvoyés pour une fiche `pending`,
+`rejected` ou `suspended`, et remis à `null` pour une fiche `approved` afin de
+limiter les PII dans la liste. Ils ne sont jamais recopiés dans le journal
+d'audit.
+
+### Plans et abonnement gratuit (implémenté #85, ADR-033)
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/v1/admin/plans` | 🛡️ | - | `{ data: [adminPlan] }` ; `adminPlan` porte `id`, `code`, `name`, `price` en centimes, `currency`, `period` (`none\|month\|year`), `is_free`, `limits`, `is_active`, `created_at` et `updated_at` ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/admin/restaurants/{restaurant}/plan` | 🛡️ | `{ plan: code }` uniquement | `{ subscription }` ; active le plan choisi et le rattache à la fiche ; le serveur relit le prix et la devise en base ; 404 `RESTAURANT_NOT_FOUND`, 422 `PLAN_NOT_FOUND`, 422 `PLAN_INACTIVE`, 422 `VALIDATION_FAILED` si `price`, `currency`, `name`, `payment_id` ou une donnée carte est fourni, 429 `RATE_LIMITED` |
+
+Le plan `free` est créé par la migration depuis `config/plans.php`. Tout
+restaurant sans abonnement actif le reçoit par défaut, et l'onboarding crée la
+ligne gratuite. L'assignation est réservée à l'admin et journalisée en
+`subscription_changed` ; aucun prix fourni par le client n'est accepté, aucune
+facturation automatique n'est déclenchée et aucune fonctionnalité n'est
+bloquée pendant le pilote.
 
 ### Commandes (implémenté #75, ADR-022)
 

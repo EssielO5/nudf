@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminPlanController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettlementController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Api\V1\RestaurantOnboardingController;
 use App\Http\Controllers\Api\V1\RestaurantOrderController;
 use App\Http\Controllers\Api\V1\RestaurantProfileController;
 use App\Http\Controllers\Api\V1\RestaurantStatsController;
+use App\Http\Controllers\Api\V1\RestaurantSubscriptionController;
 use App\Http\Controllers\Api\V1\RestaurateurController;
 use App\Http\Middleware\RequireJson;
 use App\Http\Middleware\RequireMagicLinkExpiration;
@@ -165,6 +167,11 @@ Route::prefix('v1/restaurant')
     ->group(function (): void {
         Route::get('dashboard/stats', RestaurantStatsController::class)
             ->name('api.v1.restaurant.stats');
+
+        // Plan et statut d'abonnement (ticket #85, ADR-033). Lecture seule :
+        // le restaurateur ne peut jamais changer son plan.
+        Route::get('subscription', [RestaurantSubscriptionController::class, 'show'])
+            ->name('api.v1.restaurant.subscription.show');
 
         // Onboarding (ticket #60, ADR-027) : la fiche est toujours celle du
         // compte connecté, aucun identifiant de restaurant dans l'URL.
@@ -383,6 +390,17 @@ Route::prefix('v1/admin')
         Route::post('settlements', [AdminSettlementController::class, 'store'])
             ->middleware('throttle:admin-settlements')
             ->name('api.v1.admin.settlements.store');
+
+        // Plans et abonnement gratuit (ticket #85, ADR-033). Le catalogue est
+        // une lecture admin ; l'assignation ne reçoit qu'un code de plan, le
+        // prix restant en base.
+        Route::get('plans', [AdminPlanController::class, 'index'])
+            ->middleware('throttle:admin-plans')
+            ->name('api.v1.admin.plans.index');
+        Route::post('restaurants/{restaurant}/plan', [AdminPlanController::class, 'assign'])
+            ->whereNumber('restaurant')
+            ->middleware('throttle:admin-plans')
+            ->name('api.v1.admin.restaurants.plan.assign');
     });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

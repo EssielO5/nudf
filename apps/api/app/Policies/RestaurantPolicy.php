@@ -77,6 +77,22 @@ final class RestaurantPolicy
         return $this->ownsRestaurant($user, $restaurant);
     }
 
+    /**
+     * Lecture du plan et du statut d'abonnement (ticket #85, ADR-033).
+     */
+    public function viewSubscription(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
+     * Assignation d'un plan réservée à l'admin (ticket #85, ADR-033).
+     */
+    public function assignPlan(User $user, Restaurant $restaurant): bool
+    {
+        return $user->hasRole('admin');
+    }
+
     public function viewAnyOnboarding(User $user): bool
     {
         return $user->hasRole('admin');

@@ -1,0 +1,540 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Plan;
+use App\Models\Restaurant;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Subscriptions\SubscriptionService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CleansAnalyticsFixtures;
+use Tests\Concerns\SeedsTestDatabase;
+use Tests\TestCase;
+
+/**
+ * Plans et abonnement gratuit du pilote (ticket #85, ADR-020 et ADR-033).
+ *
+ * Le plan `free` est la source de vérité en base, tout restaurant sans
+ * abonnement le reçoit par défaut, et le restaurateur ne peut que lire son
+ * statut. Aucun prix client, aucune facturation et aucun blocage pendant le
+ * pilote.
+ */
+class PlanSubscriptionTest extends TestCase
+{
+    use CleansAnalyticsFixtures;
+    use SeedsTestDatabase;
+
+    /** @var list<int> */
+    private array $planIds = [];
+
+    private Restaurant $restaurant;
+
+    private User $owner;
+
+    private User $client;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->migrateAndSeedOnce();
+
+        $this->owner = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'restaurant']),
+        );
+        $this->client = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'client']),
+        );
+        $this->admin = $this->trackAnalyticsUser(
+            User::factory()->create(['role' => 'admin']),
+        );
+
+        $this->restaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->owner->id,
+                'slug' => Str::slug('plans-'.Str::random(10)),
+                'onboarding_status' => 'approved',
+            ]),
+        );
+
+        app(SubscriptionService::class)->ensureFree($this->restaurant);
+    }
+
+    protected function tearDown(): void
+    {
+        if (! isset($this->restaurant)) {
+            parent::tearDown();
+
+            return;
+        }
+
+        $restaurantIds = [$this->restaurant->id];
+
+        DB::statement("SELECT set_config('nudutin.audit_prune', 'on', false)");
+
+        try {
+            $subscriptionIds = DB::table('subscriptions')
+                ->whereIn('restaurant_id', $restaurantIds)
+                ->pluck('id');
+
+            DB::table('audit_events')
+                ->where('subject_type', 'subscription')
+                ->whereIn('subject_id', $subscriptionIds)
+                ->delete();
+
+            DB::table('audit_events')
+                ->where('subject_type', 'restaurant')
+                ->whereIn('subject_id', $restaurantIds)
+                ->delete();
+        } finally {
+            DB::statement("SELECT set_config('nudutin.audit_prune', 'off', false)");
+        }
+
+        Subscription::whereIn('restaurant_id', $restaurantIds)->delete();
+        Plan::whereIn('id', $this->planIds)->delete();
+        $this->cleanUpAnalyticsFixtures();
+
+        parent::tearDown();
+    }
+
+    public function test_every_pilot_restaurant_receives_the_free_plan(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        $demoRestaurants = Restaurant::where('is_demo', true)->pluck('id');
+
+        $this->assertGreaterThan(0, $demoRestaurants->count());
+
+        foreach ($demoRestaurants as $restaurantId) {
+            $subscription = Subscription::where('restaurant_id', $restaurantId)
+                ->where('is_active', true)
+                ->first();
+
+            $this->assertNotNull($subscription, 'Restaurant sans abonnement actif : '.$restaurantId);
+            $this->assertSame($free->id, $subscription->plan_id);
+            $this->assertSame('active', $subscription->status->value);
+            $this->assertSame('free', $subscription->planRecord?->code);
+        }
+    }
+
+    public function test_restaurant_without_subscription_gets_the_free_plan_by_default(): void
+    {
+        Subscription::where('restaurant_id', $this->restaurant->id)->delete();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('plan.code', 'free')
+            ->assertJsonPath('plan.is_free', true)
+            ->assertJsonPath('plan.price', 0)
+            ->assertJsonPath('plan.currency', 'XOF')
+            ->assertJsonPath('plan.period', 'none')
+            ->assertJsonPath('plan.status', 'active')
+            ->assertJsonPath('plan.billing', 'none')
+            ->assertJsonMissingPath('plan.payment_id')
+            ->assertJsonMissingPath('plan.ends_at');
+    }
+
+    public function test_restaurateur_reads_their_plan_and_status(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/restaurant/subscription')
+            ->assertOk()
+            ->assertJsonPath('subscription.plan.code', 'free')
+            ->assertJsonPath('subscription.plan.is_free', true)
+            ->assertJsonPath('subscription.status', 'active')
+            ->assertJsonPath('subscription.is_active', true)
+            ->assertJsonPath('subscription.billing', 'none')
+            ->assertJsonMissingPath('subscription.payment_id')
+            ->assertJsonMissingPath('subscription.provider_reference');
+
+        $content = (string) $response->getContent();
+
+        $this->assertStringNotContainsString('payment_id', $content);
+        $this->assertStringNotContainsString('secret', $content);
+    }
+
+    public function test_subscription_and_plans_require_authentication(): void
+    {
+        $this->getJson('/api/v1/restaurant/subscription')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'AUTH_UNAUTHENTICATED');
+
+        $this->getJson('/api/v1/admin/plans')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'AUTH_UNAUTHENTICATED');
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => 'free',
+        ])
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'AUTH_UNAUTHENTICATED');
+    }
+
+    public function test_client_cannot_read_a_restaurant_subscription_or_plans(): void
+    {
+        Sanctum::actingAs($this->client);
+
+        $this->getJson('/api/v1/restaurant/subscription')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+
+        $this->getJson('/api/v1/admin/plans')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_restaurateur_cannot_list_plans(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/admin/plans')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+    }
+
+    public function test_admin_lists_plans_without_payment_data(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $response = $this->getJson('/api/v1/admin/plans')
+            ->assertOk()
+            ->assertJsonPath('data.0.code', 'free')
+            ->assertJsonPath('data.0.price', 0)
+            ->assertJsonPath('data.0.currency', 'XOF')
+            ->assertJsonPath('data.0.period', 'none')
+            ->assertJsonPath('data.0.is_free', true)
+            ->assertJsonPath('data.0.is_active', true);
+
+        $payload = (array) $response->json('data.0');
+
+        $this->assertArrayHasKey('name', $payload);
+        $this->assertArrayHasKey('limits', $payload);
+        $this->assertArrayNotHasKey('payment_id', $payload);
+        $this->assertArrayNotHasKey('secret', $payload);
+    }
+
+    public function test_admin_restaurant_list_exposes_the_current_plan_only(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $response = $this->getJson(
+            '/api/v1/admin/restaurants?q='.urlencode($this->restaurant->name).'&per_page=100',
+        )
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $this->restaurant->id)
+            ->assertJsonPath('data.0.plan.code', 'free')
+            ->assertJsonPath('data.0.plan.name', 'Gratuit')
+            ->assertJsonPath('data.0.plan.is_free', true);
+
+        $plan = (array) $response->json('data.0.plan');
+
+        $this->assertArrayNotHasKey('price', $plan);
+        $this->assertArrayNotHasKey('payment_id', $plan);
+    }
+
+    public function test_unknown_restaurant_is_rejected_for_plan_assignment(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/99999999/plan', [
+            'plan' => 'free',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
+    }
+
+    public function test_plan_assignment_is_rate_limited(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+                'plan' => 'free',
+            ])->assertOk();
+        }
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => 'free',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('Retry-After');
+    }
+
+    public function test_admin_assigns_a_plan_and_audits_the_change(): void
+    {
+        $plan = $this->makeTestPlan();
+        $before = Subscription::where('restaurant_id', $this->restaurant->id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => $plan->code,
+        ])
+            ->assertOk()
+            ->assertJsonPath('subscription.plan.code', $plan->code)
+            ->assertJsonPath('subscription.plan.name', $plan->name)
+            ->assertJsonPath('subscription.plan.price', $plan->price)
+            ->assertJsonPath('subscription.plan.currency', 'XOF')
+            ->assertJsonPath('subscription.status', 'active')
+            ->assertJsonPath('subscription.billing', 'none')
+            ->assertJsonMissingPath('subscription.payment_id');
+
+        $after = Subscription::where('restaurant_id', $this->restaurant->id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $this->assertSame($before->id, $after->id);
+        $this->assertSame($plan->id, $after->plan_id);
+        $this->assertSame('active', $after->status->value);
+
+        $event = DB::table('audit_events')
+            ->where('type', 'subscription_changed')
+            ->where('subject_type', 'subscription')
+            ->where('subject_id', $after->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($event);
+        $this->assertSame($this->admin->id, (int) $event->actor_id);
+
+        $payloadBefore = json_decode((string) $event->before, true);
+        $payloadAfter = json_decode((string) $event->after, true);
+
+        $this->assertSame('free', $payloadBefore['plan']);
+        $this->assertSame($plan->code, $payloadAfter['plan']);
+        $this->assertSame('active', $payloadAfter['status']);
+        $this->assertSame($this->restaurant->id, $payloadAfter['restaurant_id']);
+    }
+
+    public function test_unknown_plan_code_is_rejected(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => 'offre-inconnue',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'PLAN_NOT_FOUND');
+    }
+
+    public function test_inactive_plan_is_rejected(): void
+    {
+        $plan = $this->makeTestPlan(['is_active' => false]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => $plan->code,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'PLAN_INACTIVE');
+
+        $this->assertSame(
+            'free',
+            Subscription::where('restaurant_id', $this->restaurant->id)
+                ->where('is_active', true)
+                ->firstOrFail()
+                ->planRecord
+                ->code,
+        );
+    }
+
+    public function test_client_price_or_currency_is_rejected(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        Sanctum::actingAs($this->admin);
+
+        foreach ([
+            ['price' => 1],
+            ['currency' => 'EUR'],
+            ['name' => 'Plan falsifié'],
+            ['payment_id' => 'pay_123'],
+            ['card_number' => '4242424242424242'],
+        ] as $forbidden) {
+            $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+                'plan' => $plan->code,
+                ...$forbidden,
+            ])
+                ->assertStatus(422)
+                ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        }
+
+        $this->assertSame(
+            $plan->price,
+            Plan::whereKey($plan->id)->firstOrFail()->price,
+        );
+        $this->assertSame(
+            'free',
+            Subscription::where('restaurant_id', $this->restaurant->id)
+                ->where('is_active', true)
+                ->firstOrFail()
+                ->planRecord
+                ->code,
+        );
+    }
+
+    public function test_restaurateur_cannot_assign_a_plan(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => $plan->code,
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+
+        $this->assertSame(
+            'free',
+            Subscription::where('restaurant_id', $this->restaurant->id)
+                ->where('is_active', true)
+                ->firstOrFail()
+                ->planRecord
+                ->code,
+        );
+    }
+
+    public function test_restaurateur_subscription_route_is_read_only(): void
+    {
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson('/api/v1/restaurant/subscription', [
+            'plan' => 'free',
+        ])->assertMethodNotAllowed();
+
+        $this->putJson('/api/v1/restaurant/subscription', [
+            'plan' => 'free',
+        ])->assertMethodNotAllowed();
+    }
+
+    public function test_plan_limits_do_not_block_pilot_features(): void
+    {
+        $plan = $this->makeTestPlan([
+            'limits' => ['max_dishes' => 0, 'max_categories' => 0, 'orders' => 0],
+        ]);
+
+        Sanctum::actingAs($this->admin);
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => $plan->code,
+        ])->assertOk();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('plan.code', $plan->code);
+
+        // Aucune fonctionnalité n'est conditionnée au plan pendant le pilote :
+        // la vérification du menu reste ouverte malgré des limites à zéro.
+        $this->postJson('/api/v1/restaurant/menu/verify')
+            ->assertOk();
+    }
+
+    public function test_free_backfill_does_not_replace_an_active_test_plan(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        app(SubscriptionService::class)->assign($this->restaurant, $plan);
+        app(SubscriptionService::class)->ensureFree($this->restaurant);
+
+        $this->assertSame(
+            $plan->code,
+            Subscription::where('restaurant_id', $this->restaurant->id)
+                ->where('is_active', true)
+                ->firstOrFail()
+                ->planRecord
+                ->code,
+        );
+    }
+
+    public function test_legacy_subscription_without_plan_is_attached_to_free(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        Subscription::where('restaurant_id', $this->restaurant->id)->delete();
+
+        DB::table('subscriptions')->insert([
+            'restaurant_id' => $this->restaurant->id,
+            'plan' => 'elite',
+            'plan_id' => null,
+            'status' => 'active',
+            'starts_at' => now(),
+            'ends_at' => null,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $subscription = app(SubscriptionService::class)->ensureFree($this->restaurant);
+
+        $this->assertSame($free->id, $subscription->plan_id);
+        $this->assertSame('free', $subscription->planRecord?->code);
+        $this->assertSame(
+            'elite',
+            DB::table('subscriptions')->where('id', $subscription->id)->value('plan'),
+            'L’ancienne valeur ENUM reste une trace historique.',
+        );
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/subscription')
+            ->assertOk()
+            ->assertJsonPath('subscription.plan.code', 'free')
+            ->assertJsonPath('subscription.status', 'active');
+    }
+
+    public function test_legacy_enum_plan_is_not_read_by_the_domain(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        Subscription::where('restaurant_id', $this->restaurant->id)->delete();
+
+        DB::table('subscriptions')->insert([
+            'restaurant_id' => $this->restaurant->id,
+            'plan' => 'elite',
+            'plan_id' => $free->id,
+            'status' => 'active',
+            'starts_at' => now(),
+            'ends_at' => null,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/subscription')
+            ->assertOk()
+            ->assertJsonPath('subscription.plan.code', 'free')
+            ->assertJsonPath('subscription.plan.name', $free->name);
+    }
+
+    private function makeTestPlan(array $attributes = []): Plan
+    {
+        $plan = Plan::factory()->create([
+            'code' => 'plan-test-'.Str::lower(Str::random(8)),
+            'name' => 'Plan de test',
+            'price' => 0,
+            'currency' => 'XOF',
+            'period' => 'month',
+            ...$attributes,
+        ]);
+
+        $this->planIds[] = $plan->id;
+
+        return $plan;
+    }
+}

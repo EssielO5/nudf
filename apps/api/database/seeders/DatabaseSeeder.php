@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             UserSeeder::class,
             RestaurantSeeder::class,
+            SubscriptionSeeder::class,
             PaymentSeeder::class,
             MenuSeeder::class,
             InteractionSeeder::class,

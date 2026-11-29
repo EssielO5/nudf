@@ -243,6 +243,18 @@ export const AdminRestaurantSchema = RestaurantOnboardingSchema.extend({
       phone: z.string().nullable(),
     })
     .nullable(),
+  /**
+   * Plan actif courant (ticket #85). `null` signifie qu'aucune ligne
+   * d'abonnement n'existe : le plan gratuit s'applique par défaut.
+   */
+  plan: z
+    .object({
+      code: z.string(),
+      name: z.string(),
+      is_free: z.boolean(),
+    })
+    .nullable()
+    .optional(),
 });
 export type AdminRestaurant = z.infer<typeof AdminRestaurantSchema>;
 
@@ -478,18 +490,97 @@ export const RestaurantDailyStatSchema = z.object({
 export type RestaurantDailyStat = z.infer<typeof RestaurantDailyStatSchema>;
 
 /**
- * Plan du pilote affiché dans le tableau de bord. La liste des codes est
- * fermée : aucune offre payante ne peut apparaître tant qu'elle n'est pas
- * décidée. `billing: "none"` interdit toute facturation dans ce contrat.
+ * Statut d'abonnement (ADR-020, ADR-033). Liste fermée : aucune valeur hors
+ * contrat ne peut être affichée comme un statut valide.
  */
-export const RestaurantStatsPlanSchema = z.object({
-  code: z.enum(["free"]),
-  is_free: z.literal(true),
-  price: z.literal(0),
-  currency: z.literal("XOF"),
+export const SubscriptionStatusSchema = z.enum([
+  "trialing",
+  "active",
+  "past_due",
+  "cancelled",
+  "expired",
+]);
+export type SubscriptionStatus = z.infer<typeof SubscriptionStatusSchema>;
+
+/** Période commerciale d'un plan. `none` pour le plan gratuit du pilote. */
+export const PlanPeriodSchema = z.enum(["none", "month", "year"]);
+export type PlanPeriod = z.infer<typeof PlanPeriodSchema>;
+
+/**
+ * Résumé d'un plan renvoyé au restaurateur (ADR-033).
+ *
+ * Le prix vient toujours du serveur, en centimes XOF. Aucun identifiant de
+ * paiement ni aucune donnée carte ne fait partie de ce contrat.
+ */
+export const PlanSummarySchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  price: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  period: PlanPeriodSchema,
+  is_free: z.boolean(),
+});
+export type PlanSummary = z.infer<typeof PlanSummarySchema>;
+
+/**
+ * Plan du tableau de bord restaurateur (ticket #85). `billing: "none"`
+ * interdit toute facturation automatique dans ce contrat, et le statut vient
+ * de l'abonnement courant.
+ */
+export const RestaurantStatsPlanSchema = PlanSummarySchema.extend({
   billing: z.literal("none"),
+  status: SubscriptionStatusSchema,
 });
 export type RestaurantStatsPlan = z.infer<typeof RestaurantStatsPlanSchema>;
+
+/** Abonnement courant du restaurateur, strictement en lecture. */
+export const RestaurantSubscriptionSchema = z.object({
+  plan: PlanSummarySchema,
+  status: SubscriptionStatusSchema,
+  is_active: z.boolean(),
+  /** Aucune facturation automatique dans le contrat du pilote (ADR-033). */
+  billing: z.literal("none"),
+  starts_at: z.string().nullable(),
+  ends_at: z.string().nullable(),
+});
+export type RestaurantSubscription = z.infer<
+  typeof RestaurantSubscriptionSchema
+>;
+
+export const RestaurantSubscriptionResponseSchema = z.object({
+  subscription: RestaurantSubscriptionSchema,
+});
+export type RestaurantSubscriptionResponse = z.infer<
+  typeof RestaurantSubscriptionResponseSchema
+>;
+
+/** Plan exposé au catalogue admin, avec ses limites informatives. */
+export const AdminPlanSchema = PlanSummarySchema.extend({
+  id: z.number(),
+  limits: z.record(z.string(), z.unknown()),
+  is_active: z.boolean(),
+  created_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+});
+export type AdminPlan = z.infer<typeof AdminPlanSchema>;
+
+export const AdminPlanListResponseSchema = z.object({
+  data: z.array(AdminPlanSchema),
+});
+export type AdminPlanListResponse = z.infer<typeof AdminPlanListResponseSchema>;
+
+/**
+ * Assignation d'un plan : le client ne fournit qu'un code. Le prix, la
+ * devise et le nom restent en base et ne sont jamais acceptés du client.
+ */
+export const AssignRestaurantPlanPayloadSchema = z
+  .object({
+    plan: z.string().trim().min(1).max(40),
+  })
+  .strict();
+export type AssignRestaurantPlanPayload = z.infer<
+  typeof AssignRestaurantPlanPayloadSchema
+>;
 
 export const RestaurantStatsResponseSchema = z.object({
   restaurant: z.object({

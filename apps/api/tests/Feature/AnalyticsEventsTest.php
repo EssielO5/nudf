@@ -346,7 +346,7 @@ class AnalyticsEventsTest extends TestCase
             array_keys($payload['restaurant']),
         );
         $this->assertSame(
-            ['code', 'is_free', 'price', 'currency', 'billing'],
+            ['code', 'name', 'price', 'currency', 'period', 'is_free', 'billing', 'status'],
             array_keys($payload['plan']),
         );
         $this->assertSame(['views', 'clicks', 'orders', 'revenue'], array_keys($payload['totals']));

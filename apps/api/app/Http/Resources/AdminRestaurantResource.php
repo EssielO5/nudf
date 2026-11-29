@@ -49,6 +49,13 @@ final class AdminRestaurantResource extends JsonResource
                 'email' => $this->ownerContactVisible() ? $this->owner->email : null,
                 'phone' => $this->ownerContactVisible() ? $this->owner->phone : null,
             ]),
+            // Plan actif courant (ticket #85). `null` signifie qu'aucune ligne
+            // n'existe : le plan gratuit s'applique par défaut côté domaine.
+            'plan' => $this->whenLoaded('activeSubscription', fn (): ?array => $this->activeSubscription?->planRecord === null ? null : [
+                'code' => (string) $this->activeSubscription->planRecord->code,
+                'name' => (string) $this->activeSubscription->planRecord->name,
+                'is_free' => $this->activeSubscription->planRecord->isFree(),
+            ]),
         ];
     }
 

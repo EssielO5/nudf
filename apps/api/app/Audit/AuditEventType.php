@@ -65,7 +65,8 @@ enum AuditEventType: string
     case RefundProcessed = 'refund_processed';
     case RefundFailed = 'refund_failed';
     case SettlementRecorded = 'settlement_recorded';
-    // Réservé au lot abonnement : le hook sera branché avec le modèle.
+    // Abonnement (ticket #85, ADR-033) : le changement de plan ou de statut
+    // est tracé avec le plan et le statut avant et après.
     case SubscriptionChanged = 'subscription_changed';
     case AdminAction = 'admin_action';
     // Comptes et sessions (ticket #59) : aucune valeur d'email, de téléphone

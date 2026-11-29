@@ -329,6 +329,14 @@ class AppServiceProvider extends ServiceProvider
                 ->by('admin-settlements:'.(optional($request->user())->id ?: $request->ip()));
         });
 
+        // Plans et abonnements (ticket #85) : le catalogue et l'assignation
+        // sont des actions d'exploitation rares. Le budget est volontairement
+        // resserré, et l'assignation reste tracée.
+        RateLimiter::for('admin-plans', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('admin-plans:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
         // Compte client (ticket #74) : l'historique et le détail ont un budget
         // de lecture resserré à 30/min, distinct de `api` (60/min), pour que
         // le quota `client-orders` soit réellement mesurable. La création et

@@ -308,12 +308,14 @@ class RestaurantStatsEndpointTest extends TestCase
             ->assertJsonPath('plan.is_free', true)
             ->assertJsonPath('plan.price', 0)
             ->assertJsonPath('plan.currency', 'XOF')
+            ->assertJsonPath('plan.period', 'none')
             ->assertJsonPath('plan.billing', 'none')
+            ->assertJsonPath('plan.status', 'active')
             ->assertJsonMissingPath('plan.payment_id')
             ->assertJsonMissingPath('plan.ends_at');
 
         $this->assertSame(
-            ['code', 'is_free', 'price', 'currency', 'billing'],
+            ['code', 'name', 'price', 'currency', 'period', 'is_free', 'billing', 'status'],
             array_keys((array) $response->json('plan')),
         );
     }
