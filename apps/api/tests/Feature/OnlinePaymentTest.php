@@ -19,6 +19,7 @@ use App\Payments\FakePaymentProvider;
 use App\Payments\PaymentInitiation;
 use App\Payments\PaymentIntent;
 use App\Payments\PaymentProvider;
+use App\Payments\PaymentRejected;
 use App\Payments\PaymentService;
 use App\Payments\PaymentStatus;
 use App\Payments\ProviderEvent;
@@ -681,6 +682,56 @@ class OnlinePaymentTest extends TestCase
         $this->assertNull($order->cancellation_reason);
     }
 
+    public function test_expiration_is_skipped_when_the_provider_cannot_be_reconciled(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->useProviderThatCannotFetch();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame('pending', (string) $order->fresh()->status);
+        $this->assertNull($order->fresh()->cancelled_at);
+        $this->assertSame(
+            0,
+            AuditEvent::where('type', 'payment_failed')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+    }
+
+    public function test_expiration_flags_an_unverified_approval_for_refund_without_cancelling(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->useProviderReturningUnverifiedApproval($payment);
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $payment->refresh();
+        $order->refresh();
+
+        $this->assertSame('pending', $payment->status);
+        $this->assertNotNull($payment->refund_required_at);
+        $this->assertSame('pending', (string) $order->status);
+        $this->assertNull($order->cancelled_at);
+
+        $event = AuditEvent::where('type', 'payment_refund_required')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->id)
+            ->firstOrFail();
+
+        $this->assertSame('PAYMENT_UNVERIFIED_APPROVAL', $event->after['reason']);
+    }
+
     public function test_a_payment_received_after_cancellation_notifies_the_refund_to_the_client(): void
     {
         Mail::fake();
@@ -735,6 +786,34 @@ class OnlinePaymentTest extends TestCase
         $this->assertSame($payment->merchant_reference, $event->after['payment_reference']);
     }
 
+    public function test_a_replayed_terminal_status_with_a_new_event_does_not_duplicate_the_failure_audit(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->declinedPayload($payment))->assertOk();
+
+        $this->assertSame(
+            1,
+            AuditEvent::where('type', 'payment_failed')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+
+        // Un second identifiant d'événement pour le même statut terminal ne
+        // doit pas réauditer une transition déjà appliquée.
+        $this->sendWebhook($this->declinedPayload($payment))->assertOk();
+
+        $this->assertSame(
+            1,
+            AuditEvent::where('type', 'payment_failed')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+    }
+
     public function test_payment_success_notifies_the_client(): void
     {
         Mail::fake();
@@ -777,6 +856,46 @@ class OnlinePaymentTest extends TestCase
 
         $this->assertCount(1, $mails);
         $this->assertTrue($mails->first()->hasTo($client->email));
+    }
+
+    public function test_payment_email_carries_no_personal_data(): void
+    {
+        Mail::fake();
+
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+
+        $order->forceFill([
+            'customer_name' => 'Nom Prive Unique',
+            'delivery_address' => 'Adresse Privee Unique',
+            'delivery_notes' => 'Note Privee Unique',
+        ])->save();
+
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        $mail = Mail::queued(PaymentStatusUpdate::class)
+            ->first(static fn (PaymentStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'approved');
+
+        $this->assertNotNull($mail);
+        $mail->assertDontSeeInHtml('Nom Prive Unique');
+        $mail->assertDontSeeInHtml('Adresse Privee Unique');
+        $mail->assertDontSeeInHtml('Note Privee Unique');
+        $mail->assertDontSeeInHtml('+2290123456789');
+    }
+
+    public function test_a_guest_payment_does_not_queue_a_client_payment_email(): void
+    {
+        Mail::fake();
+
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        $this->assertCount(0, Mail::queued(PaymentStatusUpdate::class));
     }
 
     public function test_payment_expiration_notifies_the_client(): void
@@ -876,6 +995,42 @@ class OnlinePaymentTest extends TestCase
         $this->assertSame($order->id, $fresh->order_id);
     }
 
+    public function test_retry_does_not_open_a_new_attempt_when_the_provider_cannot_be_reconciled(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->declinedPayload($payment))->assertOk();
+        $this->assertSame('declined', $payment->fresh()->status);
+
+        $this->useProviderThatCannotFetch();
+
+        $this->postJson($this->retryUrlFor($payment->fresh()))
+            ->assertStatus(502)
+            ->assertJsonPath('error.code', 'PAYMENT_STATUS_FETCH_FAILED');
+
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+    }
+
+    public function test_start_does_not_replace_an_expired_attempt_when_the_provider_cannot_be_reconciled(): void
+    {
+        $order = $this->createOnlineOrder();
+        // Création directe : la route `start` ne doit pas avoir déjà résolu
+        // son contrôleur avec le faux provider avant le basculement.
+        $payment = $this->initiateDirectly($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->useProviderThatCannotFetch();
+
+        $this->postJson($this->startUrlFor($order))
+            ->assertStatus(502)
+            ->assertJsonPath('error.code', 'PAYMENT_STATUS_FETCH_FAILED');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+    }
+
     public function test_pending_payment_on_a_cancelled_order_still_expires_after_the_delay(): void
     {
         $order = $this->createOnlineOrder();
@@ -953,6 +1108,55 @@ class OnlinePaymentTest extends TestCase
         $this->assertNotNull($order->fresh()->paid_at);
     }
 
+    public function test_status_response_is_minimal_and_does_not_resign_links(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->getJson($this->statusUrlFor($payment))
+            ->assertOk()
+            ->assertJsonPath('order.reference', $order->reference)
+            ->assertJsonPath('order.status', 'pending')
+            ->assertJsonPath('order.is_guest', true)
+            ->assertJsonPath('order.payment_status', 'pending')
+            ->assertJsonPath('payment.reference', $payment->merchant_reference)
+            ->assertJsonPath('payment.status', 'pending')
+            ->assertJsonPath('payment.checkout_url', null)
+            ->assertJsonPath('payment.status_url', null)
+            ->assertJsonPath('payment.retry_url', null)
+            ->assertJsonMissingPath('order.customer_name')
+            ->assertJsonMissingPath('order.delivery_phone')
+            ->assertJsonMissingPath('order.delivery_address')
+            ->assertJsonMissingPath('order.delivery_notes')
+            ->assertJsonMissingPath('order.items')
+            ->assertJsonMissingPath('order.payment_start_url')
+            ->assertJsonMissingPath('order.restaurant')
+            ->assertJsonMissingPath('order.timeline');
+    }
+
+    public function test_retry_response_is_minimal_and_only_signs_the_new_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $first = $this->initiate($order);
+
+        $this->sendWebhook($this->declinedPayload($first))->assertOk();
+
+        $response = $this->postJson($this->retryUrlFor($first->fresh()))
+            ->assertOk()
+            ->assertJsonPath('order.reference', $order->reference)
+            ->assertJsonPath('order.status', 'pending')
+            ->assertJsonPath('order.is_guest', true)
+            ->assertJsonMissingPath('order.customer_name')
+            ->assertJsonMissingPath('order.delivery_address')
+            ->assertJsonMissingPath('order.items')
+            ->assertJsonMissingPath('order.payment_start_url');
+
+        $this->assertNotSame($first->merchant_reference, $response->json('payment.reference'));
+        $this->assertIsString($response->json('payment.checkout_url'));
+        $this->assertIsString($response->json('payment.status_url'));
+        $this->assertIsString($response->json('payment.retry_url'));
+    }
+
     public function test_signed_urls_reject_an_invalid_signature(): void
     {
         $order = $this->createOnlineOrder();
@@ -1012,9 +1216,9 @@ class OnlinePaymentTest extends TestCase
         $payload = [
             'id' => 'evt_entity_'.Str::uuid(),
             'type' => 'transaction.approved',
-            'object_id' => (int) $payment->provider_reference,
+            'object_id' => (string) $payment->provider_reference,
             'entity' => [
-                'id' => (int) $payment->provider_reference,
+                'id' => (string) $payment->provider_reference,
                 'merchant_reference' => $payment->merchant_reference,
                 'amount' => intdiv((int) $payment->amount, 100),
                 'currency' => ['iso' => 'XOF'],
@@ -1047,7 +1251,7 @@ class OnlinePaymentTest extends TestCase
         // Forme `entity` de FedaPay : le sanitizer ne doit pas la recopier
         // brute à côté de l'objet expurgé.
         $payload['entity'] = [
-            'id' => (int) $payment->provider_reference,
+            'id' => (string) $payment->provider_reference,
             'merchant_reference' => $payment->merchant_reference,
             'amount' => intdiv((int) $payment->amount, 100),
             'currency' => ['iso' => 'XOF'],
@@ -1548,11 +1752,80 @@ class OnlinePaymentTest extends TestCase
         ];
     }
 
+    private function useProviderThatCannotFetch(): void
+    {
+        $this->app->instance(PaymentProvider::class, new class implements PaymentProvider
+        {
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function initiate(PaymentIntent $intent): PaymentInitiation
+            {
+                throw new \LogicException('initiate ne doit pas être appelé.');
+            }
+
+            public function fetch(string $providerReference): ProviderPaymentStatus
+            {
+                throw new PaymentRejected(
+                    'PAYMENT_STATUS_FETCH_FAILED',
+                    'Échec de récupération du statut. Réessayez.',
+                    502,
+                );
+            }
+
+            public function parseWebhook(string $payload, ?string $signature): ProviderEvent
+            {
+                throw new \LogicException('parseWebhook ne doit pas être appelé.');
+            }
+        });
+    }
+
+    private function useProviderReturningUnverifiedApproval(Payment $payment): void
+    {
+        $this->app->instance(PaymentProvider::class, new class($payment) implements PaymentProvider
+        {
+            public function __construct(private readonly Payment $payment) {}
+
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function initiate(PaymentIntent $intent): PaymentInitiation
+            {
+                throw new \LogicException('initiate ne doit pas être appelé.');
+            }
+
+            public function fetch(string $providerReference): ProviderPaymentStatus
+            {
+                return new ProviderPaymentStatus(
+                    providerReference: (string) $this->payment->provider_reference,
+                    status: PaymentStatus::Approved,
+                    amount: null,
+                    currency: null,
+                    merchantReference: (string) $this->payment->merchant_reference,
+                );
+            }
+
+            public function parseWebhook(string $payload, ?string $signature): ProviderEvent
+            {
+                throw new \LogicException('parseWebhook ne doit pas être appelé.');
+            }
+        });
+    }
+
     private function initiate(Order $order): Payment
     {
         $response = $this->postJson($this->startUrlFor($order))->assertOk();
 
         return Payment::where('merchant_reference', $response->json('payment.reference'))->firstOrFail();
+    }
+
+    private function initiateDirectly(Order $order): Payment
+    {
+        return app(PaymentService::class)->start($order);
     }
 
     private function createWebhookEvent(): PaymentEvent
@@ -1600,9 +1873,9 @@ class OnlinePaymentTest extends TestCase
         return [
             'id' => 'evt_'.Str::uuid(),
             'name' => 'transaction.approved',
-            'object_id' => (int) $payment->provider_reference,
+            'object_id' => (string) $payment->provider_reference,
             'object' => [
-                'id' => (int) $payment->provider_reference,
+                'id' => (string) $payment->provider_reference,
                 'merchant_reference' => $payment->merchant_reference,
                 'amount' => $amount ?? intdiv((int) $payment->amount, 100),
                 'currency' => ['iso' => $currency],
@@ -1620,9 +1893,9 @@ class OnlinePaymentTest extends TestCase
         return [
             'id' => 'evt_'.Str::uuid(),
             'name' => 'transaction.declined',
-            'object_id' => (int) $payment->provider_reference,
+            'object_id' => (string) $payment->provider_reference,
             'object' => [
-                'id' => (int) $payment->provider_reference,
+                'id' => (string) $payment->provider_reference,
                 'merchant_reference' => $payment->merchant_reference,
                 'amount' => intdiv((int) $payment->amount, 100),
                 'currency' => ['iso' => $payment->currency],
@@ -1640,9 +1913,9 @@ class OnlinePaymentTest extends TestCase
         return [
             'id' => 'evt_'.Str::uuid(),
             'name' => 'transaction.canceled',
-            'object_id' => (int) $payment->provider_reference,
+            'object_id' => (string) $payment->provider_reference,
             'object' => [
-                'id' => (int) $payment->provider_reference,
+                'id' => (string) $payment->provider_reference,
                 'merchant_reference' => $payment->merchant_reference,
                 'amount' => intdiv((int) $payment->amount, 100),
                 'currency' => ['iso' => $payment->currency],

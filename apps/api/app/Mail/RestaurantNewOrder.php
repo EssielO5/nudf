@@ -56,7 +56,7 @@ final class RestaurantNewOrder extends Mailable
                 '<li>%d x %s : %s</li>',
                 (int) $item->quantity,
                 e((string) $item->dish_name),
-                Money::format((int) $item->total_price),
+                e(Money::format((int) $item->total_price)),
             ))
             ->implode('');
 
@@ -91,7 +91,7 @@ final class RestaurantNewOrder extends Mailable
             $address,
             $notes,
             $items,
-            Money::format((int) $order->total, (string) $order->currency),
+            e(Money::format((int) $order->total, (string) $order->currency)),
         ));
     }
 }

@@ -7,8 +7,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PaymentStatus } from "@nudf/shared-types";
 import { formatPriceFcfa } from "@/lib/format";
 import { isFailedPaymentStatus } from "@/lib/order-status";
-import { orderErrorMessage, rememberOrder } from "@/lib/order-client";
 import {
+  orderErrorMessage,
+  rememberOrderPaymentStatus,
+} from "@/lib/order-client";
+import {
+  mergePaymentContext,
   recallPaymentContext,
   refreshPaymentStatus,
   rememberPaymentContext,
@@ -69,9 +73,11 @@ export function PaymentReturnScreen({
 
     try {
       const next = await refreshPaymentStatus(current.payment.status_url);
-      rememberPaymentContext(next);
-      rememberOrder(next.order);
-      setContext(next);
+      const merged = mergePaymentContext(current, next);
+
+      rememberPaymentContext(merged);
+      rememberOrderPaymentStatus(merged.order, merged.payment);
+      setContext(merged);
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("error")));
     } finally {
@@ -114,15 +120,17 @@ export function PaymentReturnScreen({
 
     try {
       const next = await retryPayment(current.payment.retry_url);
-      rememberPaymentContext(next);
-      rememberOrder(next.order);
+      const merged = mergePaymentContext(current, next);
+
+      rememberPaymentContext(merged);
+      rememberOrderPaymentStatus(merged.order, merged.payment);
 
       if (next.payment.checkout_url !== null) {
         window.location.assign(next.payment.checkout_url);
         return;
       }
 
-      setContext(next);
+      setContext(merged);
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("error")));
       setRetrying(false);

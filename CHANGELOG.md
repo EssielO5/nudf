@@ -40,7 +40,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ### Corrigé
 - Les emails affichent désormais les montants convertis de centimes en XOF
-  (5 500 centimes = 55 XOF), via le formateur commun `App\Support\Money`.
+  (5 500 centimes = 55 XOF), via le formateur commun `App\Support\Money`, et
+  échappent le montant et la devise.
+- La réconciliation est fermée par défaut : une lecture prestataire en échec ou
+  incohérente laisse la tentative en attente, n'annule plus la commande et fait
+  répondre `502 PAYMENT_STATUS_FETCH_FAILED` à `start` et `retry` au lieu
+  d'ouvrir une nouvelle tentative. Un `approved` non vérifiable marque le
+  remboursement à traiter (`PAYMENT_UNVERIFIED_APPROVAL`).
+- L'audit `payment_failed` n'est plus dupliqué quand une transition terminale
+  est rejouée ou gagnée par un webhook concurrent.
+- Une expiration pour impayé revérifie `paid_at` et le statut de paiement sous
+  le verrou de la commande, pour ne jamais annuler une commande créditée entre
+  la lecture et la transition.
 
 ### Sécurité
 - Chaque expiration locale écrit `payment_failed` avec sa référence marchande,
@@ -48,6 +59,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Une tentative `pending` ne peut plus être relancée sur une commande annulée.
 - Un email d'annulation de commande en ligne impayée n'est jamais envoyé au
   restaurant.
+- Les réponses de statut et de relance sont minimales : ni nom, ni téléphone,
+  ni adresse, ni notes, ni lignes, ni `payment_start_url` ; le statut ne
+  re-signe pas les liens, seule une nouvelle tentative signe les siens.
+- Les emails échappent le montant formaté et la devise.
 
 ---
 

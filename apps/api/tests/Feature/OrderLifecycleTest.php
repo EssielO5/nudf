@@ -10,6 +10,8 @@ use App\Models\AuditEvent;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Orders\OrderLifecycle;
+use App\Orders\OrderRejected;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -716,6 +718,60 @@ class OrderLifecycleTest extends TestCase
         Mail::assertQueued(OrderStatusUpdate::class, static function (OrderStatusUpdate $mail) use ($clientOrder): bool {
             return $mail->order->id === $clientOrder->id && $mail->status === 'cancelled';
         });
+    }
+
+    public function test_unpaid_expiration_never_cancels_a_paid_order(): void
+    {
+        $order = $this->makeOrder([
+            'payment_method' => 'mobile_money',
+            'payment_status' => 'captured',
+            'paid_at' => now(),
+        ]);
+
+        try {
+            app(OrderLifecycle::class)->expire(
+                $order,
+                OrderLifecycle::PAYMENT_EXPIRED_REASON,
+                requireUnpaid: true,
+            );
+
+            $this->fail('Une commande payée ne doit pas être annulée par une expiration impayée.');
+        } catch (OrderRejected $exception) {
+            $this->assertSame('ORDER_INVALID_TRANSITION', $exception->errorCode);
+        }
+
+        $order->refresh();
+
+        $this->assertSame('pending', $order->status);
+        $this->assertNull($order->cancelled_at);
+    }
+
+    public function test_amount_currency_is_escaped_in_emails(): void
+    {
+        Mail::fake();
+
+        // La colonne currency est un char(3) : on prouve l'échappement avec
+        // les trois caractères HTML dangereux, sans sortir du schéma.
+        $currency = '<&>';
+
+        $order = $this->makeOrder([
+            'client_id' => $this->client->id,
+            'currency' => $currency,
+        ]);
+
+        $restaurantMail = Mail::queued(RestaurantNewOrder::class)
+            ->first(static fn (RestaurantNewOrder $mail): bool => $mail->order->id === $order->id);
+
+        $clientMail = Mail::queued(OrderStatusUpdate::class)
+            ->first(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->forRestaurant === false);
+
+        $this->assertNotNull($restaurantMail);
+        $this->assertNotNull($clientMail);
+        $restaurantMail->assertSeeInHtml($currency);
+        $restaurantMail->assertDontSeeInHtml($currency, false);
+        $clientMail->assertSeeInHtml($currency);
+        $clientMail->assertDontSeeInHtml($currency, false);
     }
 
     public function test_restaurant_receives_an_email_for_a_new_order_and_the_client_for_each_step(): void

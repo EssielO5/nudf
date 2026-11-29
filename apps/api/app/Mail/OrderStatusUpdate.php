@@ -82,7 +82,7 @@ final class OrderStatusUpdate extends Mailable
             e((string) $order->restaurant->name),
             e($status),
             $reason,
-            Money::format((int) $order->total, (string) $order->currency),
+            e(Money::format((int) $order->total, (string) $order->currency)),
         ));
     }
 

@@ -10,7 +10,6 @@ import { OrderSummary } from "@/components/orders/order-summary";
 import { PaymentPendingPanel } from "@/components/orders/payment-pending";
 import { recallOrder } from "@/lib/order-client";
 import { isOrderPaid } from "@/lib/order-status";
-import { recallPaymentContext } from "@/lib/payment-client";
 
 /**
  * Confirmation de commande (ticket #72).
@@ -33,16 +32,10 @@ export function ConfirmationScreen({
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const paymentContext = recallPaymentContext();
-
-    // Le contexte de paiement est plus récent que la commande mémorisée à la
-    // création : après un retour FedaPay, il porte le statut payé.
-    setOrder(
-      paymentContext !== null &&
-        paymentContext.order.reference === reference
-        ? paymentContext.order
-        : recallOrder(reference),
-    );
+    // La page de retour met à jour la commande complète mémorisée avec le
+    // statut minimal du paiement (revue sécurité #83) : la confirmation
+    // garde ainsi les données personnelles déjà présentes dans l'onglet.
+    setOrder(recallOrder(reference));
     setLoaded(true);
   }, [reference]);
 

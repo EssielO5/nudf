@@ -5,6 +5,8 @@ import {
   TrackOrderPayloadSchema,
   type CancelGuestOrderPayload,
   type Order,
+  type PaymentStatusOrder,
+  type PaymentSummary,
   type PlaceOrderPayload,
   type TrackOrderPayload,
 } from "@nudf/shared-types";
@@ -125,6 +127,41 @@ export function rememberOrder(order: Order): void {
   } catch {
     // Mode privé ou quota : la confirmation reste affichable depuis la page.
   }
+}
+
+/**
+ * Met à jour la commande complète déjà gardée dans l'onglet avec le statut
+ * minimal et le résumé de paiement reçus après le retour FedaPay.
+ *
+ * La réponse de paiement ne contient volontairement plus les données
+ * personnelles : on ne remplace que les champs de suivi, sans reconstruire une
+ * commande à partir d'une charge partielle.
+ */
+export function rememberOrderPaymentStatus(
+  order: PaymentStatusOrder,
+  payment: PaymentSummary,
+): void {
+  const current = recallOrder(order.reference);
+
+  if (current === null) {
+    return;
+  }
+
+  rememberOrder({
+    ...current,
+    status: order.status,
+    payment_status: order.payment_status,
+    paid_at: order.paid_at,
+    payment: {
+      reference: payment.reference,
+      status: payment.status,
+      amount: payment.amount,
+      currency: payment.currency,
+      expires_at: payment.expires_at,
+      paid_at: payment.paid_at,
+      refund_required: payment.refund_required,
+    },
+  });
 }
 
 /** Relit la confirmation de l'onglet si la référence correspond. */

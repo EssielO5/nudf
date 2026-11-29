@@ -115,14 +115,18 @@ final class OrderLifecycle
         );
     }
 
-    public function expire(Order $order, ?string $reason = null): Order
-    {
+    public function expire(
+        Order $order,
+        ?string $reason = null,
+        bool $requireUnpaid = false,
+    ): Order {
         return $this->apply(
             $order,
             'expired',
             'system',
             null,
             $reason ?? self::EXPIRED_REASON,
+            requireUnpaid: $requireUnpaid,
         );
     }
 
@@ -133,6 +137,7 @@ final class OrderLifecycle
         ?int $actorId,
         ?string $reason = null,
         bool $clientCancellation = false,
+        bool $requireUnpaid = false,
     ): Order {
         return DB::transaction(function () use (
             $order,
@@ -141,6 +146,7 @@ final class OrderLifecycle
             $actorId,
             $reason,
             $clientCancellation,
+            $requireUnpaid,
         ): Order {
             $locked = Order::whereKey($order->getKey())
                 ->lockForUpdate()
@@ -155,6 +161,20 @@ final class OrderLifecycle
             }
 
             $from = (string) $locked->status;
+
+            // Une expiration pour impayé ne doit jamais annuler une commande
+            // créditée entre la lecture du commandement et le verrou : c'est
+            // la course webhook approuvé / cron (revue sécurité #83).
+            if ($requireUnpaid
+                && ($locked->paid_at !== null || $locked->isPaymentSuccessful())) {
+                throw new OrderRejected(
+                    'ORDER_INVALID_TRANSITION',
+                    'Cette commande a été payée entre-temps.',
+                    409,
+                    ['status' => $from],
+                );
+            }
+
             $target = self::TRANSITIONS[$action][$from] ?? null;
 
             if ($target === null) {

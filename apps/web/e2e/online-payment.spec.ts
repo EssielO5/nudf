@@ -88,6 +88,7 @@ function skipWhenProviderIsNotFake(): void {
 interface PaymentInfo {
   order_reference: string;
   merchant_reference: string;
+  provider_reference: string;
   amount: number;
   currency: string;
 }
@@ -95,7 +96,7 @@ interface PaymentInfo {
 function paymentInfo(providerReference: string): PaymentInfo {
   const output = runApiTinker(
     `$payment = App\\Models\\Payment::where('provider_reference', ${JSON.stringify(providerReference)})->firstOrFail(); ` +
-      `echo json_encode(['order_reference' => $payment->order->reference, 'merchant_reference' => $payment->merchant_reference, 'amount' => (int) $payment->amount, 'currency' => (string) $payment->currency]);`,
+      `echo json_encode(['order_reference' => $payment->order->reference, 'merchant_reference' => $payment->merchant_reference, 'provider_reference' => (string) $payment->provider_reference, 'amount' => (int) $payment->amount, 'currency' => (string) $payment->currency]);`,
   );
 
   return JSON.parse(output) as PaymentInfo;
@@ -116,9 +117,9 @@ async function approvePayment(
   const payload = JSON.stringify({
     id: `evt-e2e-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
     name: "transaction.approved",
-    object_id: info.merchant_reference,
+    object_id: info.provider_reference,
     object: {
-      id: info.merchant_reference,
+      id: info.provider_reference,
       merchant_reference: info.merchant_reference,
       // FedaPay sandbox exprime le montant en unités XOF, pas en centimes.
       amount: Math.floor(info.amount / 100),
@@ -145,9 +146,9 @@ async function declinePayment(
   const payload = JSON.stringify({
     id: `evt-e2e-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
     name: "transaction.declined",
-    object_id: info.merchant_reference,
+    object_id: info.provider_reference,
     object: {
-      id: info.merchant_reference,
+      id: info.provider_reference,
       merchant_reference: info.merchant_reference,
       amount: Math.floor(info.amount / 100),
       currency: { iso: info.currency },

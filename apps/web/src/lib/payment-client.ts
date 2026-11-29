@@ -1,7 +1,12 @@
 import {
   PaymentIntentResponseSchema,
+  PaymentStatusOrderSchema,
+  PaymentStatusPaymentSchema,
+  PaymentStatusResponseSchema,
   type PaymentIntentResponse,
+  type PaymentStatusResponse,
 } from "@nudf/shared-types";
+import { z } from "zod";
 import { apiErrorFrom } from "@/lib/api-error";
 
 /**
@@ -10,6 +15,10 @@ import { apiErrorFrom } from "@/lib/api-error";
  * Les URLs de démarrage, de statut et de nouvelle tentative sont signées et
  * temporaires. Elles sont appelées telles quelles, sans cookie ni téléphone :
  * la signature est la preuve, et le serveur reste seul juge du statut.
+ *
+ * Le statut et la relance ne renvoient qu'une commande minimale (revue #83) :
+ * les URLs déjà reçues sont conservées dans le contexte, et seule une
+ * nouvelle tentative apporte ses propres liens signés.
  */
 
 async function readPaymentResponse(
@@ -22,6 +31,18 @@ async function readPaymentResponse(
   }
 
   return PaymentIntentResponseSchema.parse(data);
+}
+
+async function readPaymentStatusResponse(
+  response: Response,
+): Promise<PaymentStatusResponse> {
+  const data: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw apiErrorFrom(response, data);
+  }
+
+  return PaymentStatusResponseSchema.parse(data);
 }
 
 export async function startOrderPayment(
@@ -39,8 +60,8 @@ export async function startOrderPayment(
 
 export async function refreshPaymentStatus(
   statusUrl: string,
-): Promise<PaymentIntentResponse> {
-  return readPaymentResponse(
+): Promise<PaymentStatusResponse> {
+  return readPaymentStatusResponse(
     await fetch(statusUrl, {
       method: "GET",
       cache: "no-store",
@@ -52,8 +73,8 @@ export async function refreshPaymentStatus(
 
 export async function retryPayment(
   retryUrl: string,
-): Promise<PaymentIntentResponse> {
-  return readPaymentResponse(
+): Promise<PaymentStatusResponse> {
+  return readPaymentStatusResponse(
     await fetch(retryUrl, {
       method: "POST",
       cache: "no-store",
@@ -65,7 +86,39 @@ export async function retryPayment(
 
 const PAYMENT_CONTEXT_KEY = "nudf.payment-context.v1";
 
-export type PaymentContext = PaymentIntentResponse;
+/**
+ * Contexte stocké dans l'onglet courant. Les URLs de suivi et de relance
+ * restent obligatoires : un statut minimal ne les renvoie pas, il ne doit
+ * jamais les effacer.
+ */
+const PaymentContextSchema = z.object({
+  order: PaymentStatusOrderSchema,
+  payment: PaymentStatusPaymentSchema.extend({
+    status_url: z.string(),
+    retry_url: z.string(),
+  }),
+});
+
+export type PaymentContext = z.infer<typeof PaymentContextSchema>;
+
+/**
+ * Fusionne une réponse de statut ou de relance avec le contexte courant.
+ * Une réponse de statut ne porte pas de liens : on garde ceux déjà reçus.
+ * Une relance porte les liens de la nouvelle tentative : ils remplacent.
+ */
+export function mergePaymentContext(
+  current: PaymentContext,
+  next: PaymentStatusResponse,
+): PaymentContext {
+  return {
+    order: next.order,
+    payment: {
+      ...next.payment,
+      status_url: next.payment.status_url ?? current.payment.status_url,
+      retry_url: next.payment.retry_url ?? current.payment.retry_url,
+    },
+  };
+}
 
 /**
  * Garde le contexte de paiement dans l'onglet courant, le temps du retour
@@ -78,9 +131,15 @@ export function rememberPaymentContext(context: PaymentContext): void {
   }
 
   try {
+    const parsed = PaymentContextSchema.safeParse(context);
+
+    if (!parsed.success) {
+      return;
+    }
+
     window.sessionStorage.setItem(
       PAYMENT_CONTEXT_KEY,
-      JSON.stringify(context),
+      JSON.stringify(parsed.data),
     );
   } catch {
     // Mode privé ou quota : la page de retour peut encore demander la
@@ -100,7 +159,7 @@ export function recallPaymentContext(): PaymentContext | null {
       return null;
     }
 
-    const parsed = PaymentIntentResponseSchema.safeParse(JSON.parse(raw));
+    const parsed = PaymentContextSchema.safeParse(JSON.parse(raw));
 
     return parsed.success ? parsed.data : null;
   } catch {

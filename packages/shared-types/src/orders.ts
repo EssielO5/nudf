@@ -154,6 +154,40 @@ export type PaymentIntentResponse = z.infer<
 >;
 
 /**
+ * Réponse minimale de statut ou de relance (revue sécurité #83).
+ *
+ * La page de retour n'a besoin ni du nom, ni de l'adresse, ni des lignes de la
+ * commande : une URL signée fuit plus facilement qu'un cookie et ne doit pas
+ * transporter de PII. Le statut ne re-signe pas les liens ; seule une nouvelle
+ * tentative renvoie ses propres URLs.
+ */
+export const PaymentStatusOrderSchema = z.object({
+  reference: z.string(),
+  status: OrderStatusSchema,
+  is_guest: z.boolean(),
+  payment_status: z.string(),
+  paid_at: z.string().nullable(),
+});
+export type PaymentStatusOrder = z.infer<typeof PaymentStatusOrderSchema>;
+
+export const PaymentStatusPaymentSchema = PaymentSummarySchema.extend({
+  checkout_url: z.string().nullable(),
+  status_url: z.string().nullable(),
+  retry_url: z.string().nullable(),
+});
+export type PaymentStatusPayment = z.infer<
+  typeof PaymentStatusPaymentSchema
+>;
+
+export const PaymentStatusResponseSchema = z.object({
+  order: PaymentStatusOrderSchema,
+  payment: PaymentStatusPaymentSchema,
+});
+export type PaymentStatusResponse = z.infer<
+  typeof PaymentStatusResponseSchema
+>;
+
+/**
  * Historique du compte client (ticket #74). La liste ne porte que les
  * commandes du compte connecté ; aucune référence d'un autre client.
  */

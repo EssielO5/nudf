@@ -214,9 +214,9 @@ signature absente ou modifiée répond `403 PAYMENT_LINK_INVALID`. Le provider
 
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
-| POST | `/api/v1/payments/start/{order}` | 🔏 signé | - | `{ order, payment }` ; démarre ou reprend la tentative active. `payment` porte `reference`, `status`, `amount`, `currency`, `checkout_url`, `expires_at`, `paid_at`, `refund_required`, `status_url` et `retry_url` ; 404 `ORDER_NOT_FOUND`, 409 `PAYMENT_ALREADY_SUCCEEDED`, 409 `PAYMENT_ORDER_CANCELLED`, 409 `PAYMENT_ORDER_NOT_PAYABLE`, 422 `PAYMENT_METHOD_UNAVAILABLE` pour une commande cash, 502 `PAYMENT_INIT_FAILED`, 429 `RATE_LIMITED` |
-| GET | `/api/v1/payments/{payment}/status` | 🔏 signé | - | `{ order, payment }` ; relit le statut auprès du prestataire ; 404 `PAYMENT_NOT_FOUND`, 429 `RATE_LIMITED` |
-| POST | `/api/v1/payments/{payment}/retry` | 🔏 signé | - | `{ order, payment }` ; reprend une tentative en attente ou en crée une nouvelle après échec, expiration ou annulation de la tentative, tant que la commande reste payable ; 409 `PAYMENT_ALREADY_SUCCEEDED` pour une commande payée, 409 `PAYMENT_ORDER_CANCELLED` pour une commande annulée, 429 `RATE_LIMITED` |
+| POST | `/api/v1/payments/start/{order}` | 🔏 signé | - | `{ order, payment }` ; démarre ou reprend la tentative active. `payment` porte `reference`, `status`, `amount`, `currency`, `checkout_url`, `expires_at`, `paid_at`, `refund_required`, `status_url` et `retry_url` ; 404 `ORDER_NOT_FOUND`, 409 `PAYMENT_ALREADY_SUCCEEDED`, 409 `PAYMENT_ORDER_CANCELLED`, 409 `PAYMENT_ORDER_NOT_PAYABLE`, 422 `PAYMENT_METHOD_UNAVAILABLE` pour une commande cash, 502 `PAYMENT_INIT_FAILED`, 502 `PAYMENT_STATUS_FETCH_FAILED` si une tentative existante ne peut pas être vérifiée, 429 `RATE_LIMITED` |
+| GET | `/api/v1/payments/{payment}/status` | 🔏 signé | - | `{ order, payment }` minimal : `order` porte `reference`, `status`, `is_guest`, `payment_status`, `paid_at` ; `payment` porte `reference`, `status`, `amount`, `currency`, `expires_at`, `paid_at`, `refund_required` ; ni nom, ni téléphone, ni adresse, ni notes, ni lignes, ni `payment_start_url`, et aucun lien re-signé. Relit le statut auprès du prestataire ; une panne garde le dernier statut connu et répond `200` ; 404 `PAYMENT_NOT_FOUND`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/payments/{payment}/retry` | 🔏 signé | - | `{ order, payment }` minimal ; reprend une tentative en attente ou en crée une nouvelle après échec, expiration ou annulation de la tentative, tant que la commande reste payable. Une nouvelle tentative renvoie `checkout_url`, `status_url` et `retry_url` pour elle seule ; 409 `PAYMENT_ALREADY_SUCCEEDED` pour une commande payée, 409 `PAYMENT_ORDER_CANCELLED` pour une commande annulée, 502 `PAYMENT_STATUS_FETCH_FAILED` si l'ancienne tentative ne peut pas être vérifiée, 429 `RATE_LIMITED` |
 | POST | `/api/v1/webhooks/fedapay` | 🌐 signature HMAC | payload brut FedaPay | `{ ok: true }` ; signature `X-FEDAPAY-SIGNATURE` et timestamp vérifiés (300 s), événement dédupliqué, montant et devise comparés au serveur, paiement et commande mis à jour ; 401 `PAYMENT_WEBHOOK_SIGNATURE_INVALID`, 400 `PAYMENT_WEBHOOK_PAYLOAD_INVALID`, 422 `PAYMENT_INVALID_AMOUNT`, 429 `RATE_LIMITED` ; un rejeu répond `200` sans retraitement |
 
 Le montant et la devise viennent de `orders.total` et `orders.currency`,
@@ -230,15 +230,27 @@ téléphone, email, adresse ni donnée carte.
 
 L'expiration (`orders:expire`) relit toutes les tentatives de la commande chez
 le prestataire avant de conclure : une tentative approuvée en retard crédite la
-commande au lieu de l'annuler. Chaque transition terminale est auditée
-(`payment_failed`, avec `PAYMENT_EXPIRED`, `PAYMENT_DECLINED` ou
-`PAYMENT_CANCELLED`) et le client lié à un compte reçoit un email de statut de
-paiement (`PaymentStatusUpdate`) ; un invité garde le suivi par référence et
-téléphone. Une commande en ligne jamais payée ne produit ni email de nouvelle
-commande ni email d'annulation au restaurant. Après un échec, une annulation
-ou une expiration d'une tentative, `retry` réutilise la commande et crée une
-nouvelle référence marchande tant que la commande reste payable ; une commande
-déjà payée ou annulée répond `409`.
+commande au lieu de l'annuler. La réconciliation est fermée par défaut : si une
+lecture échoue ou si le statut reçu ne correspond pas au montant, à la devise,
+à la référence ou à la transaction, la tentative reste en attente, la commande
+n'est ni expirée ni annulée, et l'expiration est retentée au passage suivant.
+Un `approved` non vérifiable marque le remboursement à traiter
+(`payment_refund_required`, motif `PAYMENT_UNVERIFIED_APPROVAL`) au lieu de
+créditer ou d'annuler à l'aveugle. `start` et `retry` répondent
+`502 PAYMENT_STATUS_FETCH_FAILED` plutôt que d'ouvrir une nouvelle tentative
+non prouvée.
+
+Chaque transition terminale est auditée (`payment_failed`, avec
+`PAYMENT_EXPIRED`, `PAYMENT_DECLINED` ou `PAYMENT_CANCELLED`) une seule fois,
+même en cas de rejeu ou de course. Le client lié à un compte reçoit un email de
+statut de paiement (`PaymentStatusUpdate`) ; un invité garde le suivi par
+référence et téléphone. Une commande en ligne jamais payée ne produit ni email
+de nouvelle commande ni email d'annulation au restaurant. Après un échec, une
+annulation ou une expiration d'une tentative, `retry` réutilise la commande et
+crée une nouvelle référence marchande tant que la commande reste payable ; une
+commande déjà payée ou annulée répond `409`. Les réponses de statut et de
+relance ne contiennent aucune PII de commande et ne re-signent pas les liens à
+chaque lecture.
 
 ---
 

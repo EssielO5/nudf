@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\PresentsPaymentAttempt;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Tentative de paiement exposée au navigateur (ticket #82, ADR-032).
+ * Tentative de paiement exposée au navigateur au démarrage (ticket #82).
  *
  * Le montant et la devise viennent du serveur. Les URLs de statut et de
  * nouvelle tentative sont signées et temporaires ; aucun téléphone, aucune
@@ -20,22 +21,18 @@ use Illuminate\Support\Facades\URL;
  */
 final class PaymentResource extends JsonResource
 {
+    use PresentsPaymentAttempt;
+
     /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
         return [
-            'reference' => (string) $this->merchant_reference,
-            'status' => (string) $this->status,
-            'amount' => (int) $this->amount,
-            'currency' => (string) $this->currency,
+            ...$this->paymentAttemptFields(),
             'checkout_url' => (string) $this->status === 'pending'
                 ? $this->checkout_url
                 : null,
-            'expires_at' => $this->expires_at?->toISOString(),
-            'paid_at' => $this->paid_at?->toISOString(),
-            'refund_required' => $this->refund_required_at !== null,
             'status_url' => URL::temporarySignedRoute(
                 'api.v1.payments.status',
                 now()->addHours(2),

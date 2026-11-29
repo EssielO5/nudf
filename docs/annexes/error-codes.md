@@ -154,7 +154,7 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 | `PAYMENT_WEBHOOK_SIGNATURE_INVALID` | 401 | Signature du webhook invalide. | Signature absente, invalide ou timestamp hors tolérance (300 s) |
 | `PAYMENT_WEBHOOK_PAYLOAD_INVALID` | 400 | Le contenu du webhook est invalide. | Signature valide mais JSON illisible |
 | `PAYMENT_WEBHOOK_ALREADY_PROCESSED` | 409 | Cette notification a déjà été traitée. | Réservé : un rejeu répond `200` pour arrêter les tentatives, sans retraitement |
-| `PAYMENT_STATUS_FETCH_FAILED` | 502 | Échec de récupération du statut. Réessayez. | Code conservé pour un appel direct ; le retour navigateur garde le dernier statut connu et répond 200 |
+| `PAYMENT_STATUS_FETCH_FAILED` | 502 | Échec de récupération du statut. Réessayez. | Une relance ou un démarrage ne peut pas vérifier l'ancienne tentative et refuse d'en ouvrir une nouvelle (fail-closed) ; le retour navigateur de statut garde le dernier statut connu et répond 200 |
 | `PAYMENT_REFUND_FORBIDDEN` | 403 | Cette commande ne peut pas être remboursée. | Réservé au remboursement admin (lot ultérieur) |
 
 ---

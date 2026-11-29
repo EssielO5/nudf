@@ -8,7 +8,9 @@ use App\Http\Controllers\Concerns\AbortsWithErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\PaymentOrderResource;
 use App\Http\Resources\PaymentResource;
+use App\Http\Resources\PaymentStatusResource;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\PaymentProvider;
@@ -25,6 +27,8 @@ use Illuminate\Support\Str;
  * Les trois routes de navigation sont signées et temporaires : la possession
  * de l'URL prouve que le navigateur vient de créer ou de suivre la commande,
  * sans transporter le téléphone dans l'URL. Aucune ne porte de donnée client.
+ * Le statut et la relance renvoient une commande minimale (revue #83) : une
+ * URL signée ne doit pas devenir un bearer de nom, d'adresse ou de notes.
  */
 final class PaymentController extends Controller
 {
@@ -45,14 +49,17 @@ final class PaymentController extends Controller
             $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
         }
 
-        return $this->respond($this->run(fn (): Payment => $this->payments->start($model)), $model);
+        return $this->respondStart(
+            $this->run(fn (): Payment => $this->payments->start($model)),
+            $model,
+        );
     }
 
     public function status(string $payment): JsonResponse
     {
         $model = $this->findPayment($payment);
 
-        return $this->respond(
+        return $this->respondStatus(
             $this->run(fn (): Payment => $this->payments->refresh($model)),
             $model->order,
         );
@@ -62,9 +69,10 @@ final class PaymentController extends Controller
     {
         $model = $this->findPayment($payment);
 
-        return $this->respond(
+        return $this->respondStatus(
             $this->run(fn (): Payment => $this->payments->retry($model)),
             $model->order,
+            withAttemptLinks: true,
         );
     }
 
@@ -128,7 +136,7 @@ final class PaymentController extends Controller
         }
     }
 
-    private function respond(Payment $payment, ?Order $order): JsonResponse
+    private function respondStart(Payment $payment, ?Order $order): JsonResponse
     {
         $order ??= $payment->order;
 
@@ -144,11 +152,35 @@ final class PaymentController extends Controller
 
         $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
 
-        // TODO(#86): minimiser la réponse de statut (PII) et le TTL glissant
-        // des URLs signées, cf. revue sécurité #82.
+        // TODO(#86): décision propriétaire sur le TTL des URLs signées
+        // (ADR-032 fixe deux heures) et minimisation de la réponse de
+        // démarrage. Le statut et la relance sont déjà minimaux (#83).
         return response()->json([
             'order' => new OrderResource($fresh),
             'payment' => new PaymentResource($payment),
+        ]);
+    }
+
+    private function respondStatus(
+        Payment $payment,
+        ?Order $order,
+        bool $withAttemptLinks = false,
+    ): JsonResponse {
+        $order ??= $payment->order;
+
+        if ($order === null) {
+            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        $fresh = $order->fresh();
+
+        if ($fresh === null) {
+            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        return response()->json([
+            'order' => new PaymentOrderResource($fresh),
+            'payment' => new PaymentStatusResource($payment, $withAttemptLinks),
         ]);
     }
 }

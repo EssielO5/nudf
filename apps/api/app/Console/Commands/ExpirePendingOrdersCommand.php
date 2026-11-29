@@ -77,7 +77,11 @@ final class ExpirePendingOrdersCommand extends Command
             ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
                 foreach ($orders as $order) {
                     try {
-                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                        $lifecycle->expire(
+                            $order,
+                            OrderLifecycle::PAYMENT_EXPIRED_REASON,
+                            requireUnpaid: true,
+                        );
                         $expired++;
                     } catch (OrderRejected) {
                         // Une transition concurrente fait foi.
@@ -121,7 +125,14 @@ final class ExpirePendingOrdersCommand extends Command
                     }
 
                     try {
-                        $payments->reconcileOrder($order);
+                        if (! $payments->reconcileOrder($order)) {
+                            Log::warning('payments.expiration_skipped_unverified', [
+                                'payment_reference' => $payment->merchant_reference,
+                                'order_reference' => (string) $order->reference,
+                            ]);
+
+                            continue;
+                        }
 
                         $order = $order->fresh();
                         $payment = $payment->fresh();
@@ -146,7 +157,11 @@ final class ExpirePendingOrdersCommand extends Command
                             && (string) $order->status === 'pending'
                             && $order->paid_at === null
                             && ! $order->isPaymentSuccessful()) {
-                            $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                            $lifecycle->expire(
+                                $order,
+                                OrderLifecycle::PAYMENT_EXPIRED_REASON,
+                                requireUnpaid: true,
+                            );
                             $expired++;
                         }
                     } catch (PaymentRejected|OrderRejected) {
@@ -176,7 +191,13 @@ final class ExpirePendingOrdersCommand extends Command
             ->chunkById(100, function ($orders) use ($payments, $lifecycle, &$expired): void {
                 foreach ($orders as $order) {
                     try {
-                        $payments->reconcileOrder($order);
+                        if (! $payments->reconcileOrder($order)) {
+                            Log::warning('payments.expiration_skipped_unverified', [
+                                'order_reference' => (string) $order->reference,
+                            ]);
+
+                            continue;
+                        }
 
                         $order = $order->fresh();
 
@@ -187,7 +208,11 @@ final class ExpirePendingOrdersCommand extends Command
                             continue;
                         }
 
-                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                        $lifecycle->expire(
+                            $order,
+                            OrderLifecycle::PAYMENT_EXPIRED_REASON,
+                            requireUnpaid: true,
+                        );
                         $expired++;
                     } catch (PaymentRejected|OrderRejected) {
                         // Une acceptation concurrente fait foi.

@@ -89,7 +89,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
 | `payment_failed` | Échec d'initiation, refus, annulation ou expiration d'une tentative (#82, #83) | `order` | `payment_reference`, `provider`, `payment_status`, `reason` (`PAYMENT_EXPIRED`, `PAYMENT_DECLINED`, `PAYMENT_CANCELLED` ou `PAYMENT_INIT_FAILED`) ; aucune donnée carte |
 | `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
-| `payment_refund_required` | Paiement reçu après annulation, commande annulée après paiement ou seconde tentative approuvée (#82) | `order` | `payment_reference`, `payment_status`, `amount`, `currency`, `reason` |
+| `payment_refund_required` | Paiement reçu après annulation, commande annulée après paiement, seconde tentative approuvée ou approbation non vérifiable (#82, #83) | `order` | `payment_reference`, `payment_status`, `amount`, `currency`, `reason` (`PAYMENT_CANCELLED_ORDER`, `PAYMENT_MULTIPLE_APPROVED` ou `PAYMENT_UNVERIFIED_APPROVAL`) |
 | `payment_webhook_received` | Webhook signé traité (#82) | `order` | `event_type`, `payment_status`, `outcome` (`applied`, `ignored`, `refund_required`, `rejected`, `replayed`), `amount`, `currency` ; payload expurgé, jamais de PII |
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
