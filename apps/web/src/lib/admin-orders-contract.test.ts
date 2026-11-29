@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   AdminOrderListResponseSchema,
   AdminOrderResponseSchema,
+  AdminOrderResponseWithPaymentsSchema,
+  ProcessRefundPayloadSchema,
+  StoreRefundPayloadSchema,
+  StoreSettlementPayloadSchema,
 } from "@nudf/shared-types";
 
 /**
@@ -63,6 +67,7 @@ const detail = {
       "delivery_notes",
     ],
   },
+  payments: [],
   updated_at: "2026-11-27T10:05:00.000Z",
 };
 
@@ -138,5 +143,103 @@ describe("contrat admin commandes", () => {
         },
       }),
     ).not.toThrow();
+  });
+
+  it("valide le paiement et le remboursement admin sans donnée carte", () => {
+    const parsed = AdminOrderResponseWithPaymentsSchema.parse({
+      order: {
+        ...detail,
+        payments: [
+          {
+            id: 7,
+            reference: "PAY-20261129-ABCDEFGHIJ",
+            status: "approved",
+            method: "mtn_mobile_money",
+            amount: 550000,
+            currency: "XOF",
+            paid_at: "2026-11-29T10:00:00.000Z",
+            refundable_amount: 550000,
+            refunds: [
+              {
+                id: 3,
+                payment_id: 7,
+                reference: "REF-20261129-ABCDEFGHIJ",
+                payment_reference: "PAY-20261129-ABCDEFGHIJ",
+                amount: 550000,
+                currency: "XOF",
+                method: "mtn_mobile_money",
+                channel: "automatic",
+                status: "completed",
+                reason: "Commande annulée.",
+                provider_reference: "FAKE-RFD-1",
+                failure_reason: null,
+                requested_at: "2026-11-29T10:00:00.000Z",
+                processed_at: "2026-11-29T10:01:00.000Z",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(parsed.order.payments[0]?.refundable_amount).toBe(550000);
+    expect(parsed.order.payments[0]?.refunds[0]?.status).toBe("completed");
+  });
+
+  it("refuse une donnée carte dans la charge de remboursement", () => {
+    expect(() =>
+      StoreRefundPayloadSchema.parse({
+        amount: 550000,
+        reason: "Commande annulée.",
+        idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+        card_number: "4242424242424242",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      StoreRefundPayloadSchema.parse({
+        amount: 550000,
+        reason: "Commande annulée.",
+        idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      StoreRefundPayloadSchema.parse({
+        amount: 550001,
+        reason: "Commande annulée.",
+        idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+      }),
+    ).toThrow();
+  });
+
+  it("valide la clôture d'un remboursement et la charge de reversement", () => {
+    expect(() =>
+      ProcessRefundPayloadSchema.parse({
+        status: "completed",
+        provider_reference: "BANK-REF-1",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      ProcessRefundPayloadSchema.parse({ status: "paid" }),
+    ).toThrow();
+
+    expect(() =>
+      StoreSettlementPayloadSchema.parse({
+        restaurant_id: 1,
+        period_start: "2026-11-01",
+        period_end: "2026-11-30",
+        notes: "Reversement de novembre.",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      StoreSettlementPayloadSchema.parse({
+        restaurant_id: 1,
+        period_start: "2026-11-30",
+        period_end: "2026-11-01",
+      }),
+    ).toThrow();
   });
 });

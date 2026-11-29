@@ -9,9 +9,9 @@ interface AdminLayoutProps {
 /**
  * Cadre commun du back-office admin (ticket #75).
  *
- * La navigation reste volontairement minimale : validation des restaurants et
- * commandes. Les pages appliquent elles-mêmes le contrôle de session et de
- * rôle ; ce layout ne rend aucune donnée métier.
+ * La navigation reste volontairement minimale : validation des restaurants,
+ * commandes et reversements. Les pages appliquent elles-mêmes le contrôle de
+ * session et de rôle ; ce layout ne rend aucune donnée métier.
  */
 export default async function AdminLayout({
   children,
@@ -39,6 +39,12 @@ export default async function AdminLayout({
               className="inline-flex min-h-11 items-center border border-transparent px-3 text-foreground underline-offset-4 hover:border-border hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {t("nav_orders")}
+            </Link>
+            <Link
+              href={`/${locale}/admin/reversements`}
+              className="inline-flex min-h-11 items-center border border-transparent px-3 text-foreground underline-offset-4 hover:border-border hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {t("nav_settlements")}
             </Link>
           </nav>
         </div>

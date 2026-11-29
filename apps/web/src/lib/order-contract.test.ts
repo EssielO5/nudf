@@ -25,6 +25,7 @@ const order = {
   paid_at: null,
   payment: null,
   payment_start_url: null,
+  refunds: [],
   is_guest: true,
   customer_name: "Awa Sossou",
   customer_phone: "+229******89",
@@ -236,5 +237,51 @@ describe("contrat commande invitée", () => {
 
     expect(parsed.order.cancellation_reason).toBe("Rupture de stock.");
     expect(parsed.order.timeline[1]?.action).toBe("rejected");
+  });
+
+  it("accepte le statut d'un remboursement visible par le client", () => {
+    const parsed = OrderResponseSchema.parse({
+      order: {
+        ...order,
+        status: "cancelled",
+        refunds: [
+          {
+            reference: "REF-20261129-ABCDEFGHIJ",
+            amount: 550000,
+            currency: "XOF",
+            method: "mtn_mobile_money",
+            channel: "automatic",
+            status: "completed",
+            requested_at: "2026-11-29T10:00:00.000Z",
+            processed_at: "2026-11-29T10:01:00.000Z",
+          },
+        ],
+      },
+    });
+
+    expect(parsed.order.refunds[0]?.status).toBe("completed");
+    expect(parsed.order.refunds[0]?.amount).toBe(550000);
+  });
+
+  it("refuse un statut de remboursement hors liste fermée", () => {
+    expect(() =>
+      OrderResponseSchema.parse({
+        order: {
+          ...order,
+          refunds: [
+            {
+              reference: "REF-20261129-ABCDEFGHIJ",
+              amount: 550000,
+              currency: "XOF",
+              method: "mtn_mobile_money",
+              channel: "automatic",
+              status: "paid",
+              requested_at: null,
+              processed_at: null,
+            },
+          ],
+        },
+      }),
+    ).toThrow();
   });
 });

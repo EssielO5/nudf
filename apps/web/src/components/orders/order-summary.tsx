@@ -248,6 +248,73 @@ export function OrderSummary({
         </dl>
       </section>
 
+      {order.refunds.length === 0 ? null : (
+        <section
+          aria-labelledby="order-refunds-title"
+          data-testid="order-refunds"
+          className="border border-border bg-card p-5"
+        >
+          <h2
+            id="order-refunds-title"
+            className="font-display text-xl font-bold"
+          >
+            {t("refunds_title")}
+          </h2>
+          <ul className="mt-3 flex flex-col border-t border-border">
+            {order.refunds.map((refund) => (
+              <li
+                key={refund.reference}
+                data-testid="order-refund"
+                data-refund-reference={refund.reference}
+                className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p
+                    data-testid="order-refund-status"
+                    data-status={refund.status}
+                    className="font-bold text-foreground"
+                  >
+                    {t(`refund_status_${refund.status}`)}
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {refund.status === "failed"
+                      ? t("refund_amount_requested")
+                      : t("refund_amount")}{" "}
+                    :{" "}
+                    <span className="font-semibold text-foreground">
+                      {formatPriceFcfa(refund.amount)}
+                    </span>
+                  </p>
+                  {refund.channel === "manual" &&
+                  refund.status !== "completed" &&
+                  refund.status !== "failed" ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {t("refund_manual_delay")}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="shrink-0 text-xs text-muted-foreground">
+                  {refund.requested_at === null ? null : (
+                    <p>
+                      {t("refund_requested_at", {
+                        date: formatDateTime(refund.requested_at, locale),
+                      })}
+                    </p>
+                  )}
+                  {refund.processed_at === null ? null : (
+                    <p>
+                      {t("refund_processed_at", {
+                        date: formatDateTime(refund.processed_at, locale),
+                      })}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {order.timeline.length === 0 ? null : (
         <section
           aria-labelledby="order-timeline-title"

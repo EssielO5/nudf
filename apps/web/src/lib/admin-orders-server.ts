@@ -1,10 +1,10 @@
 import {
   AdminOrderListResponseSchema,
-  AdminOrderResponseSchema,
+  AdminOrderResponseWithPaymentsSchema,
   AdminOrderRestaurantOptionsResponseSchema,
-  type AdminOrder,
   type AdminOrderListResponse,
   type AdminOrderRestaurantOption,
+  type AdminOrderWithPayments,
   type OrderStatus,
 } from "@nudf/shared-types";
 import { getSessionJson } from "@/lib/auth-server";
@@ -40,8 +40,8 @@ export async function getAdminOrders(
   );
 }
 
-export async function getAdminOrder(id: number): Promise<AdminOrder> {
-  return AdminOrderResponseSchema.parse(
+export async function getAdminOrder(id: number): Promise<AdminOrderWithPayments> {
+  return AdminOrderResponseWithPaymentsSchema.parse(
     await getSessionJson(`/api/v1/admin/orders/${id}`),
   ).order;
 }
@@ -52,7 +52,7 @@ export async function getAdminOrder(id: number): Promise<AdminOrder> {
  * L'API plafonne la réponse à 500 lignes ; au-delà, une recherche dédiée
  * remplacera la liste complète (#80).
  */
-export async function getAdminOrderRestaurantOptions(): Promise<
+export async function getAdminRestaurantOptions(): Promise<
   AdminOrderRestaurantOption[]
 > {
   return AdminOrderRestaurantOptionsResponseSchema.parse(

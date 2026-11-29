@@ -103,6 +103,18 @@ export async function sessionWrite(
   return data;
 }
 
+/** Lecture JSON authentifiée, avec l'enveloppe d'erreur uniforme. */
+export async function sessionRead(path: string): Promise<unknown> {
+  const response = await sessionFetch(path, { method: "GET" });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw apiErrorFrom(response, data);
+  }
+
+  return data;
+}
+
 /**
  * Upload multipart authentifié (ticket #63).
  *

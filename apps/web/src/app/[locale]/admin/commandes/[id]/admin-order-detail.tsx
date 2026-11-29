@@ -4,18 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type {
-  AdminOrder,
   AdminOrderMaskedField,
+  AdminOrderWithPayments,
+  AdminPayment,
+  AdminRefund,
 } from "@nudf/shared-types";
 import { Button } from "@/components/ui/button";
 import { ADMIN_ORDER_STATUS_CLASS } from "@/lib/admin-order-status";
-import { revealAdminOrderPersonalData } from "@/lib/admin-orders-client";
+import { revealAdminOrderPersonalData, refreshAdminOrder } from "@/lib/admin-orders-client";
+import { processRefund, requestRefund } from "@/lib/admin-refunds-client";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
 import { orderErrorMessage } from "@/lib/order-client";
 
 interface AdminOrderDetailScreenProps {
   locale: string;
-  initial: AdminOrder;
+  initial: AdminOrderWithPayments;
 }
 
 type Notice = { kind: "success" | "error"; text: string };
@@ -27,10 +30,42 @@ const PAYMENT_STATUS_KEYS = {
   approved: "payment_status_approved",
   paid: "payment_status_paid",
   failed: "payment_status_failed",
+  declined: "payment_status_declined",
+  cancelled: "payment_status_cancelled",
+  expired: "payment_status_expired",
   refunded: "payment_status_refunded",
 } as const;
 
 type PaymentStatusKey = keyof typeof PAYMENT_STATUS_KEYS;
+
+const METHOD_KEYS = {
+  mtn_mobile_money: "method_mtn_mobile_money",
+  moov_money: "method_moov_money",
+  celtiis_cash: "method_celtiis_cash",
+  card: "method_card",
+  other: "method_other",
+} as const;
+
+type PaymentMethodKey = keyof typeof METHOD_KEYS;
+
+const REFUND_STATUS_KEYS = {
+  processing: "refund_status_processing",
+  manual: "refund_status_manual",
+  completed: "refund_status_completed",
+  failed: "refund_status_failed",
+} as const;
+
+type RefundStatusKey = keyof typeof REFUND_STATUS_KEYS;
+
+function newIdempotencyKey(): string {
+  const cryptoApi = globalThis.crypto;
+
+  if (typeof cryptoApi?.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+
+  return `refund-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 /**
  * Détail admin d'une commande (ticket #75).
@@ -48,6 +83,11 @@ export function AdminOrderDetailScreen({
   const [order, setOrder] = useState(initial);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [refundForms, setRefundForms] = useState<
+    Record<number, { amount: string; reason: string }>
+  >({});
+  const [refundPending, setRefundPending] = useState<number | null>(null);
+  const [refundNotice, setRefundNotice] = useState<Notice | null>(null);
 
   const masked = new Set<AdminOrderMaskedField>(
     order.personal_data.masked_fields,
@@ -79,6 +119,96 @@ export function AdminOrderDetailScreen({
       });
     } finally {
       setPending(false);
+    }
+  }
+
+  async function handleRefund(payment: AdminPayment): Promise<void> {
+    if (refundPending !== null) {
+      return;
+    }
+
+    const form = refundForms[payment.id] ?? { amount: "", reason: "" };
+    const amountFcfa = Number(form.amount.replace(",", "."));
+
+    if (
+      !Number.isFinite(amountFcfa) ||
+      amountFcfa <= 0 ||
+      form.reason.trim().length < 3
+    ) {
+      setRefundNotice({ kind: "error", text: t("refund_validation") });
+      return;
+    }
+
+    const amount = Math.round(amountFcfa * 100);
+
+    if (amount > payment.refundable_amount) {
+      setRefundNotice({ kind: "error", text: t("refund_amount_too_high") });
+      return;
+    }
+
+    setRefundPending(payment.id);
+    setRefundNotice(null);
+
+    try {
+      const refund = await requestRefund(payment.id, {
+        amount,
+        reason: form.reason.trim(),
+        idempotency_key: newIdempotencyKey(),
+      });
+
+      setOrder(await refreshAdminOrder(order.id));
+      setRefundForms((current) => {
+        const next = { ...current };
+        delete next[payment.id];
+        return next;
+      });
+      setRefundNotice({
+        kind: "success",
+        text:
+          refund.status === "failed"
+            ? t("refund_failed_notice")
+            : refund.status === "completed"
+              ? t("refund_completed_notice")
+              : t("refund_requested_notice"),
+      });
+    } catch (error: unknown) {
+      setRefundNotice({
+        kind: "error",
+        text: orderErrorMessage(error, t("refund_error")),
+      });
+    } finally {
+      setRefundPending(null);
+    }
+  }
+
+  async function handleRefundClosure(
+    refund: AdminRefund,
+    status: "completed" | "failed",
+  ): Promise<void> {
+    if (refundPending !== null) {
+      return;
+    }
+
+    setRefundPending(refund.id);
+    setRefundNotice(null);
+
+    try {
+      await processRefund(refund.id, { status });
+      setOrder(await refreshAdminOrder(order.id));
+      setRefundNotice({
+        kind: "success",
+        text:
+          status === "completed"
+            ? t("refund_completed_notice")
+            : t("refund_failed_notice"),
+      });
+    } catch (error: unknown) {
+      setRefundNotice({
+        kind: "error",
+        text: orderErrorMessage(error, t("refund_error")),
+      });
+    } finally {
+      setRefundPending(null);
     }
   }
 
@@ -299,6 +429,276 @@ export function AdminOrderDetailScreen({
           )}
         </section>
       </div>
+
+      <section
+        aria-labelledby="admin-order-payments-title"
+        data-testid="admin-order-payments"
+        className="border border-border bg-card p-4 sm:p-5"
+      >
+        <h2
+          id="admin-order-payments-title"
+          className="font-display text-2xl font-bold text-foreground"
+        >
+          {t("payments_title")}
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          {t("payments_intro")}
+        </p>
+
+        {refundNotice === null ? null : (
+          <p
+            role={refundNotice.kind === "error" ? "alert" : "status"}
+            data-testid="admin-refund-notice"
+            className={[
+              "mt-4 border p-3 text-sm leading-relaxed",
+              refundNotice.kind === "error"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : "border-primary/40 bg-primary/5 text-foreground",
+            ].join(" ")}
+          >
+            {refundNotice.text}
+          </p>
+        )}
+
+        {order.payments.length === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {t("payments_empty")}
+          </p>
+        ) : (
+          <ul className="mt-4 flex flex-col gap-4">
+            {order.payments.map((payment) => {
+              const methodKey =
+                payment.method === null
+                  ? undefined
+                  : METHOD_KEYS[payment.method as PaymentMethodKey];
+              const paymentKey =
+                PAYMENT_STATUS_KEYS[payment.status as PaymentStatusKey];
+              const form = refundForms[payment.id] ?? {
+                amount: "",
+                reason: "",
+              };
+
+              return (
+                <li
+                  key={payment.id}
+                  data-testid="admin-payment"
+                  data-payment-id={payment.id}
+                  className="border border-border bg-background p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-xs font-bold text-foreground">
+                        {payment.reference}
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {methodKey === undefined
+                          ? t("method_unknown")
+                          : t(methodKey)}
+                      </p>
+                    </div>
+                    <span
+                      data-testid="admin-payment-status"
+                      data-status={payment.status}
+                      className="inline-flex min-h-8 items-center border border-border bg-muted px-3 text-xs font-bold text-foreground"
+                    >
+                      {paymentKey === undefined
+                        ? payment.status
+                        : t(paymentKey)}
+                    </span>
+                  </div>
+
+                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                        {t("payment_amount")}
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-foreground">
+                        {formatPriceFcfa(payment.amount)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                        {t("payment_paid_at")}
+                      </dt>
+                      <dd className="mt-0.5 text-foreground">
+                        {payment.paid_at === null
+                          ? t("customer_missing")
+                          : formatDateTime(payment.paid_at, locale)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                        {t("refundable_amount")}
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-foreground">
+                        {formatPriceFcfa(payment.refundable_amount)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {payment.refunds.length === 0 ? null : (
+                    <ul
+                      data-testid="admin-refunds-list"
+                      className="mt-3 flex flex-col border-t border-border"
+                    >
+                      {payment.refunds.map((refund) => {
+                        const statusKey =
+                          REFUND_STATUS_KEYS[
+                            refund.status as RefundStatusKey
+                          ];
+
+                        return (
+                          <li
+                            key={refund.id}
+                            data-testid="admin-refund"
+                            data-refund-id={refund.id}
+                            className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <p
+                                data-testid="admin-refund-status"
+                                data-status={refund.status}
+                                className="text-sm font-bold text-foreground"
+                              >
+                                {statusKey === undefined
+                                  ? refund.status
+                                  : t(statusKey)}
+                              </p>
+                              <p className="mt-0.5 text-sm text-muted-foreground">
+                                {formatPriceFcfa(refund.amount)} ·{" "}
+                                {refund.channel === "automatic"
+                                  ? t("refund_channel_automatic")
+                                  : t("refund_channel_manual")}
+                              </p>
+                              <p className="mt-1 break-words text-sm text-foreground">
+                                {t("refund_reason", { reason: refund.reason })}
+                              </p>
+                              {refund.provider_reference === null ? null : (
+                                <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+                                  {refund.provider_reference}
+                                </p>
+                              )}
+                              {refund.failure_reason === null ? null : (
+                                <p className="mt-0.5 text-xs text-destructive">
+                                  {t("refund_failure", {
+                                    reason: refund.failure_reason,
+                                  })}
+                                </p>
+                              )}
+                            </div>
+                            {refund.status === "processing" ||
+                            refund.status === "manual" ? (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  data-testid="admin-refund-complete"
+                                  disabled={refundPending !== null}
+                                  onClick={() =>
+                                    void handleRefundClosure(
+                                      refund,
+                                      "completed",
+                                    )
+                                  }
+                                  className="inline-flex min-h-11 items-center border border-primary bg-primary px-3 text-xs font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                                >
+                                  {t("refund_mark_completed")}
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid="admin-refund-fail"
+                                  disabled={refundPending !== null}
+                                  onClick={() =>
+                                    void handleRefundClosure(refund, "failed")
+                                  }
+                                  className="inline-flex min-h-11 items-center border border-destructive px-3 text-xs font-bold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                                >
+                                  {t("refund_mark_failed")}
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {payment.status === "approved" &&
+                  payment.refundable_amount > 0 ? (
+                    <form
+                      data-testid="admin-refund-form"
+                      className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void handleRefund(payment);
+                      }}
+                    >
+                      <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
+                        {t("refund_amount_label")}
+                        <input
+                          type="number"
+                          min={1}
+                          max={Math.floor(payment.refundable_amount / 100)}
+                          step={1}
+                          required
+                          value={form.amount}
+                          onChange={(event) => {
+                            const amount = event.target.value;
+                            setRefundForms((current) => ({
+                              ...current,
+                              [payment.id]: {
+                                amount,
+                                reason: form.reason,
+                              },
+                            }));
+                          }}
+                          className="min-h-11 border border-border bg-background px-3 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        />
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {t("refund_amount_hint")}
+                        </span>
+                      </label>
+
+                      <label className="flex flex-col gap-1 text-sm font-semibold text-foreground sm:col-span-2">
+                        {t("refund_reason_label")}
+                        <textarea
+                          required
+                          minLength={3}
+                          maxLength={500}
+                          rows={2}
+                          value={form.reason}
+                          onChange={(event) => {
+                            const reason = event.target.value;
+                            setRefundForms((current) => ({
+                              ...current,
+                              [payment.id]: {
+                                amount: form.amount,
+                                reason,
+                              },
+                            }));
+                          }}
+                          className="border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        />
+                      </label>
+
+                      <div className="sm:col-span-2">
+                        <button
+                          type="submit"
+                          disabled={refundPending !== null}
+                          className="inline-flex min-h-11 items-center bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                        >
+                          {refundPending === payment.id
+                            ? t("refund_submitting")
+                            : t("refund_submit")}
+                        </button>
+                      </div>
+                    </form>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <section
         aria-labelledby="admin-order-items-title"

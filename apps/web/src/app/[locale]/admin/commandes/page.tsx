@@ -7,8 +7,8 @@ import { Pagination } from "@/components/pagination";
 import { ApiClientError } from "@/lib/api-client";
 import { ADMIN_ORDER_STATUS_CLASS } from "@/lib/admin-order-status";
 import {
-  getAdminOrderRestaurantOptions,
   getAdminOrders,
+  getAdminRestaurantOptions,
 } from "@/lib/admin-orders-server";
 import { getSessionUser } from "@/lib/auth-server";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
@@ -130,7 +130,7 @@ export default async function AdminOrdersPage({
         page,
         perPage: 20,
       }),
-      getAdminOrderRestaurantOptions(),
+      getAdminRestaurantOptions(),
     ]);
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 403) {
