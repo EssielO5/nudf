@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
+use App\Http\Controllers\Api\V1\Admin\AdminSettlementController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
@@ -299,6 +301,10 @@ Route::prefix('v1/client')
             ->where('reference', '[A-Za-z0-9\-]+')
             ->middleware('throttle:client-orders')
             ->name('api.v1.client.orders.show');
+        Route::get('orders/{reference}/refunds', [ClientOrderController::class, 'refunds'])
+            ->where('reference', '[A-Za-z0-9\-]+')
+            ->middleware('throttle:client-orders')
+            ->name('api.v1.client.orders.refunds');
         Route::post('orders', [ClientOrderController::class, 'store'])
             ->middleware('throttle:client-order-create')
             ->name('api.v1.client.orders.store');
@@ -356,6 +362,27 @@ Route::prefix('v1/admin')
             ->whereNumber('order')
             ->middleware('throttle:admin-order-reveals')
             ->name('api.v1.admin.orders.reveal');
+
+        // Remboursements (ticket #84, ADR-019) : réservés au rôle admin, avec
+        // un budget resserré. Une clé d'idempotence protège du double
+        // remboursement ; la clôture manuelle est une action séparée.
+        Route::post('payments/{payment}/refunds', [AdminRefundController::class, 'store'])
+            ->whereNumber('payment')
+            ->middleware('throttle:admin-refunds')
+            ->name('api.v1.admin.payments.refunds.store');
+        Route::patch('refunds/{refund}', [AdminRefundController::class, 'update'])
+            ->whereNumber('refund')
+            ->middleware('throttle:admin-refunds')
+            ->name('api.v1.admin.refunds.update');
+
+        // Reversements restaurant (ticket #84, ADR-019). Le serveur calcule
+        // le brut, les frais et le net ; l'admin ne fournit aucun montant.
+        Route::get('settlements', [AdminSettlementController::class, 'index'])
+            ->middleware('throttle:admin-settlements')
+            ->name('api.v1.admin.settlements.index');
+        Route::post('settlements', [AdminSettlementController::class, 'store'])
+            ->middleware('throttle:admin-settlements')
+            ->name('api.v1.admin.settlements.store');
     });
 
 // Lien magique restaurateur (ADR-010) : routes signées à expiration,

@@ -24,6 +24,8 @@ use App\Payments\PaymentService;
 use App\Payments\PaymentStatus;
 use App\Payments\ProviderEvent;
 use App\Payments\ProviderPaymentStatus;
+use App\Payments\ProviderRefundResult;
+use App\Payments\RefundIntent;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -586,6 +588,19 @@ class OnlinePaymentTest extends TestCase
 
         $this->assertSame('cancelled', (string) $order->status);
         $this->assertNotNull($payment->refund_required_at);
+    }
+
+    public function test_approved_webhook_records_the_provider_payment_method(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payload = $this->approvedPayload($payment);
+        $payload['object']['mode'] = 'mtn_open';
+
+        $this->sendWebhook($payload)->assertOk();
+
+        $this->assertSame('mtn_mobile_money', (string) $payment->fresh()->method);
     }
 
     public function test_retry_after_success_is_rejected(): void
@@ -1637,6 +1652,11 @@ class OnlinePaymentTest extends TestCase
                 );
             }
 
+            public function refund(RefundIntent $intent): ProviderRefundResult
+            {
+                throw new \LogicException('refund ne doit pas être appelé.');
+            }
+
             public function parseWebhook(string $payload, ?string $signature): ProviderEvent
             {
                 throw new \LogicException('parseWebhook ne doit pas être appelé.');
@@ -1775,6 +1795,11 @@ class OnlinePaymentTest extends TestCase
                 );
             }
 
+            public function refund(RefundIntent $intent): ProviderRefundResult
+            {
+                throw new \LogicException('refund ne doit pas être appelé.');
+            }
+
             public function parseWebhook(string $payload, ?string $signature): ProviderEvent
             {
                 throw new \LogicException('parseWebhook ne doit pas être appelé.');
@@ -1807,6 +1832,11 @@ class OnlinePaymentTest extends TestCase
                     currency: null,
                     merchantReference: (string) $this->payment->merchant_reference,
                 );
+            }
+
+            public function refund(RefundIntent $intent): ProviderRefundResult
+            {
+                throw new \LogicException('refund ne doit pas être appelé.');
             }
 
             public function parseWebhook(string $payload, ?string $signature): ProviderEvent

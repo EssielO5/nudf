@@ -159,6 +159,26 @@ Parent       : DECISIONS/ADR-005-strategie-api.md
 
 ---
 
+## REFUND_* et SETTLEMENT_* - Remboursements et reversements (#84)
+
+| Code | HTTP | Message | Notes |
+|---|---|---|---|
+| `PAYMENT_NOT_REFUNDABLE` | 409 | Ce paiement ne peut pas être remboursé. | Paiement non approuvé, déjà remboursé ou remboursement impossible |
+| `PAYMENT_ALREADY_SETTLED` | 409 | Ce paiement a déjà été reversé au restaurant. | Un reversement déjà enregistré empêche le remboursement |
+| `REFUND_AMOUNT_EXCEEDS_PAYMENT` | 422 | Le remboursement dépasse le montant encore remboursable. | `details.remaining` en centimes ; cumul des demandes non échouées |
+| `REFUND_IDEMPOTENCY_CONFLICT` | 409 | Cette clé d'idempotence appartient à une autre demande. | Même clé, autre paiement, autre montant ou autre motif |
+| `REFUND_NOT_FOUND` | 404 | Remboursement introuvable. | Clôture admin |
+| `REFUND_INVALID_TRANSITION` | 409 | Ce remboursement est déjà terminé. | Seuls `processing` et `manual` peuvent être clos |
+| `RESTAURANT_NOT_FOUND` | 404 | Restaurant introuvable. | Reversement admin |
+| `SETTLEMENT_EMPTY` | 422 | Aucun paiement approuvé à reverser sur cette période. | Tous les paiements sont déjà reversés ou aucun n'est éligible |
+
+Un échec de prestataire ne produit pas un code HTTP dédié : la demande passe
+en `manual`, son `failure_reason` vaut `REFUND_PROVIDER_FAILED` et l'admin
+décide de la clôture. Le montant reste réservé jusqu'à cette décision, pour
+qu'un timeout ne puisse pas provoquer un second payout.
+
+---
+
 ## GEO_*
 
 | Code | HTTP | Message | Notes |

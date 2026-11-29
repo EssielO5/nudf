@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Payments\PaymentMethod;
 use App\Payments\PaymentStatus;
+use App\Payments\RefundStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -25,6 +28,8 @@ class Payment extends Model
         'provider',
         'merchant_reference',
         'provider_reference',
+        'method',
+        'settlement_id',
         'status',
         'amount',
         'currency',
@@ -41,6 +46,7 @@ class Payment extends Model
     {
         return [
             'amount' => 'integer',
+            'settlement_id' => 'integer',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'failed_at' => 'datetime',
@@ -53,6 +59,21 @@ class Payment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class)->orderBy('id');
+    }
+
+    public function settlement(): BelongsTo
+    {
+        return $this->belongsTo(Settlement::class);
+    }
+
+    public function methodEnum(): PaymentMethod
+    {
+        return PaymentMethod::tryFrom((string) $this->method) ?? PaymentMethod::Other;
     }
 
     public function statusEnum(): PaymentStatus
@@ -68,5 +89,21 @@ class Payment extends Model
     public function requiresRefund(): bool
     {
         return $this->refund_required_at !== null;
+    }
+
+    /**
+     * Montant déjà engagé par des remboursements qui ne sont pas des échecs.
+     * Un remboursement échoué ne consomme pas le montant remboursable.
+     */
+    public function reservedRefundAmount(): int
+    {
+        return (int) $this->refunds()
+            ->whereIn('status', RefundStatus::reservedValues())
+            ->sum('amount');
+    }
+
+    public function refundableAmount(): int
+    {
+        return max(0, (int) $this->amount - $this->reservedRefundAmount());
     }
 }

@@ -179,6 +179,7 @@ final class AdminOrderController extends Controller
                 'restaurant' => static fn ($relation) => $relation->withTrashed(),
                 'items',
                 'statusEvents',
+                'payments.refunds',
             ])
             ->find($orderId);
 

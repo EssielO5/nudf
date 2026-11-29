@@ -8,7 +8,9 @@ use App\Http\Middleware\AssignRequestId;
 use App\Jobs\WriteAuditEvent;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\Restaurant;
+use App\Models\Settlement;
 use App\Models\User;
 use App\Payments\ProviderEvent;
 use Illuminate\Database\Eloquent\Model;
@@ -283,6 +285,132 @@ final class AuditRecorder
             $order,
             ['payment_status' => $from],
             ['payment_status' => $to],
+        );
+    }
+
+    /**
+     * Demande de remboursement par un admin (ticket #84, ADR-019).
+     *
+     * Le motif libre peut contenir des données personnelles : le journal ne
+     * garde que sa présence et sa longueur, comme pour un motif de refus
+     * d'onboarding. Aucune donnée carte n'entre dans le payload.
+     */
+    public function refundRequested(User $admin, Refund $refund): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::RefundRequested,
+            $refund,
+            after: [
+                'payment_reference' => (string) $refund->payment?->merchant_reference,
+                'payment_status' => (string) $refund->payment?->status,
+                'refund_status' => (string) $refund->status,
+                'channel' => (string) $refund->channel,
+                'method' => (string) $refund->method,
+                'amount' => (int) $refund->amount,
+                'currency' => (string) $refund->currency,
+                'reason_present' => $refund->reason !== '',
+                'reason_length' => mb_strlen((string) $refund->reason),
+            ],
+            actor: AuditActor::user($admin),
+        );
+    }
+
+    public function refundProcessed(User $admin, Refund $refund, string $from): void
+    {
+        $this->assertAdmin($admin);
+
+        $after = [
+            'payment_reference' => (string) $refund->payment?->merchant_reference,
+            'refund_status' => (string) $refund->status,
+            'method' => (string) $refund->method,
+            'amount' => (int) $refund->amount,
+            'currency' => (string) $refund->currency,
+        ];
+
+        if ($refund->provider_reference !== null) {
+            $after['provider_reference'] = (string) $refund->provider_reference;
+        }
+
+        $this->record(
+            AuditEventType::RefundProcessed,
+            $refund,
+            ['refund_status' => $from],
+            $after,
+            actor: AuditActor::user($admin),
+        );
+    }
+
+    public function refundFailed(User $admin, Refund $refund, string $from, string $reason): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::RefundFailed,
+            $refund,
+            ['refund_status' => $from],
+            [
+                'payment_reference' => (string) $refund->payment?->merchant_reference,
+                'refund_status' => (string) $refund->status,
+                'method' => (string) $refund->method,
+                'amount' => (int) $refund->amount,
+                'currency' => (string) $refund->currency,
+                'reason' => $reason,
+            ],
+            actor: AuditActor::user($admin),
+        );
+    }
+
+    /**
+     * Approbation de la demande par l'admin qui l'enregistre (ticket #84).
+     *
+     * L'événement reste distinct de la demande et du traitement pour que le
+     * journal permette de reconstituer approbation, refus et exécution.
+     */
+    public function refundApproved(User $admin, Refund $refund): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::RefundApproved,
+            $refund,
+            after: [
+                'payment_reference' => (string) $refund->payment?->merchant_reference,
+                'refund_status' => (string) $refund->status,
+                'channel' => (string) $refund->channel,
+                'method' => (string) $refund->method,
+                'amount' => (int) $refund->amount,
+                'currency' => (string) $refund->currency,
+            ],
+            actor: AuditActor::user($admin),
+        );
+    }
+
+    /**
+     * Reversement restaurant enregistré (ticket #84). Le payload porte les
+     * montants et le nombre de paiements, jamais une coordonnée bancaire ou
+     * un contact.
+     */
+    public function settlementRecorded(User $admin, Settlement $settlement): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::SettlementRecorded,
+            $settlement,
+            after: [
+                'restaurant_id' => (int) $settlement->restaurant_id,
+                'reference' => (string) $settlement->reference,
+                'gross_amount' => (int) $settlement->gross_amount,
+                'fee_amount' => (int) $settlement->fee_amount,
+                'net_amount' => (int) $settlement->net_amount,
+                'currency' => (string) $settlement->currency,
+                'payment_count' => (int) $settlement->payment_count,
+                'period_start' => $settlement->period_start?->toDateString(),
+                'period_end' => $settlement->period_end?->toDateString(),
+            ],
+            actor: AuditActor::user($admin),
         );
     }
 

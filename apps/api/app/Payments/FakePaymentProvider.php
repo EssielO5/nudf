@@ -40,6 +40,7 @@ final class FakePaymentProvider implements PaymentProvider
             'return_url' => $intent->returnUrl,
             'expires_at' => $expiresAt->toDateTimeString(),
             'paid_at' => null,
+            'method' => null,
         ], now()->addHours(self::CACHE_TTL_HOURS));
 
         return new PaymentInitiation(
@@ -72,7 +73,29 @@ final class FakePaymentProvider implements PaymentProvider
                 ? new \DateTimeImmutable((string) $entry['paid_at'])
                 : null,
             providerCurrencyId: (string) $entry['currency'],
+            method: is_string($entry['method'] ?? null)
+                ? PaymentMethod::tryFrom((string) $entry['method'])
+                : null,
         );
+    }
+
+    public function refund(RefundIntent $intent): ProviderRefundResult
+    {
+        $providerReference = 'FAKE-RFD-'.strtoupper(Str::random(12));
+        $processedAt = now()->toDateTimeImmutable();
+
+        Cache::put(self::refundKey($providerReference), [
+            'provider_reference' => $providerReference,
+            'merchant_reference' => $intent->merchantReference,
+            'order_reference' => $intent->orderReference,
+            'amount' => $intent->amount,
+            'currency' => $intent->currency,
+            'method' => $intent->method->value,
+            'status' => 'completed',
+            'processed_at' => $processedAt->format(\DateTimeInterface::ATOM),
+        ], now()->addHours(self::CACHE_TTL_HOURS));
+
+        return new ProviderRefundResult($providerReference, true, $processedAt);
     }
 
     public function parseWebhook(string $payload, ?string $signature): ProviderEvent
@@ -91,7 +114,7 @@ final class FakePaymentProvider implements PaymentProvider
      * Termine une intention factice, comme le ferait la page FedaPay.
      * Réservé aux tests et au parcours local.
      */
-    public static function complete(string $providerReference, string $status): void
+    public static function complete(string $providerReference, string $status, ?string $method = null): void
     {
         $key = self::cacheKey($providerReference);
         $entry = Cache::get($key);
@@ -105,6 +128,10 @@ final class FakePaymentProvider implements PaymentProvider
         $entry['paid_at'] = $normalised->isSuccessful()
             ? now()->toDateTimeString()
             : null;
+
+        if ($method !== null) {
+            $entry['method'] = PaymentMethod::tryFrom($method)?->value;
+        }
 
         Cache::put($key, $entry, now()->addHours(self::CACHE_TTL_HOURS));
     }
@@ -122,5 +149,10 @@ final class FakePaymentProvider implements PaymentProvider
     private static function cacheKey(string $providerReference): string
     {
         return self::CACHE_PREFIX.$providerReference;
+    }
+
+    private static function refundKey(string $providerReference): string
+    {
+        return 'fake-refund:'.$providerReference;
     }
 }

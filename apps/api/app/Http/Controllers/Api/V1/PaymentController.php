@@ -150,7 +150,7 @@ final class PaymentController extends Controller
             $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
         }
 
-        $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
+        $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds']);
 
         // TODO(#86): décision propriétaire sur le TTL des URLs signées
         // (ADR-032 fixe deux heures) et minimisation de la réponse de

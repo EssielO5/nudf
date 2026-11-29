@@ -202,7 +202,7 @@ final class OrderPlacer
             ->whereNull('client_id')
             ->where('reference', Str::upper(trim($reference)))
             ->where('delivery_phone', PhoneNumber::normalize($phone))
-            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds'])
             ->first();
     }
 
@@ -352,7 +352,7 @@ final class OrderPlacer
             );
         }
 
-        $order->load(['restaurant', 'items', 'statusEvents', 'latestPayment']);
+        $order->load(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds']);
 
         return ['order' => $order, 'replayed' => true];
     }

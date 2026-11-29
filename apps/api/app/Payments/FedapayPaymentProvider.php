@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Payments;
 
 use FedaPay\FedaPay;
+use FedaPay\Payout;
 use FedaPay\Transaction;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -118,6 +119,79 @@ final class FedapayPaymentProvider implements PaymentProvider
             providerCurrencyId: isset($transaction->currency_id)
                 ? (string) $transaction->currency_id
                 : null,
+            method: PaymentMethod::fromProviderMode(
+                isset($transaction->mode) ? (string) $transaction->mode : null,
+            ),
+        );
+    }
+
+    /**
+     * Remboursement MTN automatique (ticket #84, ADR-019).
+     *
+     * FedaPay ne permet pas de rembourser une transaction par API. Le parcours
+     * automatique documenté pour MTN est un payout Mobile Money vers le
+     * client. Le service n'appelle cette méthode que pour MTN ; un refus lève
+     * `PaymentRejected` sans exposer le corps de la réponse du prestataire.
+     */
+    public function refund(RefundIntent $intent): ProviderRefundResult
+    {
+        if (! $intent->method->supportsAutomaticRefund()) {
+            throw new PaymentRejected(
+                'REFUND_PROVIDER_FAILED',
+                'Ce moyen de paiement ne permet pas un remboursement automatique.',
+                502,
+            );
+        }
+
+        $this->configure();
+
+        $phone = trim((string) $intent->customerPhone);
+
+        if ($phone === '') {
+            throw new PaymentRejected(
+                'REFUND_PROVIDER_FAILED',
+                'Le remboursement automatique exige un numéro Mobile Money.',
+                502,
+            );
+        }
+
+        try {
+            $payout = Payout::create([
+                'description' => 'Remboursement '.$intent->merchantReference,
+                'amount' => self::toProviderAmount($intent->amount),
+                'currency' => ['iso' => $intent->currency],
+                'mode' => (string) config('payments.fedapay_refund_payout_mode', 'mtn_open'),
+                'merchant_reference' => $intent->merchantReference,
+                'custom_metadata' => [
+                    'order_reference' => $intent->orderReference,
+                    'refund_reference' => $intent->merchantReference,
+                ],
+                'customer' => $this->refundCustomer($intent, $phone),
+            ]);
+
+            $payout->sendNow();
+        } catch (PaymentRejected $rejection) {
+            throw $rejection;
+        } catch (Throwable $exception) {
+            Log::warning('payments.provider_refund_failed', [
+                'provider' => $this->name(),
+                'exception' => $exception::class,
+            ]);
+
+            throw new PaymentRejected(
+                'REFUND_PROVIDER_FAILED',
+                'Le remboursement n\'a pas abouti chez le prestataire.',
+                502,
+            );
+        }
+
+        $status = strtolower(trim((string) ($payout->status ?? '')));
+        $completed = in_array($status, ['sent', 'approved', 'transferred'], true);
+
+        return new ProviderRefundResult(
+            providerReference: (string) ($payout->id ?? ''),
+            completed: $completed,
+            processedAt: $completed ? now()->toDateTimeImmutable() : null,
         );
     }
 
@@ -180,6 +254,30 @@ final class FedapayPaymentProvider implements PaymentProvider
         }
 
         return $customer;
+    }
+
+    /**
+     * Client du payout : nom et numéro Mobile Money uniquement. Le prestataire
+     * en a besoin pour créditer le wallet ; aucune donnée carte n'est lue ni
+     * transmise.
+     *
+     * @return array<string, mixed>
+     */
+    private function refundCustomer(RefundIntent $intent, string $phone): array
+    {
+        $name = trim((string) $intent->customerName);
+        $parts = $name === '' ? [] : (preg_split('/\s+/', $name) ?: []);
+        $firstname = $parts[0] ?? 'Client';
+        $lastname = count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : $firstname;
+
+        return [
+            'firstname' => mb_substr($firstname, 0, 80),
+            'lastname' => mb_substr($lastname, 0, 80),
+            'phone_number' => [
+                'number' => $phone,
+                'country' => (string) config('payments.fedapay.country', 'bj'),
+            ],
+        ];
     }
 
     private function currencyIso(mixed $currency): ?string

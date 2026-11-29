@@ -28,6 +28,7 @@ final class ProviderEvent
         public readonly ?string $currency,
         public readonly array $payload,
         public readonly ?string $providerCurrencyId = null,
+        public readonly ?PaymentMethod $method = null,
     ) {}
 
     /**
@@ -71,6 +72,16 @@ final class ProviderEvent
             ?? $metadata['currency_id']
             ?? null;
 
+        $method = PaymentMethod::fromProviderMode(
+            is_string($object['mode'] ?? null)
+                ? (string) $object['mode']
+                : (is_string($object['payment_mode'] ?? null)
+                    ? (string) $object['payment_mode']
+                    : (is_string($object['payment_method'] ?? null)
+                        ? (string) $object['payment_method']
+                        : null)),
+        );
+
         $status = PaymentStatus::fromProvider(
             is_string($object['status'] ?? null) ? (string) $object['status'] : null,
         );
@@ -111,6 +122,7 @@ final class ProviderEvent
             providerCurrencyId: is_scalar($providerCurrencyId)
                 ? substr((string) $providerCurrencyId, 0, 40)
                 : null,
+            method: $method,
         );
     }
 
@@ -144,6 +156,9 @@ final class ProviderEvent
             'amount',
             'status',
             'currency_id',
+            'mode',
+            'payment_mode',
+            'payment_method',
             'created_at',
             'approved_at',
             'canceled_at',

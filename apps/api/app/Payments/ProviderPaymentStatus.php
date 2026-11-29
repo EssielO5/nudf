@@ -19,5 +19,6 @@ final class ProviderPaymentStatus
         public readonly ?string $merchantReference = null,
         public readonly ?DateTimeImmutable $paidAt = null,
         public readonly ?string $providerCurrencyId = null,
+        public readonly ?PaymentMethod $method = null,
     ) {}
 }

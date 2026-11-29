@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\ClientCancelOrderRequest;
 use App\Http\Requests\Api\V1\ClientOrderIndexRequest;
 use App\Http\Requests\Api\V1\PlaceOrderRequest;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\RefundResource;
 use App\Models\Order;
 use App\Models\User;
 use App\Orders\OrderLifecycle;
@@ -46,7 +47,7 @@ final class ClientOrderController extends Controller
 
         $orders = Order::query()
             ->where('client_id', $user->getKey())
-            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($request->integer('per_page', ClientOrderIndexRequest::DEFAULT_PER_PAGE))
@@ -95,8 +96,7 @@ final class ClientOrderController extends Controller
     }
 
     public function cancel(ClientCancelOrderRequest $request, string $reference): JsonResponse
-    {
-        /** @var User $user */
+    {        /** @var User $user */
         $user = $request->user();
         $order = $this->findOwnedOrder($user, $reference);
 
@@ -122,12 +122,31 @@ final class ClientOrderController extends Controller
         return response()->json(['order' => new OrderResource($cancelled)]);
     }
 
+    /**
+     * Statut des remboursements d'une commande du compte (ticket #84).
+     *
+     * La commande est d'abord résolue sous le `client_id` de la session : une
+     * commande d'un autre client ou une commande invitée répond 404. La
+     * réponse ne contient que les champs visibles du client.
+     */
+    public function refunds(Request $request, string $reference): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $order = $this->findOwnedOrder($user, $reference);
+
+        return response()->json([
+            'data' => RefundResource::collection($order->refunds()->get()),
+        ]);
+    }
+
     private function findOwnedOrder(User $user, string $reference): Order
     {
         $order = Order::query()
             ->where('client_id', $user->getKey())
             ->where('reference', Str::upper(trim($reference)))
-            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment'])
+            ->with(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds'])
             ->first();
 
         if ($order === null) {

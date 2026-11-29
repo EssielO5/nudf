@@ -57,6 +57,14 @@ enum AuditEventType: string
     case PaymentRefundRequired = 'payment_refund_required';
     case PaymentWebhookReceived = 'payment_webhook_received';
     case PaymentStatusChanged = 'payment_status_changed';
+    // Remboursements et reversements (ticket #84, ADR-019) : la demande, le
+    // traitement, l'échec et le reversement sont distincts. Aucun motif libre
+    // ni donnée carte n'entre dans le payload.
+    case RefundRequested = 'refund_requested';
+    case RefundApproved = 'refund_approved';
+    case RefundProcessed = 'refund_processed';
+    case RefundFailed = 'refund_failed';
+    case SettlementRecorded = 'settlement_recorded';
     // Réservé au lot abonnement : le hook sera branché avec le modèle.
     case SubscriptionChanged = 'subscription_changed';
     case AdminAction = 'admin_action';

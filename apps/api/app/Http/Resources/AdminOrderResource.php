@@ -44,6 +44,7 @@ final class AdminOrderResource extends JsonResource
             'fulfillment_type' => (string) $this->fulfillment_type,
             'payment_method' => $this->payment_method,
             'payment_status' => (string) $this->payment_status,
+            'payments' => AdminPaymentResource::collection($this->payments),
             'is_guest' => $this->client_id === null,
             'customer_name' => $this->customer_name,
             'customer_phone' => $this->delivery_phone === null

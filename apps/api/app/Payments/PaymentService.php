@@ -851,6 +851,12 @@ final class PaymentService
                 $attributes['provider_reference'] = $event->providerReference;
             }
 
+            $method = $source?->method ?? $event?->method;
+
+            if ($method !== null && $locked->method === null) {
+                $attributes['method'] = $method->value;
+            }
+
             $locked->forceFill($attributes)->save();
 
             if ($status === PaymentStatus::Approved) {

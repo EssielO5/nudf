@@ -314,6 +314,21 @@ class AppServiceProvider extends ServiceProvider
                 ->by('admin-order-reveals:'.(optional($request->user())->id ?: $request->ip()));
         });
 
+        // Remboursements admin (ticket #84) : une demande engage de l'argent
+        // réel et une tentative chez le prestataire ; le budget est plus
+        // resserré que les lectures de support.
+        RateLimiter::for('admin-refunds', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('admin-refunds:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        // Reversements admin (ticket #84) : enregistrer un reversement fige
+        // des paiements ; la lecture de la liste partage le même budget.
+        RateLimiter::for('admin-settlements', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('admin-settlements:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
         // Compte client (ticket #74) : l'historique et le détail ont un budget
         // de lecture resserré à 30/min, distinct de `api` (60/min), pour que
         // le quota `client-orders` soit réellement mesurable. La création et

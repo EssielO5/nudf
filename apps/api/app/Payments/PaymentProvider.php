@@ -19,6 +19,12 @@ interface PaymentProvider
     public function fetch(string $providerReference): ProviderPaymentStatus;
 
     /**
+     * Tente un remboursement chez le prestataire. MTN uniquement en
+     * automatique (ticket #84, ADR-019) ; un refus lève `PaymentRejected`.
+     */
+    public function refund(RefundIntent $intent): ProviderRefundResult;
+
+    /**
      * Vérifie la signature et normalise le webhook. Un refus lève
      * `PaymentRejected` avec le code du catalogue d'erreurs.
      */

@@ -42,6 +42,7 @@ final class OrderResource extends JsonResource
             'paid_at' => $this->paid_at?->toISOString(),
             'payment' => $this->paymentSummary(),
             'payment_start_url' => $this->paymentStartUrl(),
+            'refunds' => RefundResource::collection($this->refunds),
             'is_guest' => $this->client_id === null,
             'customer_name' => $this->customer_name,
             'customer_phone' => $this->delivery_phone === null

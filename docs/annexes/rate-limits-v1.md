@@ -32,6 +32,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `order-actions` | 30 req/min par utilisateur authentifié | acceptation, refus, avancement et annulation | `POST /api/v1/restaurant/orders/{id}/accept`, `/reject`, `/transition`, `/cancel` |
 | `admin-orders` | 30 req/min par admin authentifié | liste, options de filtre et détail des commandes pour le support | `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/restaurants`, `GET /api/v1/admin/orders/{id}` |
 | `admin-order-reveals` | 10 req/min par admin authentifié | révélation explicite des coordonnées client | `POST /api/v1/admin/orders/{id}/reveal` |
+| `admin-refunds` | 10 req/min par admin authentifié | demande et clôture d'un remboursement | `POST /api/v1/admin/payments/{id}/refunds`, `PATCH /api/v1/admin/refunds/{id}` |
+| `admin-settlements` | 10 req/min par admin authentifié | liste et enregistrement des reversements | `GET` et `POST /api/v1/admin/settlements` |
 | `client-orders` | 30 req/min par compte client | historique et détail des commandes du compte | `GET /api/v1/client/orders`, `GET /api/v1/client/orders/{reference}` |
 | `client-order-create` | 10 req/min par compte client | création d'une commande liée au compte | `POST /api/v1/client/orders` |
 | `client-order-cancel` | 10 req/min par compte client | annulation avant acceptation | `POST /api/v1/client/orders/{reference}/cancel` |
@@ -85,6 +87,13 @@ partagent le compteur) de la révélation des coordonnées
 (`admin-order-reveals`, 10 req/min par admin). La révélation ne change pas la
 commande, mais expose des PII : son budget est volontairement plus strict. Les
 deux routes restent soumises au limiteur `api` de 60 req/min.
+
+Les remboursements et reversements (#84) ont chacun leur budget admin de
+10 req/min : une demande engage de l'argent réel et peut ouvrir un payout chez
+le prestataire ; un reversement fige des paiements. La clôture manuelle partage
+le budget `admin-refunds` avec la demande. Le client lit le statut de ses
+remboursements via `client-orders` (30 req/min par compte), sans budget
+supplémentaire.
 
 Le compte client (#74) a ses propres budgets par compte, jamais par IP :
 `client-orders` accorde 30 lectures par minute pour l'historique et le
@@ -251,8 +260,8 @@ remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `api`, `order-create`, `order-track`, `order-cancel`, `payment-link-probe`,
 `payment-initiate`, `payment-status`, `payment-retry`, `payment-webhook`,
 `restaurant-orders`, `order-actions`, `admin-orders`, `admin-order-reveals`,
-`client-orders`, `client-order-create`, `client-order-cancel` et
-`client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
+`admin-refunds`, `admin-settlements`, `client-orders`, `client-order-create`,
+`client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de
 `sanctum-csrf` / `magic-link-writes` (tentative d'épuisement de session ou de

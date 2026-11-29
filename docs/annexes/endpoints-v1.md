@@ -304,6 +304,16 @@ ne renvoient que les commandes du compte, par référence publique.
 | POST | `/api/v1/client/orders` | 🧑 | même charge que `POST /api/v1/orders` (`restaurant_id`, `fulfillment_type`, `customer_name`, `customer_phone`, `delivery_address?`, `delivery_notes?`, `payment_method: cash\|mobile_money`, `idempotency_key`, `items`) | `{ order }` (201 création, 200 rejeu de la même clé) ; `client_id` posé par le serveur ; mêmes erreurs qu'ADR-028 ; 409 `ORDER_IDEMPOTENCY_CONFLICT` si la clé appartient à un autre compte ou à une commande invitée |
 | GET | `/api/v1/client/orders/{reference}` | 🧑 | - | `{ order }` ; 404 `ORDER_NOT_FOUND` pour une commande d'un autre client, une commande invitée ou une référence inconnue |
 | POST | `/api/v1/client/orders/{reference}/cancel` | 🧑 | `{ reason? }` (3 à 500 caractères) | `{ order }` ; autorisé avant acceptation ; 409 `ORDER_CANCEL_TOO_LATE` après acceptation, 409 `ORDER_INVALID_TRANSITION` si la commande est déjà annulée ou terminée, 404 `ORDER_NOT_FOUND` hors compte |
+| GET | `/api/v1/client/orders/{reference}/refunds` | 🧑 | - | `{ data: [refund] }` ; statut des remboursements de la commande ; 404 `ORDER_NOT_FOUND` hors compte ; 429 `RATE_LIMITED` |
+
+Le statut du remboursement est aussi présent dans le détail de la commande
+(`order.refunds`), dans l'historique du compte et dans le suivi public par
+référence et téléphone. L'objet `refund` visible par le client porte
+`reference`, `amount`, `currency`, `method`, `channel`, `status`,
+`requested_at` et `processed_at` : ni motif libre, ni identifiant interne, ni
+référence prestataire. Le restaurant ne reçoit pas `refunds` : son contrat de
+commande reste inchangé et il n'a pas à connaître le remboursement du client.
+Un remboursement manuel annonce un délai de 3 à 10 jours ouvrés (ADR-019).
 
 L'objet `order` est celui d'ADR-028 : aucun identifiant interne, aucune clé
 d'idempotence, téléphone masqué, lignes et frise comprises. Le suivi public
@@ -636,6 +646,46 @@ nomme les champs réellement renseignés mais cachés (`customer_phone`,
 `delivery_address`, `delivery_notes`, `cancellation_reason`), le téléphone
 garde sa forme masquée et l'adresse, la note comme le motif valent `null`. Une
 lecture suivante remasque tout : la révélation n'est jamais persistée.
+Depuis #84, il ajoute `payments` : chaque tentative porte `id`, `reference`,
+`status`, `method`, `amount`, `currency`, `paid_at`, `refundable_amount` et
+`refunds` (`AdminRefundResource`), pour préparer un remboursement sans exposer
+de donnée carte.
+
+### Remboursements et reversements (implémenté #84, ADR-019)
+
+Un remboursement est une décision admin. MTN est tenté automatiquement via
+FedaPay ; Moov, Celtiis et carte restent manuels. Le montant ne peut jamais
+dépasser le montant encore remboursable du paiement, et la clé d'idempotence
+empêche un double remboursement. Le motif libre reste en base, l'audit n'en
+garde que la présence et la longueur. Aucune donnée carte n'est acceptée ni
+stockée.
+
+| Méthode | Path | Auth | Corps | Réponse |
+|---|---|---|---|---|
+| POST  | `/api/v1/admin/payments/{payment}/refunds` | 🛡️ | `{ amount, reason, idempotency_key }` | `{ refund: adminRefund }` (201 première demande, 200 rejeu de la même clé) ; `amount` en centimes, `reason` 3..500, clé 8..64 ; 404 `PAYMENT_NOT_FOUND`, 409 `PAYMENT_NOT_REFUNDABLE`, 409 `PAYMENT_ALREADY_SETTLED`, 422 `REFUND_AMOUNT_EXCEEDS_PAYMENT` (`details.remaining`), 409 `REFUND_IDEMPOTENCY_CONFLICT`, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` |
+| PATCH | `/api/v1/admin/refunds/{refund}` | 🛡️ | `{ status: completed\|failed, provider_reference? }` | `{ refund: adminRefund }` ; clôture manuelle ou confirmation du prestataire ; 404 `REFUND_NOT_FOUND`, 409 `REFUND_INVALID_TRANSITION`, 422 `VALIDATION_FAILED`, 429 |
+| GET   | `/api/v1/admin/settlements` | 🛡️ | `?restaurant_id=&page=&per_page=` | `{ data: [settlement], meta }` ; 401, 403, 422, 429 |
+| POST  | `/api/v1/admin/settlements` | 🛡️ | `{ restaurant_id, period_start, period_end, notes? }` | `{ settlement }` (201) ; le serveur calcule `gross_amount` depuis les paiements approuvés non reversés, `fee_amount` depuis `payments.fees`, `net_amount = gross - fees` ; 404 `RESTAURANT_NOT_FOUND`, 422 `SETTLEMENT_EMPTY` si aucun paiement, 422 `VALIDATION_FAILED`, 429 |
+
+`adminRefund` porte `id`, `payment_id`, `reference`, `payment_reference`,
+`amount`, `currency`, `method`, `channel` (`automatic|manual`), `status`
+(`processing|manual|completed|failed`), `reason`, `provider_reference`,
+`failure_reason`, `requested_at` et `processed_at`. Le motif est visible par
+l'admin seul, jamais par le client ; l'audit n'en garde que la présence et la
+longueur. Le remboursement terminé qui couvre tout le paiement le passe à `refunded` et la commande à
+`payment_status = refunded` ; un remboursement partiel laisse le paiement
+approuvé. `settlement` porte `reference`, `restaurant`, `gross_amount`,
+`fee_amount`, `net_amount`, `currency`, `payment_count`, `period_start`,
+`period_end`, `notes` et `recorded_at`. Un paiement ne peut entrer
+que dans un seul reversement (`payments.settlement_id`), et un paiement déjà
+reversé ne peut plus être remboursé (`PAYMENT_ALREADY_SETTLED`).
+
+FedaPay n'expose pas d'API de remboursement de transaction : le canal
+automatique MTN est un payout Mobile Money vers le client, dont le mode est
+configuré par `PAYMENTS_FEDAPAY_REFUND_MODE` (défaut `mtn_open`). Un échec
+laisse le paiement approuvé, trace `refund_failed` et permet à l'admin de
+clore la demande manuellement. Aucune promesse d'instantané n'est affichée
+pour les autres moyens.
 
 ### Restaurants (compléments à venir)
 

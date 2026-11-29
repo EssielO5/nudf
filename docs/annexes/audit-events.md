@@ -92,6 +92,11 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `payment_refund_required` | Paiement reçu après annulation, commande annulée après paiement, seconde tentative approuvée ou approbation non vérifiable (#82, #83) | `order` | `payment_reference`, `payment_status`, `amount`, `currency`, `reason` (`PAYMENT_CANCELLED_ORDER`, `PAYMENT_MULTIPLE_APPROVED` ou `PAYMENT_UNVERIFIED_APPROVAL`) |
 | `payment_webhook_received` | Webhook signé traité (#82) | `order` | `event_type`, `payment_status`, `outcome` (`applied`, `ignored`, `refund_required`, `rejected`, `replayed`), `amount`, `currency` ; payload expurgé, jamais de PII |
 | `payment_status_changed` | Autre transition de paiement | `order` | `payment_status` avant et après |
+| `refund_requested` | Demande de remboursement par un admin (#84) | `refund` | `payment_reference`, `payment_status`, `refund_status`, `channel`, `method`, `amount`, `currency`, `reason_present`, `reason_length` ; jamais le motif libre ni une donnée carte |
+| `refund_approved` | Approbation de la demande par l'admin qui l'enregistre (#84) | `refund` | `payment_reference`, `refund_status`, `channel`, `method`, `amount`, `currency` |
+| `refund_processed` | Remboursement terminé, manuel ou automatique (#84) | `refund` | `refund_status` avant (`processing` ou `manual`) puis statut, `payment_reference`, `method`, `amount`, `currency`, `provider_reference` |
+| `refund_failed` | Remboursement refusé par le prestataire, passé en manuel ou marqué échoué (#84) | `refund` | `refund_status` avant puis statut, `payment_reference`, `method`, `amount`, `currency`, `reason` |
+| `settlement_recorded` | Reversement restaurant enregistré (#84) | `settlement` | `restaurant_id`, `reference`, `gross_amount`, `fee_amount`, `net_amount`, `currency`, `payment_count`, `period_start`, `period_end` ; jamais de coordonnée bancaire |
 | `subscription_changed` | Réservé au lot abonnement | `subscription` | réservé |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |
 | `auth_registered` | Inscription d'un client ou d'un restaurateur (#59, #74) | `user` | `role` |
@@ -149,6 +154,20 @@ seul retour navigateur. Les actions admin qui modifient un sujet passeront par
 `AuditRecorder::adminAction()`, qui refuse un acteur dont le rôle n'est pas
 `admin` ; les lectures de support #75 ont leurs hooks dédiés pour distinguer
 consultation et révélation.
+
+Les remboursements (#84) ont leurs hooks dédiés, tous avec l'acteur admin et
+le sujet `refund` : `refund_requested`, `refund_approved`, `refund_processed`
+et `refund_failed`. Le motif libre peut contenir des données personnelles : le
+journal ne garde que `reason_present` et `reason_length`, la valeur restant sur
+`refunds.reason`. Les transitions `refund_processed` et `refund_failed`
+portent le statut avant et après, comme `payment_status_changed`. Le moyen
+(`mtn_mobile_money`, `moov_money`, `celtiis_cash`, `card` ou `other`) est un
+libellé, jamais un numéro de carte. Un timeout de prestataire passe la demande
+en `manual` sans libérer le montant : `refund_failed` porte alors le statut
+avant `processing` et le statut après `manual`. Un remboursement qui couvre le
+paiement produit en plus le `payment_refunded` déjà porté par l'observateur de
+commande. `settlement_recorded` garde les montants et le nombre de paiements,
+jamais une coordonnée bancaire.
 
 La commande invitée (#72) n'ajoute aucun événement : `order_created` et
 `order_status_changed` restent la source. Le payload de création ne contient

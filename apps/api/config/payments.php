@@ -86,4 +86,37 @@ return [
             ?: 'fake-payment-webhook-secret',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Frais du prestataire (ticket #84, ADR-019)
+    |--------------------------------------------------------------------------
+    |
+    | Taux en pourcentage, supportés par le restaurant et déduits du
+    | reversement. Valeurs de départ confirmées dans ADR-019 ; elles doivent
+    | être reconfirmées par écrit avant le live. Aucune valeur en dur dans le
+    | calcul.
+    |
+    */
+
+    'fees' => [
+        'mtn_mobile_money' => (float) env('PAYMENTS_FEE_MTN_PERCENT', 1.8),
+        'moov_money' => (float) env('PAYMENTS_FEE_MOOV_PERCENT', 1.8),
+        'celtiis_cash' => (float) env('PAYMENTS_FEE_CELTIIS_PERCENT', 1.8),
+        'card' => (float) env('PAYMENTS_FEE_CARD_PERCENT', 3.6),
+        'other' => (float) env('PAYMENTS_FEE_OTHER_PERCENT', 1.8),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Remboursement MTN automatique (ticket #84)
+    |--------------------------------------------------------------------------
+    |
+    | FedaPay n'expose pas d'API de remboursement de transaction : le parcours
+    | automatique MTN passe par un payout Mobile Money vers le client. Ce mode
+    | est explicitement configurable, jamais choisi par le client.
+    |
+    */
+
+    'fedapay_refund_payout_mode' => env('PAYMENTS_FEDAPAY_REFUND_MODE', 'mtn_open'),
+
 ];

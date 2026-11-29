@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -126,6 +127,24 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Remboursements de la commande, tous moyens de paiement confondus
+     * (ticket #84). Le client voit leur statut dans le suivi.
+     */
+    public function refunds(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Refund::class,
+            Payment::class,
+            'order_id',
+            'payment_id',
+            'id',
+            'id',
+        )
+            ->whereNull('payments.deleted_at')
+            ->orderBy('refunds.id');
     }
 
     /**

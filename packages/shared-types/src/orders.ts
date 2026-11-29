@@ -99,6 +99,47 @@ export const PaymentSummarySchema = z.object({
 });
 export type PaymentSummary = z.infer<typeof PaymentSummarySchema>;
 
+/**
+ * Moyen réellement utilisé chez le prestataire (ticket #84). La commande ne
+ * connaît que `cash` et `mobile_money` ; l'opérateur ou la carte n'est connu
+ * qu'après le paiement. `card` ne contient aucune donnée carte.
+ */
+export const PaymentMethodSchema = z.enum([
+  "mtn_mobile_money",
+  "moov_money",
+  "celtiis_cash",
+  "card",
+  "other",
+]);
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
+
+/**
+ * Statut d'une demande de remboursement. `manual` attend un virement humain ;
+ * `processing` attend la confirmation du prestataire.
+ */
+export const RefundStatusSchema = z.enum([
+  "processing",
+  "manual",
+  "completed",
+  "failed",
+]);
+export type RefundStatus = z.infer<typeof RefundStatusSchema>;
+
+export const RefundChannelSchema = z.enum(["automatic", "manual"]);
+export type RefundChannel = z.infer<typeof RefundChannelSchema>;
+
+export const RefundSchema = z.object({
+  reference: z.string(),
+  amount: z.number().int().positive(),
+  currency: z.literal("XOF"),
+  method: PaymentMethodSchema,
+  channel: RefundChannelSchema,
+  status: RefundStatusSchema,
+  requested_at: z.string().nullable(),
+  processed_at: z.string().nullable(),
+});
+export type Refund = z.infer<typeof RefundSchema>;
+
 export const PaymentSchema = PaymentSummarySchema.extend({
   checkout_url: z.string().nullable(),
   status_url: z.string(),
@@ -116,6 +157,8 @@ export const OrderSchema = z.object({
   payment: PaymentSummarySchema.nullable(),
   /** URL signée de démarrage, présente pour une commande en ligne à payer. */
   payment_start_url: z.string().nullable(),
+  /** Remboursements de la commande, visibles par le client (ticket #84). */
+  refunds: z.array(RefundSchema),
   is_guest: z.boolean(),
   /** Nul après anonymisation au-delà de la rétention (ADR-028). */
   customer_name: z.string().nullable(),
@@ -301,7 +344,9 @@ export type CancelGuestOrderPayload = z.infer<
  * Commande vue par son restaurant (ticket #73). L'identifiant interne et le
  * téléphone complet ne sortent jamais d'une route privée.
  */
-export const RestaurantOrderSchema = OrderSchema.extend({
+export const RestaurantOrderSchema = OrderSchema.omit({
+  refunds: true,
+}).extend({
   id: z.number().int().positive(),
   updated_at: z.string().nullable(),
 });
@@ -415,6 +460,128 @@ export const AdminOrderRestaurantOptionsResponseSchema = z.object({
 });
 export type AdminOrderRestaurantOptionsResponse = z.infer<
   typeof AdminOrderRestaurantOptionsResponseSchema
+>;
+
+/**
+ * Paiement et remboursements vus par l'admin (ticket #84). Le détail d'une
+ * commande expose les tentatives pour permettre un remboursement sans exposer
+ * de données carte : le moyen `card` est un simple libellé.
+ */
+export const AdminRefundSchema = RefundSchema.extend({
+  id: z.number().int().positive(),
+  payment_id: z.number().int().positive(),
+  payment_reference: z.string(),
+  reason: z.string(),
+  provider_reference: z.string().nullable(),
+  failure_reason: z.string().nullable(),
+});
+export type AdminRefund = z.infer<typeof AdminRefundSchema>;
+
+export const AdminPaymentSchema = z.object({
+  id: z.number().int().positive(),
+  reference: z.string(),
+  status: PaymentStatusSchema,
+  method: PaymentMethodSchema.nullable(),
+  amount: z.number().int().positive(),
+  currency: z.literal("XOF"),
+  paid_at: z.string().nullable(),
+  refundable_amount: z.number().int().nonnegative(),
+  refunds: z.array(AdminRefundSchema),
+});
+export type AdminPayment = z.infer<typeof AdminPaymentSchema>;
+
+export const AdminOrderWithPaymentsSchema = AdminOrderSchema.extend({
+  payments: z.array(AdminPaymentSchema),
+});
+export type AdminOrderWithPayments = z.infer<
+  typeof AdminOrderWithPaymentsSchema
+>;
+
+export const AdminOrderResponseWithPaymentsSchema = z.object({
+  order: AdminOrderWithPaymentsSchema,
+});
+export type AdminOrderResponseWithPayments = z.infer<
+  typeof AdminOrderResponseWithPaymentsSchema
+>;
+
+export const StoreRefundPayloadSchema = z
+  .object({
+    amount: z.number().int().min(1).multipleOf(100),
+    reason: z.string().trim().min(3).max(500),
+    idempotency_key: z
+      .string()
+      .min(8)
+      .max(64)
+      .regex(/^[A-Za-z0-9._-]+$/),
+  })
+  .strict();
+export type StoreRefundPayload = z.infer<typeof StoreRefundPayloadSchema>;
+
+export const ProcessRefundPayloadSchema = z
+  .object({
+    status: z.enum(["completed", "failed"]),
+    provider_reference: z.string().trim().max(120).nullable().optional(),
+  })
+  .strict();
+export type ProcessRefundPayload = z.infer<
+  typeof ProcessRefundPayloadSchema
+>;
+
+export const AdminRefundResponseSchema = z.object({
+  refund: AdminRefundSchema,
+});
+export type AdminRefundResponse = z.infer<typeof AdminRefundResponseSchema>;
+
+/**
+ * Reversement restaurant (ticket #84). Le serveur calcule le brut, les frais
+ * et le net depuis les paiements approuvés de la période.
+ */
+export const SettlementSchema = z.object({
+  id: z.number().int().positive(),
+  reference: z.string(),
+  restaurant: z.object({
+    id: z.number().int().positive(),
+    name: z.string(),
+  }),
+  gross_amount: z.number().int().nonnegative(),
+  fee_amount: z.number().int().nonnegative(),
+  net_amount: z.number().int().nonnegative(),
+  currency: z.literal("XOF"),
+  payment_count: z.number().int().positive(),
+  period_start: z.string(),
+  period_end: z.string(),
+  notes: z.string().nullable(),
+  recorded_at: z.string().nullable(),
+});
+export type Settlement = z.infer<typeof SettlementSchema>;
+
+export const SettlementResponseSchema = z.object({
+  settlement: SettlementSchema,
+});
+export type SettlementResponse = z.infer<typeof SettlementResponseSchema>;
+
+export const SettlementListResponseSchema = z.object({
+  data: z.array(SettlementSchema),
+  meta: PaginationMetaSchema,
+});
+export type SettlementListResponse = z.infer<
+  typeof SettlementListResponseSchema
+>;
+
+export const StoreSettlementPayloadSchema = z
+  .object({
+    restaurant_id: z.number().int().positive(),
+    period_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    period_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    notes: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict()
+  .refine((value) => value.period_end >= value.period_start, {
+    message: "La fin de période doit être postérieure au début.",
+    path: ["period_end"],
+  });
+export type StoreSettlementPayload = z.infer<
+  typeof StoreSettlementPayloadSchema
 >;
 
 export const TransitionOrderPayloadSchema = z
