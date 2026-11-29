@@ -15,6 +15,40 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Plans et abonnement gratuit (#85)
+
+### Ajouté
+- Table `plans` configurable (code unique, nom, prix en centimes, devise,
+  période, limites, état) et plan `free` créé depuis `config/plans.php`, sans
+  nom ni prix d'offre payante en dur dans une migration (ADR-033).
+- `subscriptions.plan_id` avec backfill vers `free`, `subscriptions.status`
+  (`trialing`, `active`, `past_due`, `cancelled`, `expired`), date de fin
+  facultative et index unique partiel garantissant un seul abonnement actif
+  par restaurant. L'ancien ENUM `plan` reste en base comme trace mais n'est
+  plus lu par le domaine.
+- Plan gratuit par défaut pour tout restaurant sans abonnement actif, et
+  création de l'abonnement gratuit à l'onboarding.
+- `GET /api/v1/admin/plans` et
+  `POST /api/v1/admin/restaurants/{restaurant}/plan` : l'admin ne fournit qu'un
+  code de plan, le prix et la devise sont relus en base, un plan inconnu ou
+  inactif est refusé en 422, et le changement est audité en
+  `subscription_changed`.
+- `GET /api/v1/restaurant/subscription` en lecture seule et plan réel dans
+  `GET /api/v1/restaurant/dashboard/stats` ; le tableau de bord affiche le nom,
+  le prix, la période et le statut du serveur.
+- Quota `admin-plans` (10 req/min par admin) et tests négatifs 401, 403, 422,
+  plan inconnu, plan inactif, prix ou devise client refusés, compatibilité avec
+  les anciens abonnements et absence de blocage pendant le pilote.
+
+### Notes
+- Aucune facturation automatique, aucune commission et aucun blocage de
+  fonctionnalité : les limites de `plans` restent informatives pendant le
+  pilote. Les offres payantes seront saisies en base plus tard.
+- Aucune donnée de paiement, aucun secret et aucune coordonnée bancaire dans
+  les réponses de plans ou d'abonnement.
+
+---
+
 ## [Non publié] : Remboursements et reversements (#84)
 
 ### Ajouté
