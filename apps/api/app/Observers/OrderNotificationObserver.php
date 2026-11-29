@@ -7,6 +7,7 @@ namespace App\Observers;
 use App\Mail\OrderStatusUpdate;
 use App\Mail\RestaurantNewOrder;
 use App\Models\Order;
+use App\Support\EmailAddress;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -59,18 +60,26 @@ final class OrderNotificationObserver
         DB::afterCommit(function () use ($order, $statusChanged, $paymentSucceeded): void {
             $order->loadMissing(['restaurant.owner', 'items', 'client']);
 
+            // Une commande en ligne payée annonce seulement la nouvelle
+            // commande au restaurant : le client reçoit la notification de
+            // paiement dédiée (PaymentNotificationObserver), sans doublon.
             if ($paymentSucceeded && (string) $order->status === 'pending') {
                 $this->sendRestaurantNewOrder($order);
-                $this->sendClientUpdate($order);
             }
 
             if (! $statusChanged) {
                 return;
             }
 
+            $onlineUnpaid = (string) $order->payment_method === 'mobile_money'
+                && $order->paid_at === null
+                && ! $order->isPaymentSuccessful();
+
             $this->sendClientUpdate($order);
 
-            if ((string) $order->status === 'cancelled') {
+            // Le restaurant ne voit jamais une commande en ligne impayée,
+            // même par un email d'annulation (ADR-032 §5).
+            if ((string) $order->status === 'cancelled' && ! $onlineUnpaid) {
                 $this->sendRestaurantCancellation($order);
             }
         });
@@ -89,7 +98,7 @@ final class OrderNotificationObserver
 
     private function sendClientUpdate(Order $order): void
     {
-        $email = $this->validEmail($order->client?->email);
+        $email = EmailAddress::valid($order->client?->email);
 
         if ($email === null) {
             return;
@@ -118,19 +127,8 @@ final class OrderNotificationObserver
 
     private function restaurantEmail(Order $order): ?string
     {
-        return $this->validEmail($order->restaurant?->owner?->email)
-            ?? $this->validEmail($order->restaurant?->email);
-    }
-
-    private function validEmail(?string $email): ?string
-    {
-        if ($email === null) {
-            return null;
-        }
-
-        $email = trim($email);
-
-        return filter_var($email, FILTER_VALIDATE_EMAIL) === false ? null : $email;
+        return EmailAddress::valid($order->restaurant?->owner?->email)
+            ?? EmailAddress::valid($order->restaurant?->email);
     }
 
     private function send(string $email, RestaurantNewOrder|OrderStatusUpdate $mail): void

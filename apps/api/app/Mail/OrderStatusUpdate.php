@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mail;
 
 use App\Models\Order;
+use App\Support\Money;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -81,7 +82,7 @@ final class OrderStatusUpdate extends Mailable
             e((string) $order->restaurant->name),
             e($status),
             $reason,
-            number_format((int) $order->total, 0, ',', ' ').' XOF',
+            Money::format((int) $order->total, (string) $order->currency),
         ));
     }
 

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PaymentStatus } from "@nudf/shared-types";
 import { formatPriceFcfa } from "@/lib/format";
+import { isFailedPaymentStatus } from "@/lib/order-status";
 import { orderErrorMessage, rememberOrder } from "@/lib/order-client";
 import {
   recallPaymentContext,
@@ -244,7 +245,7 @@ export function PaymentReturnScreen({
           </div>
         ) : null}
 
-        {["declined", "cancelled", "expired"].includes(payment.status) ? (
+        {isFailedPaymentStatus(payment.status) ? (
           <div className="motion-step mt-5 flex items-start gap-3 border border-destructive/40 bg-destructive/5 p-4 text-sm">
             <XCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-destructive" />
             <span>{t(`failed_${payment.status}`)}</span>
@@ -279,7 +280,7 @@ export function PaymentReturnScreen({
             {refreshing ? t("refreshing") : t("refresh")}
           </button>
 
-          {["declined", "cancelled", "expired"].includes(payment.status) &&
+          {isFailedPaymentStatus(payment.status) &&
           order.status !== "cancelled" ? (
             <button
               type="button"

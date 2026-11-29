@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Mail\OrderStatusUpdate;
+use App\Mail\PaymentStatusUpdate;
 use App\Mail\RestaurantNewOrder;
 use App\Models\AuditEvent;
 use App\Models\Category;
@@ -585,6 +587,357 @@ class OnlinePaymentTest extends TestCase
         $this->assertNotNull($payment->refund_required_at);
     }
 
+    public function test_retry_after_success_is_rejected(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        $this->postJson($this->retryUrlFor($payment))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'PAYMENT_ALREADY_SUCCEEDED');
+
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+    }
+
+    public function test_retry_on_a_cancelled_order_is_rejected_even_with_a_pending_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+        ])->assertOk();
+
+        $this->postJson($this->retryUrlFor($payment))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'PAYMENT_ORDER_CANCELLED');
+
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+        $this->assertSame('cancelled', (string) $order->fresh()->status);
+    }
+
+    public function test_expiration_reconciles_an_approved_payment_before_cancelling(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        // Le webhook est retardé : seul le statut relu chez le prestataire
+        // prouve que le client a payé avant l'échéance.
+        FakePaymentProvider::complete((string) $payment->provider_reference, 'approved');
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $payment->refresh();
+        $order->refresh();
+
+        $this->assertSame('approved', $payment->status);
+        $this->assertSame('captured', (string) $order->payment_status);
+        $this->assertNotNull($order->paid_at);
+        $this->assertSame('pending', (string) $order->status);
+        $this->assertNull($order->cancellation_reason);
+        $this->assertSame(
+            0,
+            AuditEvent::where('type', 'payment_failed')
+                ->where('subject_type', 'order')
+                ->where('subject_id', $order->id)
+                ->count(),
+        );
+    }
+
+    public function test_expiration_reconciles_every_attempt_before_cancelling(): void
+    {
+        $order = $this->createOnlineOrder();
+        $first = $this->initiate($order);
+
+        $this->sendWebhook($this->declinedPayload($first))->assertOk();
+
+        $retry = $this->postJson($this->retryUrlFor($first->fresh()))->assertOk();
+        $second = Payment::where('merchant_reference', $retry->json('payment.reference'))
+            ->firstOrFail();
+
+        $second->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        // La première tentative, terminale, a été approuvée en retard chez le
+        // prestataire. La réconciliation doit couvrir toutes les tentatives,
+        // pas seulement la plus récente.
+        FakePaymentProvider::complete((string) $first->provider_reference, 'approved');
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $first->refresh();
+        $second->refresh();
+        $order->refresh();
+
+        $this->assertSame('approved', $first->status);
+        $this->assertSame('cancelled', $second->status);
+        $this->assertSame('captured', (string) $order->payment_status);
+        $this->assertNotNull($order->paid_at);
+        $this->assertSame('pending', (string) $order->status);
+        $this->assertNull($order->cancellation_reason);
+    }
+
+    public function test_a_payment_received_after_cancellation_notifies_the_refund_to_the_client(): void
+    {
+        Mail::fake();
+
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+        $payment = $this->initiate($order);
+
+        Sanctum::actingAs($client);
+
+        $this->postJson('/api/v1/client/orders/'.$order->reference.'/cancel')
+            ->assertOk()
+            ->assertJsonPath('order.status', 'cancelled');
+
+        // Le client a annulé avant le webhook : les fonds arrivent quand même
+        // et doivent être signalés comme remboursement, jamais comme une
+        // commande à préparer.
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        $mails = Mail::queued(PaymentStatusUpdate::class)
+            ->filter(static fn (PaymentStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'approved');
+
+        $this->assertCount(1, $mails);
+        $this->assertTrue($mails->first()->refundRequired);
+        $this->assertNotNull($payment->fresh()->refund_required_at);
+        $this->assertNull($order->fresh()->paid_at);
+    }
+
+    public function test_expired_payment_is_audited_with_its_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $this->assertSame('expired', $payment->fresh()->status);
+        $this->assertDatabaseHas('audit_events', [
+            'type' => 'payment_failed',
+            'subject_type' => 'order',
+            'subject_id' => $order->id,
+        ]);
+
+        $event = AuditEvent::where('type', 'payment_failed')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->id)
+            ->firstOrFail();
+
+        $this->assertSame('PAYMENT_EXPIRED', $event->after['reason']);
+        $this->assertSame($payment->merchant_reference, $event->after['payment_reference']);
+    }
+
+    public function test_payment_success_notifies_the_client(): void
+    {
+        Mail::fake();
+
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        $mails = Mail::queued(PaymentStatusUpdate::class)
+            ->filter(static fn (PaymentStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'approved');
+
+        $this->assertCount(1, $mails);
+        $this->assertTrue($mails->first()->hasTo($client->email));
+        $mails->first()->assertSeeInHtml('25 XOF');
+        $mails->first()->assertDontSeeInHtml('2 500 XOF');
+        $this->assertCount(
+            0,
+            Mail::queued(OrderStatusUpdate::class)
+                ->filter(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                    && $mail->forRestaurant === false),
+        );
+    }
+
+    public function test_payment_failure_notifies_the_client(): void
+    {
+        Mail::fake();
+
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->declinedPayload($payment))->assertOk();
+
+        $mails = Mail::queued(PaymentStatusUpdate::class)
+            ->filter(static fn (PaymentStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'declined');
+
+        $this->assertCount(1, $mails);
+        $this->assertTrue($mails->first()->hasTo($client->email));
+    }
+
+    public function test_payment_expiration_notifies_the_client(): void
+    {
+        Mail::fake();
+
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $mails = Mail::queued(PaymentStatusUpdate::class)
+            ->filter(static fn (PaymentStatusUpdate $mail): bool => $mail->order->id === $order->id
+                && $mail->status === 'expired');
+
+        $this->assertCount(1, $mails);
+        $this->assertTrue($mails->first()->hasTo($client->email));
+
+        // L'annulation de la commande reste notifiée par le statut de
+        // commande, en complément de la tentative expirée.
+        $this->assertCount(
+            1,
+            Mail::queued(OrderStatusUpdate::class)
+                ->filter(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                    && $mail->forRestaurant === false
+                    && $mail->status === 'cancelled'),
+        );
+    }
+
+    public function test_unpaid_online_order_never_emails_the_restaurant(): void
+    {
+        Mail::fake();
+
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $this->assertCount(
+            0,
+            Mail::queued(RestaurantNewOrder::class)
+                ->filter(static fn (RestaurantNewOrder $mail): bool => $mail->order->id === $order->id),
+        );
+        $this->assertCount(
+            0,
+            Mail::queued(OrderStatusUpdate::class)
+                ->filter(static fn (OrderStatusUpdate $mail): bool => $mail->order->id === $order->id
+                    && $mail->forRestaurant === true),
+        );
+    }
+
+    public function test_paid_order_cancelled_by_the_client_is_flagged_for_refund(): void
+    {
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+        $payment = $this->initiate($order);
+
+        $this->sendWebhook($this->approvedPayload($payment))->assertOk();
+
+        Sanctum::actingAs($client);
+
+        $this->postJson('/api/v1/client/orders/'.$order->reference.'/cancel')
+            ->assertOk()
+            ->assertJsonPath('order.status', 'cancelled');
+
+        $this->assertNotNull($payment->fresh()->refund_required_at);
+        $this->assertDatabaseHas('audit_events', [
+            'type' => 'payment_refund_required',
+            'subject_type' => 'order',
+            'subject_id' => $order->id,
+        ]);
+    }
+
+    public function test_retry_after_a_provider_cancellation_opens_a_clean_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $cancelled = $this->initiate($order);
+
+        $this->sendWebhook($this->cancelledPayload($cancelled))->assertOk();
+
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+
+        $response = $this->postJson($this->retryUrlFor($cancelled))
+            ->assertOk()
+            ->assertJsonPath('payment.status', 'pending');
+
+        $fresh = Payment::where('merchant_reference', $response->json('payment.reference'))->firstOrFail();
+
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNotSame($cancelled->merchant_reference, $fresh->merchant_reference);
+        $this->assertSame($order->id, $fresh->order_id);
+    }
+
+    public function test_pending_payment_on_a_cancelled_order_still_expires_after_the_delay(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $this->postJson('/api/v1/orders/cancel', [
+            'reference' => $order->reference,
+            'phone' => '+2290123456789',
+        ])->assertOk();
+
+        $payment->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->artisan('orders:expire')->assertSuccessful();
+
+        $this->assertSame('expired', $payment->fresh()->status);
+        $this->assertSame('cancelled', (string) $order->fresh()->status);
+    }
+
+    public function test_retry_after_an_expired_attempt_opens_a_new_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $expired = $this->initiate($order);
+
+        // Le client ouvre la page de retour et relance avant que le
+        // planificateur n'ait annulé la commande : la tentative locale est
+        // expirée, le prestataire est encore pending, une nouvelle tentative
+        // est créée sur la même commande.
+        $expired->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $response = $this->postJson($this->retryUrlFor($expired))
+            ->assertOk()
+            ->assertJsonPath('payment.status', 'pending');
+
+        $fresh = Payment::where('merchant_reference', $response->json('payment.reference'))->firstOrFail();
+
+        $this->assertSame('expired', $expired->fresh()->status);
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNotSame($expired->merchant_reference, $fresh->merchant_reference);
+        $this->assertSame('pending', (string) $order->fresh()->status);
+    }
+
+    public function test_retrying_an_expired_attempt_twice_reuses_the_single_new_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $expired = $this->initiate($order);
+
+        app(PaymentService::class)->expire($expired);
+
+        $first = $this->postJson($this->retryUrlFor($expired))
+            ->assertOk()
+            ->json('payment.reference');
+
+        $second = $this->postJson($this->retryUrlFor($expired))
+            ->assertOk()
+            ->assertJsonPath('payment.reference', $first)
+            ->json('payment.reference');
+
+        $this->assertSame($first, $second);
+        $this->assertSame(2, Payment::where('order_id', $order->id)->count());
+        $this->assertSame(1, Payment::where('order_id', $order->id)->where('status', 'pending')->count());
+    }
+
     public function test_signed_status_url_refreshes_the_provider_status(): void
     {
         $order = $this->createOnlineOrder();
@@ -1131,6 +1484,27 @@ class OnlinePaymentTest extends TestCase
         return $this->createOrder('mobile_money', $overrides);
     }
 
+    private function createClient(): User
+    {
+        return $this->trackAnalyticsUser(User::factory()->create([
+            'role' => 'client',
+            'email' => 'payment-client-'.Str::uuid().'@example.test',
+        ]));
+    }
+
+    private function createOnlineClientOrder(User $client): Order
+    {
+        Sanctum::actingAs($client);
+
+        $created = $this->postJson('/api/v1/client/orders', $this->orderPayload('mobile_money'))
+            ->assertCreated();
+
+        $order = Order::where('reference', $created->json('order.reference'))->firstOrFail();
+        $this->orderIds[] = $order->id;
+
+        return $order;
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
@@ -1254,6 +1628,26 @@ class OnlinePaymentTest extends TestCase
                 'currency' => ['iso' => $payment->currency],
                 'status' => 'declined',
                 'declined_at' => now()->toIso8601String(),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cancelledPayload(Payment $payment): array
+    {
+        return [
+            'id' => 'evt_'.Str::uuid(),
+            'name' => 'transaction.canceled',
+            'object_id' => (int) $payment->provider_reference,
+            'object' => [
+                'id' => (int) $payment->provider_reference,
+                'merchant_reference' => $payment->merchant_reference,
+                'amount' => intdiv((int) $payment->amount, 100),
+                'currency' => ['iso' => $payment->currency],
+                'status' => 'canceled',
+                'canceled_at' => now()->toIso8601String(),
             ],
         ];
     }

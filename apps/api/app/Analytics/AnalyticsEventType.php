@@ -19,5 +19,6 @@ enum AnalyticsEventType: string
     case OrderCreated = 'order_created';
     case PaymentSucceeded = 'payment_succeeded';
     case PaymentRefunded = 'payment_refunded';
+    case PaymentStatusChanged = 'payment_status_changed';
     case OrderStatusChanged = 'order_status_changed';
 }

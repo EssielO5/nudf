@@ -15,7 +15,7 @@ import {
   orderErrorMessage,
   trackOrder,
 } from "@/lib/order-client";
-import { isOrderPaid } from "@/lib/order-status";
+import { isOrderPaid, orderStatusLabelKey } from "@/lib/order-status";
 
 /**
  * Recherche d'une commande invitée par référence et téléphone (tickets #72
@@ -99,7 +99,7 @@ export function OrderLookup({
       setNotice(
         next.status === order.status
           ? t("refresh_success")
-          : t("status_changed", { status: t(`status_${next.status}`) }),
+          : t("status_changed", { status: t(orderStatusLabelKey(next)) }),
       );
       setOrder(next);
     } catch (exception: unknown) {

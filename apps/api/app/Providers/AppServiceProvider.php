@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Restaurant;
 use App\Observers\OrderAuditObserver;
 use App\Observers\OrderNotificationObserver;
 use App\Observers\OrderObserver;
 use App\Observers\OrderPaymentObserver;
+use App\Observers\PaymentNotificationObserver;
 use App\Observers\RestaurantAuditObserver;
 use App\Payments\FakePaymentProvider;
 use App\Payments\FedapayPaymentProvider;
@@ -70,6 +72,11 @@ class AppServiceProvider extends ServiceProvider
         // paiement marque le remboursement à faire, sans promettre un
         // remboursement automatique.
         Order::observe(OrderPaymentObserver::class);
+
+        // Suivi de paiement (ticket #83) : chaque transition de tentative
+        // notifie le client lié à un compte, quel que soit le chemin
+        // (webhook, relecture ou expiration).
+        Payment::observe(PaymentNotificationObserver::class);
     }
 
     /**

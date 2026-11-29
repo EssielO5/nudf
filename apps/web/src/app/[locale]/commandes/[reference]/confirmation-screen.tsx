@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Order } from "@nudf/shared-types";
 import { OrderLookup } from "@/components/orders/order-lookup";
@@ -83,28 +83,53 @@ export function ConfirmationScreen({
   }
 
   const paymentSucceeded = isOrderPaid(order);
+  const cancelled = order.status === "cancelled";
   const onlinePending =
     order.payment_method === "mobile_money" &&
     !paymentSucceeded &&
-    order.status !== "cancelled";
+    !cancelled;
   const refundRequired = order.payment?.refund_required === true;
 
   return (
     <main className="container py-10">
       <div className="flex items-start gap-3">
-        <CheckCircle2
-          size={32}
-          aria-hidden="true"
-          className="motion-stamp mt-1 shrink-0 text-primary"
-        />
+        {cancelled ? (
+          <XCircle
+            size={32}
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-destructive"
+          />
+        ) : onlinePending ? (
+          <Clock
+            size={32}
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-primary"
+          />
+        ) : (
+          <CheckCircle2
+            size={32}
+            aria-hidden="true"
+            className="motion-stamp mt-1 shrink-0 text-primary"
+          />
+        )}
         <div>
           <h1 className="font-display text-4xl font-extrabold">
-            {t("confirmation_title")}
+            {cancelled
+              ? t("confirmation_title_cancelled")
+              : onlinePending
+                ? t("confirmation_title_payment")
+                : t("confirmation_title")}
           </h1>
           <p className="mt-2 max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
-            {t("confirmation_intro", {
-              name: order.customer_name ?? t("contact"),
-            })}
+            {cancelled
+              ? t("confirmation_intro_cancelled")
+              : onlinePending
+                ? t("confirmation_intro_payment", {
+                    name: order.customer_name ?? t("contact"),
+                  })
+                : t("confirmation_intro", {
+                    name: order.customer_name ?? t("contact"),
+                  })}
           </p>
         </div>
       </div>

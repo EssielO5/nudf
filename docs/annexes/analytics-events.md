@@ -29,6 +29,7 @@
 | `order_created` | Création d'une commande | `order` | `total` en centimes, `currency` | commandes |
 | `payment_succeeded` | Paiement passé à `captured`, `approved` ou `paid` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |
 | `payment_refunded` | Paiement passé à `refunded` | `order` | `amount` en centimes, `currency` | chiffre d'affaires |
+| `payment_status_changed` | Transition de paiement hors succès et remboursement (#83) | `order` | `from`, `to`, `amount` en centimes, `currency` | échecs, expirations et relances |
 | `order_status_changed` | Changement de statut de commande | `order` | `from`, `to` | commandes annulées, refusées ou remboursées |
 
 Les types `order_created`, `payment_succeeded` et `payment_refunded` sont

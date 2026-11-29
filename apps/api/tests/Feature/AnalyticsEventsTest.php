@@ -159,6 +159,39 @@ class AnalyticsEventsTest extends TestCase
         $this->assertSame(2500, json_decode((string) $refunded->metadata, true)['amount']);
     }
 
+    public function test_payment_status_change_is_recorded_for_a_failure(): void
+    {
+        $order = Order::factory()->create([
+            'restaurant_id' => $this->restaurant->id,
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'subtotal' => 4500,
+            'delivery_fee' => 0,
+            'total' => 4500,
+            'currency' => 'XOF',
+        ]);
+
+        $order->update(['payment_status' => 'failed']);
+
+        $event = $this->eventOfType('payment_status_changed');
+
+        $this->assertNotNull($event);
+        $this->assertSame($order->id, (int) $event->subject_id);
+        $this->assertEquals(
+            [
+                'from' => 'pending',
+                'to' => 'failed',
+                'amount' => 4500,
+                'currency' => 'XOF',
+            ],
+            json_decode((string) $event->metadata, true),
+        );
+
+        $raw = json_encode($event, JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('+229', $raw);
+        $this->assertStringNotContainsString('@', $raw);
+    }
+
     public function test_payment_succeeded_is_recorded_once_per_order(): void
     {
         $order = $this->paidOrder(2500);

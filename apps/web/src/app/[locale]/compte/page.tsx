@@ -10,6 +10,7 @@ import { homePathFor } from "@/lib/account-route";
 import { getSessionUser } from "@/lib/auth-server";
 import { getMyClientOrders } from "@/lib/client-account-server";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
+import { orderStatusLabelKey } from "@/lib/order-status";
 import { ClientProfileForm } from "./client-profile-form";
 
 interface AccountPageProps {
@@ -138,7 +139,7 @@ export default async function AccountPage({
                     </div>
                     <div className="flex flex-col items-end gap-1 text-sm">
                       <span className="border border-primary px-2 py-0.5 text-xs font-bold text-primary">
-                        {orderT(`status_${order.status}`)}
+                        {orderT(orderStatusLabelKey(order))}
                       </span>
                       <span className="font-bold">
                         {formatPriceFcfa(order.total)}

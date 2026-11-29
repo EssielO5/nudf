@@ -6,6 +6,7 @@ namespace App\Mail;
 
 use App\Models\Order;
 use App\Orders\AcceptanceWindow;
+use App\Support\Money;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -55,7 +56,7 @@ final class RestaurantNewOrder extends Mailable
                 '<li>%d x %s : %s</li>',
                 (int) $item->quantity,
                 e((string) $item->dish_name),
-                number_format((int) $item->total_price, 0, ',', ' ').' XOF',
+                Money::format((int) $item->total_price),
             ))
             ->implode('');
 
@@ -90,7 +91,7 @@ final class RestaurantNewOrder extends Mailable
             $address,
             $notes,
             $items,
-            number_format((int) $order->total, 0, ',', ' ').' XOF',
+            Money::format((int) $order->total, (string) $order->currency),
         ));
     }
 }

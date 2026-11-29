@@ -25,9 +25,10 @@ use Illuminate\Support\Facades\Log;
  *   annulée avec le motif de paiement ;
  * - en ligne payée : `paid_at` au-delà du délai d'acceptation, puis
  *   remboursement marqué par l'observateur ;
- * - en ligne non payée : paiement `pending` expiré, puis annulation avec le
- *   motif de paiement, sans jamais faire vieillir la commande depuis sa
- *   création (ADR-032 §6).
+ * - en ligne non payée : paiement `pending` expiré, puis annulation si la
+ *   commande est encore `pending`, sans jamais faire vieillir la commande
+ *   depuis sa création (ADR-032 §6). Une tentative reste expirée même si le
+ *   client a déjà annulé la commande.
  *
  * Chaque transition verrouille la ligne et revérifie l'état : une acceptation
  * concurrente gagne sans double transition.
@@ -101,8 +102,11 @@ final class ExpirePendingOrdersCommand extends Command
                 }
             });
 
-        // TODO(#86): réconcilier avec FedaPay avant expiration (ticket #83),
-        // pour ne pas rembourser un paiement approuvé juste avant l'échéance.
+        // Réconcilie toutes les tentatives avec le prestataire avant toute
+        // expiration (ticket #83) : un paiement approuvé juste avant
+        // l'échéance, dont le webhook est retardé, ne doit jamais être expiré
+        // puis remboursé à tort. Une tentative pending expire même si sa
+        // commande a déjà été annulée par le client.
         Payment::query()
             ->where('status', PaymentStatus::Pending->value)
             ->whereNotNull('expires_at')
@@ -112,13 +116,23 @@ final class ExpirePendingOrdersCommand extends Command
                 foreach ($pendingPayments as $payment) {
                     $order = $payment->order;
 
-                    if ($order === null
-                        || (string) $order->status !== 'pending'
-                        || $order->paid_at !== null) {
+                    if ($order === null) {
                         continue;
                     }
 
                     try {
+                        $payments->reconcileOrder($order);
+
+                        $order = $order->fresh();
+                        $payment = $payment->fresh();
+
+                        // La relecture a pu créditer la commande ou changer la
+                        // tentative : aucune expiration.
+                        if ($payment === null
+                            || (string) $payment->status !== PaymentStatus::Pending->value) {
+                            continue;
+                        }
+
                         $expiredPayment = $payments->expire($payment);
 
                         // Un webhook `approved` a pu gagner le verrou : la
@@ -128,8 +142,13 @@ final class ExpirePendingOrdersCommand extends Command
                             continue;
                         }
 
-                        $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
-                        $expired++;
+                        if ($order !== null
+                            && (string) $order->status === 'pending'
+                            && $order->paid_at === null
+                            && ! $order->isPaymentSuccessful()) {
+                            $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
+                            $expired++;
+                        }
                     } catch (PaymentRejected|OrderRejected) {
                         // Le paiement ou la commande a changé entre-temps.
                     }
@@ -138,7 +157,8 @@ final class ExpirePendingOrdersCommand extends Command
 
         // Un paiement refusé ou annulé est une tentative terminale : la
         // commande reste ouverte le temps de la fenêtre de paiement, puis
-        // elle expire si le client n'a pas réessayé.
+        // elle expire si le client n'a pas réessayé. La réconciliation couvre
+        // aussi ces tentatives, pas seulement la plus récente.
         Order::query()
             ->where('status', 'pending')
             ->where('payment_method', 'mobile_money')
@@ -153,12 +173,23 @@ final class ExpirePendingOrdersCommand extends Command
                     ->where('expires_at', '<=', now());
             })
             ->orderBy('id')
-            ->chunkById(100, function ($orders) use ($lifecycle, &$expired): void {
+            ->chunkById(100, function ($orders) use ($payments, $lifecycle, &$expired): void {
                 foreach ($orders as $order) {
                     try {
+                        $payments->reconcileOrder($order);
+
+                        $order = $order->fresh();
+
+                        if ($order === null
+                            || (string) $order->status !== 'pending'
+                            || $order->paid_at !== null
+                            || $order->isPaymentSuccessful()) {
+                            continue;
+                        }
+
                         $lifecycle->expire($order, OrderLifecycle::PAYMENT_EXPIRED_REASON);
                         $expired++;
-                    } catch (OrderRejected) {
+                    } catch (PaymentRejected|OrderRejected) {
                         // Une acceptation concurrente fait foi.
                     }
                 }

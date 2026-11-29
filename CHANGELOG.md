@@ -15,6 +15,42 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Expiration, relance et suivi de paiement (#83)
+
+### Ajouté
+- Réconciliation de toutes les tentatives avec le prestataire avant
+  l'expiration : un paiement approuvé juste avant l'échéance crédite la
+  commande au lieu de l'annuler, y compris sur une ancienne tentative
+  terminale. Une tentative `pending` expire aussi après une annulation de la
+  commande. La relance d'une commande annulée, payée ou terminée est refusée
+  par `409` (`PAYMENT_ORDER_CANCELLED`, `PAYMENT_ALREADY_SUCCEEDED`).
+- Notification client dédiée par email à chaque transition de paiement
+  (succès, refus, annulation, expiration, remboursement), en complément de
+  l'email d'annulation de commande. Une commande en ligne impayée n'envoie
+  aucun email au restaurant.
+- Libellé client « En attente du paiement » tant que la commande en ligne
+  n'est pas réglée, et panneau « Paiement à relancer » après un échec.
+- Tests Feature : expiration réconciliée, tentative terminale approuvée en
+  retard, audit `PAYMENT_EXPIRED`, notifications succès/échec/expiration,
+  invisibilité restaurant, relance interdite, remboursement après annulation.
+- Audit `payment_failed` à chaque expiration locale et transition terminale
+  relue, et événement d'analyse `payment_status_changed` pour les échecs,
+  expirations et relances, sans aucun payload prestataire.
+- Test E2E : paiement refusé, relance, succès sur la même commande.
+
+### Corrigé
+- Les emails affichent désormais les montants convertis de centimes en XOF
+  (5 500 centimes = 55 XOF), via le formateur commun `App\Support\Money`.
+
+### Sécurité
+- Chaque expiration locale écrit `payment_failed` avec sa référence marchande,
+  sans PII ni payload prestataire.
+- Une tentative `pending` ne peut plus être relancée sur une commande annulée.
+- Un email d'annulation de commande en ligne impayée n'est jamais envoyé au
+  restaurant.
+
+---
+
 ## [Non publié] : Paiement en ligne FedaPay (#82)
 
 ### Ajouté

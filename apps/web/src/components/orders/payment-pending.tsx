@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { Order } from "@nudf/shared-types";
 import { formatPriceFcfa } from "@/lib/format";
+import { isFailedPaymentStatus } from "@/lib/order-status";
 import { orderErrorMessage, rememberOrder } from "@/lib/order-client";
 import {
   rememberPaymentContext,
@@ -28,6 +29,7 @@ export function PaymentPendingPanel({
   const t = useTranslations("Order");
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const failed = isFailedPaymentStatus(order.payment?.status);
 
   async function handlePay(): Promise<void> {
     if (order.payment_start_url === null || paying) {
@@ -60,6 +62,7 @@ export function PaymentPendingPanel({
     <section
       aria-labelledby="payment-pending-title"
       data-testid="payment-pending"
+      data-payment-state={failed ? "failed" : "pending"}
       className="border border-primary/40 bg-primary/5 p-5"
     >
       <h2
@@ -67,10 +70,12 @@ export function PaymentPendingPanel({
         className="flex items-center gap-2 font-display text-xl font-bold"
       >
         <Smartphone size={20} aria-hidden="true" className="text-primary" />
-        {t("payment_pending_title")}
+        {failed ? t("payment_retry_title") : t("payment_pending_title")}
       </h2>
       <p className="mt-2 text-sm leading-relaxed">
-        {t("payment_pending_body", { price: formatPriceFcfa(order.total) })}
+        {failed
+          ? t("payment_retry_body", { price: formatPriceFcfa(order.total) })
+          : t("payment_pending_body", { price: formatPriceFcfa(order.total) })}
       </p>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         {t("payment_secure_notice")}
@@ -105,7 +110,11 @@ export function PaymentPendingPanel({
         {paying ? (
           <Loader2 size={16} aria-hidden="true" className="animate-spin" />
         ) : null}
-        {paying ? t("payment_redirecting") : t("payment_pay")}
+        {paying
+          ? t("payment_redirecting")
+          : failed
+            ? t("payment_retry")
+            : t("payment_pay")}
       </button>
     </section>
   );

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { OrderStatusSchema } from "@nudf/shared-types";
 import {
+  FAILED_PAYMENT_STATUSES,
   ORDER_PROGRESS_STEPS,
+  isFailedPaymentStatus,
   isOrderPaid,
   orderProgressFor,
+  orderStatusLabelKey,
 } from "@/lib/order-status";
 
 /**
@@ -86,5 +89,61 @@ describe("isOrderPaid", () => {
     expect(isOrderPaid({ paid_at: null, payment_status: "pending" })).toBe(
       false,
     );
+  });
+});
+
+describe("isFailedPaymentStatus", () => {
+  it("reconnaît les trois statuts qui ouvrent une relance", () => {
+    for (const status of FAILED_PAYMENT_STATUSES) {
+      expect(isFailedPaymentStatus(status)).toBe(true);
+    }
+
+    expect(isFailedPaymentStatus("pending")).toBe(false);
+    expect(isFailedPaymentStatus("approved")).toBe(false);
+    expect(isFailedPaymentStatus(null)).toBe(false);
+    expect(isFailedPaymentStatus(undefined)).toBe(false);
+  });
+});
+
+describe("orderStatusLabelKey", () => {
+  it("distingue une commande en ligne qui attend encore le paiement", () => {
+    expect(
+      orderStatusLabelKey({
+        status: "pending",
+        payment_method: "mobile_money",
+        payment_status: "pending",
+        paid_at: null,
+      }),
+    ).toBe("status_pending_payment");
+  });
+
+  it("garde le libellé restaurant une fois le paiement confirmé", () => {
+    expect(
+      orderStatusLabelKey({
+        status: "pending",
+        payment_method: "mobile_money",
+        payment_status: "captured",
+        paid_at: "2026-11-29T10:00:00Z",
+      }),
+    ).toBe("status_pending");
+  });
+
+  it("laisse une commande cash et une commande annulée inchangées", () => {
+    expect(
+      orderStatusLabelKey({
+        status: "pending",
+        payment_method: "cash",
+        payment_status: "pending",
+        paid_at: null,
+      }),
+    ).toBe("status_pending");
+    expect(
+      orderStatusLabelKey({
+        status: "cancelled",
+        payment_method: "mobile_money",
+        payment_status: "failed",
+        paid_at: null,
+      }),
+    ).toBe("status_cancelled");
   });
 });

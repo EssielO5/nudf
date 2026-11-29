@@ -138,6 +138,34 @@ async function approvePayment(
   expect(response.status()).toBe(200);
 }
 
+async function declinePayment(
+  request: APIRequestContext,
+  info: PaymentInfo,
+): Promise<void> {
+  const payload = JSON.stringify({
+    id: `evt-e2e-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+    name: "transaction.declined",
+    object_id: info.merchant_reference,
+    object: {
+      id: info.merchant_reference,
+      merchant_reference: info.merchant_reference,
+      amount: Math.floor(info.amount / 100),
+      currency: { iso: info.currency },
+      status: "declined",
+    },
+  });
+
+  const response = await request.post(`${API_URL}/api/v1/webhooks/fedapay`, {
+    data: payload,
+    headers: {
+      "Content-Type": "application/json",
+      "X-FEDAPAY-SIGNATURE": signPayload(payload),
+    },
+  });
+
+  expect(response.status()).toBe(200);
+}
+
 async function createOnlineOrder(
   request: APIRequestContext,
 ): Promise<{ reference: string; startUrl: string }> {
@@ -247,6 +275,73 @@ test("checkout Mobile Money, retour signé et commande payée visible", async ({
   await expect(
     page.getByTestId("restaurant-order-card").filter({ hasText: orderReference }),
   ).toBeVisible();
+});
+
+test("paiement refusé, relance puis succès sans changer de commande", async ({
+  page,
+  request,
+}) => {
+  skipWhenProviderIsNotFake();
+
+  if (fixture === undefined) {
+    throw new Error("Fixture e2e paiement absente.");
+  }
+
+  let providerReference = "";
+
+  await page.route(`${FAKE_DOMAIN}/**`, async (route) => {
+    providerReference = route.request().url().split("/").pop() ?? "";
+
+    await route.fulfill({
+      status: 303,
+      headers: { Location: `${WEB_URL}/fr/paiement/retour` },
+    });
+  });
+
+  await page.goto(`/fr/restaurants/${fixture.slug}`);
+  await page
+    .getByRole("button", {
+      name: `Ajouter ${fixture.dish_name} au panier`,
+    })
+    .click();
+  await page.getByRole("link", { name: "Panier, 1 article(s)" }).click();
+  await page.getByRole("link", { name: "Passer commande" }).click();
+
+  await page.getByLabel("Votre nom").fill(CUSTOMER_NAME);
+  await page.getByLabel("Votre téléphone").fill(CUSTOMER_PHONE);
+  await page.getByRole("radio", { name: /Mobile Money/ }).check();
+  await page.getByRole("button", { name: "Confirmer la commande" }).click();
+
+  await expect(page).toHaveURL(/\/fr\/paiement\/retour$/);
+  const firstProviderReference = providerReference;
+  expect(firstProviderReference).not.toBe("");
+
+  const firstInfo = paymentInfo(firstProviderReference);
+  await declinePayment(request, firstInfo);
+
+  await page.getByRole("button", { name: "Actualiser" }).click();
+  await expect(page.getByTestId("payment-return-status")).toHaveText("Refusé");
+  await expect(page.getByTestId("payment-retry")).toBeVisible();
+
+  await page.getByTestId("payment-retry").click();
+
+  await expect(page).toHaveURL(/\/fr\/paiement\/retour$/);
+  await expect(page.getByTestId("payment-return-status")).toHaveText(
+    "En attente",
+  );
+
+  expect(providerReference).not.toBe("");
+  expect(providerReference).not.toBe(firstProviderReference);
+
+  const secondInfo = paymentInfo(providerReference);
+  expect(secondInfo.order_reference).toBe(firstInfo.order_reference);
+  expect(secondInfo.merchant_reference).not.toBe(firstInfo.merchant_reference);
+
+  await approvePayment(request, secondInfo);
+  await page.getByRole("button", { name: "Actualiser" }).click();
+
+  await expect(page.getByTestId("payment-return-status")).toHaveText("Payé");
+  await expect(page.getByText("Paiement confirmé").first()).toBeVisible();
 });
 
 test("une commande en ligne non payée reste invisible du restaurant", async ({

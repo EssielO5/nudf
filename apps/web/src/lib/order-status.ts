@@ -68,3 +68,44 @@ export function orderProgressFor(status: OrderStatus): OrderProgress {
     cancelled: false,
   };
 }
+
+/**
+ * Statuts terminaux négatifs d'une tentative de paiement (ticket #83).
+ *
+ * Une seule liste partagée par le retour FedaPay et la reprise du checkout :
+ * un refus, une annulation ou une expiration ouvrent la relance.
+ */
+export const FAILED_PAYMENT_STATUSES = [
+  "declined",
+  "cancelled",
+  "expired",
+] as const;
+
+export function isFailedPaymentStatus(
+  status: string | null | undefined,
+): boolean {
+  return FAILED_PAYMENT_STATUSES.includes(
+    status as (typeof FAILED_PAYMENT_STATUSES)[number],
+  );
+}
+
+/**
+ * Libellé du statut de commande visible par le client (ticket #83).
+ *
+ * Une commande en ligne non payée reste `pending` en base pour ne pas
+ * inventer un statut, mais le restaurant ne l'a pas encore reçue. Le badge
+ * doit donc dire qu'elle attend le paiement, jamais le restaurant.
+ */
+export function orderStatusLabelKey(
+  order: Pick<Order, "status" | "payment_method" | "payment_status" | "paid_at">,
+): string {
+  if (
+    order.status === "pending" &&
+    order.payment_method === "mobile_money" &&
+    !isOrderPaid(order)
+  ) {
+    return "status_pending_payment";
+  }
+
+  return `status_${order.status}`;
+}

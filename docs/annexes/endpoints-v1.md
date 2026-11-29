@@ -216,7 +216,7 @@ signature absente ou modifiée répond `403 PAYMENT_LINK_INVALID`. Le provider
 |---|---|---|---|---|
 | POST | `/api/v1/payments/start/{order}` | 🔏 signé | - | `{ order, payment }` ; démarre ou reprend la tentative active. `payment` porte `reference`, `status`, `amount`, `currency`, `checkout_url`, `expires_at`, `paid_at`, `refund_required`, `status_url` et `retry_url` ; 404 `ORDER_NOT_FOUND`, 409 `PAYMENT_ALREADY_SUCCEEDED`, 409 `PAYMENT_ORDER_CANCELLED`, 409 `PAYMENT_ORDER_NOT_PAYABLE`, 422 `PAYMENT_METHOD_UNAVAILABLE` pour une commande cash, 502 `PAYMENT_INIT_FAILED`, 429 `RATE_LIMITED` |
 | GET | `/api/v1/payments/{payment}/status` | 🔏 signé | - | `{ order, payment }` ; relit le statut auprès du prestataire ; 404 `PAYMENT_NOT_FOUND`, 429 `RATE_LIMITED` |
-| POST | `/api/v1/payments/{payment}/retry` | 🔏 signé | - | `{ order, payment }` ; reprend une tentative en attente ou en crée une nouvelle après échec, expiration ou annulation ; 409 `PAYMENT_ALREADY_SUCCEEDED`, 429 `RATE_LIMITED` |
+| POST | `/api/v1/payments/{payment}/retry` | 🔏 signé | - | `{ order, payment }` ; reprend une tentative en attente ou en crée une nouvelle après échec, expiration ou annulation de la tentative, tant que la commande reste payable ; 409 `PAYMENT_ALREADY_SUCCEEDED` pour une commande payée, 409 `PAYMENT_ORDER_CANCELLED` pour une commande annulée, 429 `RATE_LIMITED` |
 | POST | `/api/v1/webhooks/fedapay` | 🌐 signature HMAC | payload brut FedaPay | `{ ok: true }` ; signature `X-FEDAPAY-SIGNATURE` et timestamp vérifiés (300 s), événement dédupliqué, montant et devise comparés au serveur, paiement et commande mis à jour ; 401 `PAYMENT_WEBHOOK_SIGNATURE_INVALID`, 400 `PAYMENT_WEBHOOK_PAYLOAD_INVALID`, 422 `PAYMENT_INVALID_AMOUNT`, 429 `RATE_LIMITED` ; un rejeu répond `200` sans retraitement |
 
 Le montant et la devise viennent de `orders.total` et `orders.currency`,
@@ -227,6 +227,18 @@ renvoient en `404 ORDER_NOT_FOUND` avant paiement. Le retour navigateur
 `status_url` ; les paramètres `id` et `status` de FedaPay ne font pas
 autorité. La table `payment_events` conserve un payload expurgé, sans nom,
 téléphone, email, adresse ni donnée carte.
+
+L'expiration (`orders:expire`) relit toutes les tentatives de la commande chez
+le prestataire avant de conclure : une tentative approuvée en retard crédite la
+commande au lieu de l'annuler. Chaque transition terminale est auditée
+(`payment_failed`, avec `PAYMENT_EXPIRED`, `PAYMENT_DECLINED` ou
+`PAYMENT_CANCELLED`) et le client lié à un compte reçoit un email de statut de
+paiement (`PaymentStatusUpdate`) ; un invité garde le suivi par référence et
+téléphone. Une commande en ligne jamais payée ne produit ni email de nouvelle
+commande ni email d'annulation au restaurant. Après un échec, une annulation
+ou une expiration d'une tentative, `retry` réutilise la commande et crée une
+nouvelle référence marchande tant que la commande reste payable ; une commande
+déjà payée ou annulée répond `409`.
 
 ---
 

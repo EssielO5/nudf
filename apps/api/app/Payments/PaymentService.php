@@ -107,7 +107,7 @@ final class PaymentService
                     return $refreshed;
                 }
 
-                $this->applyStatus($refreshed, PaymentStatus::Expired);
+                $this->expire($refreshed);
             }
 
             // Le provider a refusé, annulé ou expiré entre-temps : la nouvelle
@@ -133,6 +133,17 @@ final class PaymentService
             );
         }
 
+        // Une tentative pending peut survivre à l'annulation de sa commande :
+        // la relance ne doit jamais rouvrir un paiement sur une commande
+        // annulée, déjà payée ou terminée.
+        $order = $payment->order;
+
+        if ($order === null) {
+            throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+        }
+
+        $this->assertPayable($order);
+
         if ((string) $payment->status === PaymentStatus::Pending->value) {
             if ($payment->provider_reference === null || $payment->checkout_url === null) {
                 $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
@@ -151,7 +162,7 @@ final class PaymentService
                         return $refreshed;
                     }
 
-                    $this->applyStatus($refreshed, PaymentStatus::Expired);
+                    $this->expire($refreshed);
                 }
             }
         } else {
@@ -164,12 +175,6 @@ final class PaymentService
                 || (string) $refreshed->status === PaymentStatus::Refunded->value) {
                 return $refreshed;
             }
-        }
-
-        $order = $payment->order;
-
-        if ($order === null) {
-            throw new PaymentRejected('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
         }
 
         return $this->start($order);
@@ -220,7 +225,54 @@ final class PaymentService
             return $payment;
         }
 
-        return $this->applyProviderStatus($payment, $status);
+        $updated = $this->applyProviderStatus($payment, $status);
+
+        // Le webhook trace déjà ses rejets ; une transition terminale
+        // découverte par relecture (déclin, annulation, expiration) doit
+        // laisser la même preuve d'audit.
+        if ($status->status !== $current
+            && in_array($status->status, [
+                PaymentStatus::Declined,
+                PaymentStatus::Cancelled,
+                PaymentStatus::Expired,
+            ], true)
+            && (string) $updated->status === $status->status->value
+            && $updated->order !== null) {
+            $this->audit->paymentFailed(
+                $updated->order,
+                $updated,
+                'PAYMENT_'.strtoupper($status->status->value),
+            );
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Relit toutes les tentatives d'une commande avant une décision
+     * d'expiration (ticket #83, ADR-032 §6).
+     *
+     * Une tentative terminale peut avoir été approuvée en retard chez le
+     * prestataire : ne relire que la plus récente laisserait une commande
+     * payée passer pour impayée, puis annulée et remboursée à tort.
+     */
+    public function reconcileOrder(Order $order): void
+    {
+        $payments = Payment::query()
+            ->where('order_id', $order->id)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($payments as $payment) {
+            try {
+                $this->refresh($payment);
+            } catch (PaymentRejected $rejection) {
+                Log::warning('payments.reconcile_failed', [
+                    'payment_reference' => $payment->merchant_reference,
+                    'error' => $rejection->errorCode,
+                ]);
+            }
+        }
     }
 
     /**
@@ -376,7 +428,20 @@ final class PaymentService
 
     public function expire(Payment $payment): Payment
     {
-        return $this->applyStatus($payment, PaymentStatus::Expired);
+        $current = $payment->fresh()?->status;
+        $expired = $this->applyStatus($payment, PaymentStatus::Expired);
+
+        // L'expiration locale est une transition de tentative : elle est
+        // auditée même quand le statut de paiement de la commande était déjà
+        // `failed` (seconde tentative après un refus).
+        if ($current !== null
+            && (string) $current !== PaymentStatus::Expired->value
+            && (string) $expired->status === PaymentStatus::Expired->value
+            && $expired->order !== null) {
+            $this->audit->paymentFailed($expired->order, $expired, 'PAYMENT_EXPIRED');
+        }
+
+        return $expired;
     }
 
     private function createAttempt(Order $order): Payment

@@ -87,7 +87,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `admin_order_personal_data_revealed` | Révélation explicite des coordonnées client par un admin (#75) | `order` | `fields` (noms des champs révélés), jamais leurs valeurs |
 | `payment_initiated` | Intention de paiement créée chez le prestataire (#82) | `order` | `payment_reference`, `provider`, `payment_status`, `amount`, `currency` ; jamais de téléphone |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
-| `payment_failed` | Échec d'initiation ou refus du prestataire (#82) | `order` | `payment_reference`, `provider`, `payment_status`, `reason` ; aucune donnée carte |
+| `payment_failed` | Échec d'initiation, refus, annulation ou expiration d'une tentative (#82, #83) | `order` | `payment_reference`, `provider`, `payment_status`, `reason` (`PAYMENT_EXPIRED`, `PAYMENT_DECLINED`, `PAYMENT_CANCELLED` ou `PAYMENT_INIT_FAILED`) ; aucune donnée carte |
 | `payment_refunded` | Paiement remboursé | `order` | `payment_status` avant, puis statut, montant remboursé, devise et `provider_reference` |
 | `payment_refund_required` | Paiement reçu après annulation, commande annulée après paiement ou seconde tentative approuvée (#82) | `order` | `payment_reference`, `payment_status`, `amount`, `currency`, `reason` |
 | `payment_webhook_received` | Webhook signé traité (#82) | `order` | `event_type`, `payment_status`, `outcome` (`applied`, `ignored`, `refund_required`, `rejected`, `replayed`), `amount`, `currency` ; payload expurgé, jamais de PII |

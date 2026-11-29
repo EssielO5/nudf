@@ -42,10 +42,20 @@ final class OrderObserver
 
         if ($order->isPaymentSuccessful()) {
             $this->analytics->paymentSucceeded($order);
+
+            return;
         }
 
         if ($status === 'refunded') {
             $this->analytics->paymentRefunded($order);
+
+            return;
         }
+
+        $this->analytics->paymentStatusChanged(
+            $order,
+            (string) $order->getOriginal('payment_status'),
+            $status,
+        );
     }
 }

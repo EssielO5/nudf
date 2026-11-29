@@ -8,7 +8,7 @@ import type { Order, OrderStatus } from "@nudf/shared-types";
 import { OrderStatusRail } from "@/components/orders/order-status-rail";
 import { copyText } from "@/lib/clipboard";
 import { formatDateTime, formatPriceFcfa } from "@/lib/format";
-import { isOrderPaid } from "@/lib/order-status";
+import { isOrderPaid, orderStatusLabelKey } from "@/lib/order-status";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -38,7 +38,7 @@ export function OrderSummary({
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyInFlight = useRef(false);
 
-  const statusKey = `status_${order.status}`;
+  const statusKey = orderStatusLabelKey(order);
   const fulfillment =
     order.fulfillment_type === "pickup"
       ? t("fulfillment_pickup")

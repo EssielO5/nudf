@@ -81,6 +81,22 @@ final class AnalyticsRecorder
         ]);
     }
 
+    /**
+     * Transition de paiement qui n'est ni un succès ni un remboursement
+     * (ticket #83) : un refus, une annulation, une expiration ou le retour à
+     * `pending` d'une relance. Le journal mesure les échecs et les relances
+     * sans jamais conserver de référence prestataire ni de PII.
+     */
+    public function paymentStatusChanged(Order $order, string $from, string $to): void
+    {
+        $this->recordStatusChange($order, AnalyticsEventType::PaymentStatusChanged, [
+            'from' => $from,
+            'to' => $to,
+            'amount' => (int) $order->total,
+            'currency' => (string) $order->currency,
+        ]);
+    }
+
     public function orderStatusChanged(
         Order $order,
         string $from,
