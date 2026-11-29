@@ -15,6 +15,43 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Remboursements et reversements (#84)
+
+### Ajouté
+- Demandes de remboursement admin avec motif, montant, clé d'idempotence et
+  verrou sur le paiement : un rejeu renvoie la même demande, un cumul ne peut
+  pas dépasser le montant payé, et un remboursement terminé couvre le paiement
+  sans jamais le dépasser. Un paiement déjà reversé ne peut plus être remboursé.
+- Remboursement MTN automatique via FedaPay (payout Mobile Money configurable),
+  Moov, Celtiis et carte marqués manuels puis clos par l'admin. Un timeout du
+  prestataire passe la demande en manuel sans libérer le montant : l'admin
+  vérifie avant de clôturer, pour éviter un second payout.
+- Audit `refund_requested`, `refund_approved`, `refund_processed` et
+  `refund_failed`, avec le statut avant et après pour les transitions, et
+  `settlement_recorded` pour chaque reversement.
+- Statut du remboursement visible par le client dans le détail de commande,
+  l'historique et le suivi invité, plus
+  `GET /api/v1/client/orders/{reference}/refunds`.
+- Reversements restaurant : brut calculé depuis les paiements approuvés non
+  reversés, frais FedaPay depuis `payments.fees` (1,8 % Mobile Money, 3,6 %
+  carte par défaut), net = brut - frais. `payments.settlement_id` empêche un
+  double reversement.
+- Écrans admin de remboursement dans le détail de commande et de reversement
+  dans `/admin/reversements`, et section remboursement dans le suivi client.
+- Quotas `admin-refunds` et `admin-settlements` (10 req/min par admin) ; tests
+  négatifs 401, 403 et 429, tests Feature MTN automatique, moyens manuels,
+  plafond, rejeu, statut client, audit et frais configurables, test E2E
+  admin rembourse et client voit le statut.
+
+### Corrigé
+- Aucun montant de remboursement ou de reversement n'est accepté du client :
+  le serveur relit le paiement et la configuration des frais.
+- Aucune donnée carte n'entre dans l'API, la table `refunds` ou le journal ;
+  les routes de remboursement refusent explicitement `card_number`, `cvv` et
+  les champs voisins.
+
+---
+
 ## [Non publié] : Expiration, relance et suivi de paiement (#83)
 
 ### Ajouté
