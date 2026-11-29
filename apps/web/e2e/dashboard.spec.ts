@@ -158,7 +158,8 @@ test("restaurateur ouvre son tableau de bord, vérifie le menu et garde le focus
   );
 
   // Plan du pilote, sans facturation.
-  await expect(page.getByTestId("dashboard-plan")).toHaveText("Pilote gratuit");
+  await expect(page.getByTestId("dashboard-plan")).toHaveText("Gratuit");
+  await expect(page.getByTestId("dashboard-plan-status")).toHaveText("Actif");
   await expect(page.getByTestId("dashboard-plan-billing")).toContainText(
     "Aucune facturation",
   );

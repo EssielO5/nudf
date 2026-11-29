@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type {
+  AdminPlan,
   AdminRestaurant,
   RestaurantOnboardingStatus,
 } from "@nudf/shared-types";
 import { Button } from "@/components/ui/button";
+import { assignRestaurantPlan } from "@/lib/admin-plans-client";
 import { authErrorMessage, fieldErrors } from "@/lib/auth-client";
-import { formatAddress, formatLongDate } from "@/lib/format";
+import { formatAddress, formatLongDate, formatPriceFcfa } from "@/lib/format";
 import { ONBOARDING_STATUS_TONE } from "@/lib/onboarding-status";
 import {
   approveRestaurant,
@@ -20,6 +22,7 @@ import {
 interface AdminRestaurantsScreenProps {
   locale: string;
   initial: AdminRestaurant[];
+  plans: AdminPlan[];
 }
 
 type Filter = "all" | RestaurantOnboardingStatus;
@@ -40,6 +43,7 @@ interface DecisionForm {
 export function AdminRestaurantsScreen({
   locale,
   initial,
+  plans,
 }: AdminRestaurantsScreenProps): React.JSX.Element {
   const t = useTranslations("Admin");
   const statusLabels = useTranslations("Onboarding");
@@ -51,6 +55,29 @@ export function AdminRestaurantsScreen({
   const [form, setForm] = useState<DecisionForm | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const activePlans = plans.filter((plan) => plan.is_active);
+  const planFor = (restaurant: AdminRestaurant): string => {
+    const current = restaurant.plan?.code;
+
+    if (current !== undefined && activePlans.some((plan) => plan.code === current)) {
+      return current;
+    }
+
+    return activePlans[0]?.code ?? "";
+  };
+  const [planChoices, setPlanChoices] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      initial.map((restaurant) => [restaurant.id, planFor(restaurant)]),
+    ),
+  );
+  const [workingPlanId, setWorkingPlanId] = useState<number | null>(null);
+  const [planNotice, setPlanNotice] = useState<{ id: number; name: string } | null>(
+    null,
+  );
+  const [planError, setPlanError] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
 
   const visible =
     filter === "all"
@@ -59,7 +86,11 @@ export function AdminRestaurantsScreen({
 
   function replace(updated: AdminRestaurant): void {
     setRestaurants((current) =>
-      current.map((item) => (item.id === updated.id ? updated : item)),
+      current.map((item) =>
+        item.id === updated.id
+          ? { ...updated, plan: updated.plan ?? item.plan }
+          : item,
+      ),
     );
   }
 
@@ -116,6 +147,48 @@ export function AdminRestaurantsScreen({
       setError(authErrorMessage(caught, t("error")));
     } finally {
       setWorkingId(null);
+    }
+  }
+
+  async function handleAssignPlan(id: number): Promise<void> {
+    const code = planChoices[id] ?? "";
+
+    if (workingPlanId !== null || code === "") {
+      return;
+    }
+
+    setWorkingPlanId(id);
+    setPlanError(null);
+    setPlanNotice(null);
+
+    try {
+      const subscription = await assignRestaurantPlan(id, code);
+      setRestaurants((current) =>
+        current.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                plan: {
+                  code: subscription.plan.code,
+                  name: subscription.plan.name,
+                  is_free: subscription.plan.is_free,
+                },
+              }
+            : item,
+        ),
+      );
+      setPlanChoices((current) => ({
+        ...current,
+        [id]: subscription.plan.code,
+      }));
+      setPlanNotice({ id, name: subscription.plan.name });
+    } catch (caught) {
+      setPlanError({
+        id,
+        message: authErrorMessage(caught, t("plan_assign_error")),
+      });
+    } finally {
+      setWorkingPlanId(null);
     }
   }
 
@@ -321,6 +394,82 @@ export function AdminRestaurantsScreen({
                     {restaurant.onboarding_reason}
                   </p>
                 )}
+
+                <div
+                  data-testid="admin-plan-assignment"
+                  className="mt-4 border border-border bg-background p-3"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                      {t("plan_current")}
+                    </p>
+                    <p
+                      data-testid="admin-plan-current"
+                      className="text-sm font-semibold text-foreground"
+                    >
+                      {restaurant.plan?.name ?? t("plan_default")}
+                    </p>
+                  </div>
+                  <label
+                    htmlFor={`plan-choice-${restaurant.id}`}
+                    className="mt-3 block text-sm font-semibold text-foreground"
+                  >
+                    {t("plan_label")}
+                  </label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("plan_hint")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select
+                      id={`plan-choice-${restaurant.id}`}
+                      value={planChoices[restaurant.id] ?? planFor(restaurant)}
+                      onChange={(event) =>
+                        setPlanChoices((current) => ({
+                          ...current,
+                          [restaurant.id]: event.target.value,
+                        }))
+                      }
+                      disabled={workingPlanId !== null || workingId !== null}
+                      className="min-h-11 border border-input bg-background px-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {activePlans.map((plan) => (
+                        <option key={plan.code} value={plan.code}>
+                          {plan.name} ({formatPriceFcfa(plan.price)})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={
+                        activePlans.length === 0 ||
+                        workingPlanId !== null ||
+                        workingId !== null
+                      }
+                      onClick={() => void handleAssignPlan(restaurant.id)}
+                    >
+                      {workingPlanId === restaurant.id
+                        ? t("plan_assigning")
+                        : t("plan_assign")}
+                    </Button>
+                  </div>
+                  {planNotice?.id === restaurant.id ? (
+                    <p
+                      role="status"
+                      data-testid="admin-plan-notice"
+                      className="mt-2 text-sm font-semibold text-primary"
+                    >
+                      {t("plan_assign_success", { name: planNotice.name })}
+                    </p>
+                  ) : null}
+                  {planError?.id === restaurant.id ? (
+                    <p role="alert" className="mt-2 text-sm text-destructive">
+                      {planError.message}
+                    </p>
+                  ) : null}
+                </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {restaurant.onboarding_status !== "approved" ? (

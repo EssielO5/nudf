@@ -51,11 +51,14 @@ describe("contrat partagé zod 4", () => {
       to: "2026-11-22",
       currency: "XOF",
       plan: {
-        code: "free" as const,
+        code: "free",
+        name: "Gratuit",
         is_free: true,
         price: 0,
-        currency: "XOF" as const,
-        billing: "none" as const,
+        currency: "XOF",
+        period: "none",
+        billing: "none",
+        status: "active",
       },
       totals: { views: 2, clicks: 1, orders: 1, revenue: 2500 },
       daily: [
@@ -83,7 +86,7 @@ describe("contrat partagé zod 4", () => {
     ).toThrow();
   });
 
-  it("refuse un plan payant ou facturé dans le contrat du pilote", () => {
+  it("valide un plan de test non gratuit sans facturation automatique", () => {
     const stats = {
       restaurant: {
         id: 1,
@@ -100,26 +103,38 @@ describe("contrat partagé zod 4", () => {
       to: "2026-11-22",
       currency: "XOF" as const,
       plan: {
-        code: "free" as const,
-        is_free: true,
-        price: 0,
-        currency: "XOF" as const,
+        code: "plan-test",
+        name: "Plan de test",
+        is_free: false,
+        price: 1,
+        currency: "XOF",
+        period: "month" as const,
         billing: "none" as const,
+        status: "active" as const,
       },
       totals: { views: 0, clicks: 0, orders: 0, revenue: 0 },
       daily: [],
     };
 
+    expect(RestaurantStatsResponseSchema.parse(stats).plan.code).toBe(
+      "plan-test",
+    );
     expect(() =>
       RestaurantStatsResponseSchema.parse({
         ...stats,
-        plan: { ...stats.plan, code: "pro" },
+        plan: { ...stats.plan, billing: "monthly" },
       }),
     ).toThrow();
     expect(() =>
       RestaurantStatsResponseSchema.parse({
         ...stats,
-        plan: { ...stats.plan, billing: "monthly" },
+        plan: { ...stats.plan, period: "week" },
+      }),
+    ).toThrow();
+    expect(() =>
+      RestaurantStatsResponseSchema.parse({
+        ...stats,
+        plan: { ...stats.plan, status: "paid" },
       }),
     ).toThrow();
     expect(() =>

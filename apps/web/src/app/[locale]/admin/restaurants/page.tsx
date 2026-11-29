@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { ApiClientError } from "@/lib/api-client";
+import { getAdminPlans } from "@/lib/admin-plans-server";
 import { getSessionUser } from "@/lib/auth-server";
 import { getAdminRestaurants } from "@/lib/onboarding-server";
 import { AdminRestaurantsScreen } from "./admin-restaurants-screen";
@@ -45,9 +46,13 @@ export default async function AdminRestaurantsPage({
   }
 
   let list;
+  let plans;
 
   try {
-    list = await getAdminRestaurants();
+    [list, plans] = await Promise.all([
+      getAdminRestaurants(),
+      getAdminPlans(),
+    ]);
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 403) {
       notFound();
@@ -57,6 +62,10 @@ export default async function AdminRestaurantsPage({
   }
 
   return (
-    <AdminRestaurantsScreen locale={locale} initial={list.data} />
+    <AdminRestaurantsScreen
+      locale={locale}
+      initial={list.data}
+      plans={plans.data}
+    />
   );
 }

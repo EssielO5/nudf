@@ -7,6 +7,7 @@ import type {
   RestaurantOnboarding,
   RestaurantProfile,
   RestaurantStatsResponse,
+  RestaurantSubscription,
 } from "@nudf/shared-types";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -17,6 +18,7 @@ import { getMyMenu } from "@/lib/menu-server";
 import { getMyOnboarding } from "@/lib/onboarding-server";
 import { getMyProfile } from "@/lib/profile-server";
 import { getMyStats } from "@/lib/stats-server";
+import { getMySubscription } from "@/lib/subscription-server";
 import { authMetadata } from "../auth/auth-metadata";
 import { RestaurantDashboard } from "./dashboard";
 import { MenuManager } from "./menu-manager";
@@ -92,13 +94,15 @@ export default async function RestaurateurPage({
   let profile: RestaurantProfile | null = null;
   let menu: RestaurantMenuResponse | null = null;
   let stats: RestaurantStatsResponse | null = null;
+  let subscription: RestaurantSubscription | null = null;
 
   if (isRestaurateur && user.email_verified) {
     onboarding = await getMyOnboarding();
 
     if (onboarding !== null) {
       // Une fiche désactivée n'expose pas ses statistiques (invariant #48),
-      // mais son propriétaire garde l'accès à sa fiche et à son menu.
+      // mais son propriétaire garde l'accès à sa fiche, à son menu et à son
+      // plan. Le plan vient de l'API, jamais d'un libellé en dur (#85).
       const statsRequest = onboarding.is_active
         ? getMyStats("7d")
         : Promise.resolve(null);
@@ -111,6 +115,10 @@ export default async function RestaurateurPage({
       profile = nextProfile;
       menu = nextMenu;
       stats = nextStats;
+      // `stats.plan` porte déjà le plan quand la fiche est active : une seule
+      // requête suffit. L'endpoint d'abonnement sert de repli pour une fiche
+      // inactive, dont les statistiques sont masquées.
+      subscription = nextStats === null ? await getMySubscription() : null;
     }
   }
 
@@ -150,6 +158,7 @@ export default async function RestaurateurPage({
                   profile={profile}
                   menu={menu}
                   stats={stats}
+                  subscription={subscription}
                 />
 
                 <section

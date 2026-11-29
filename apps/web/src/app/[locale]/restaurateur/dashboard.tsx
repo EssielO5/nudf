@@ -3,7 +3,10 @@ import { getTranslations } from "next-intl/server";
 import type {
   RestaurantMenuResponse,
   RestaurantProfile,
+  RestaurantStatsPlan,
   RestaurantStatsResponse,
+  RestaurantSubscription,
+  SubscriptionStatus,
 } from "@nudf/shared-types";
 import { formatCount, formatPriceFcfa } from "@/lib/format";
 import { ONBOARDING_STATUS_TONE } from "@/lib/onboarding-status";
@@ -14,7 +17,20 @@ interface RestaurantDashboardProps {
   profile: RestaurantProfile;
   menu: RestaurantMenuResponse;
   stats: RestaurantStatsResponse | null;
+  subscription: RestaurantSubscription | null;
 }
+
+/**
+ * Tons du statut d'abonnement (ADR-033). Le statut vient du serveur ; l'écran
+ * ne fait que choisir une couleur et un libellé.
+ */
+const PLAN_STATUS_TONE: Record<SubscriptionStatus, string> = {
+  trialing: "border-primary/40 bg-primary/10 text-primary",
+  active: "border-primary/40 bg-primary/10 text-primary",
+  past_due: "border-destructive/40 bg-destructive/10 text-destructive",
+  cancelled: "border-border bg-accent/10 text-muted-foreground",
+  expired: "border-border bg-accent/10 text-muted-foreground",
+};
 
 interface StatCardProps {
   label: string;
@@ -39,10 +55,10 @@ function StatCard({ label, value, testId }: StatCardProps): React.JSX.Element {
 }
 
 /**
- * Tableau de bord du restaurateur connecté (ticket #64).
+ * Tableau de bord du restaurateur connecté (tickets #64 et #85).
  *
  * Il rassemble l'état de la fiche, la fraîcheur du menu, les quatre agrégats
- * du pilote et le plan gratuit. Les actions rapides vivent dans un îlot client
+ * du pilote et le plan courant. Les actions rapides vivent dans un îlot client
  * pour confirmer le menu sans repasser par le lien magique.
  */
 export async function RestaurantDashboard({
@@ -50,12 +66,33 @@ export async function RestaurantDashboard({
   profile,
   menu,
   stats,
+  subscription,
 }: RestaurantDashboardProps): Promise<React.JSX.Element> {
   const t = await getTranslations({ locale, namespace: "Restaurateur" });
   const statusLabels = await getTranslations({
     locale,
     namespace: "Onboarding",
   });
+
+  // Le serveur reste la source : le plan vient des statistiques quand elles
+  // sont disponibles, sinon de l'endpoint d'abonnement (fiche inactive).
+  const plan: RestaurantStatsPlan | null =
+    stats?.plan ??
+    (subscription === null
+      ? null
+      : {
+          ...subscription.plan,
+          billing: subscription.billing,
+          status: subscription.status,
+        });
+  const priceLabel =
+    plan === null
+      ? ""
+      : plan.is_free
+        ? t("dashboard_plan_price_free")
+        : plan.period === "none"
+          ? formatPriceFcfa(plan.price)
+          : `${formatPriceFcfa(plan.price)} ${t(`dashboard_plan_period_${plan.period}`)}`;
 
   const totals = stats?.totals ?? null;
   const noActivity =
@@ -217,36 +254,51 @@ export async function RestaurantDashboard({
         </div>
       </section>
 
-      {/* Suivi #70 : le plan doit venir de `stats.plan` dès qu'une offre
-          payante existe, pas seulement des traductions. */}
-      <section
-        aria-labelledby="dashboard-plan-title"
-        className="border border-border bg-card p-4 sm:p-5"
-      >
-        <h2
-          id="dashboard-plan-title"
-          className="font-display text-2xl font-bold text-foreground"
+      {/* Le plan vient de l'API, jamais d'un libellé en dur (#70, #85). */}
+      {plan === null ? null : (
+        <section
+          aria-labelledby="dashboard-plan-title"
+          className="border border-border bg-card p-4 sm:p-5"
         >
-          {t("dashboard_plan_title")}
-        </h2>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="dashboard-plan-title"
+              className="font-display text-2xl font-bold text-foreground"
+            >
+              {t("dashboard_plan_title")}
+            </h2>
+            <span
+              data-testid="dashboard-plan-status"
+              className={`inline-flex border px-2 py-1 text-xs font-bold ${PLAN_STATUS_TONE[plan.status]}`}
+            >
+              {t(`dashboard_plan_status_${plan.status}`)}
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p
+              data-testid="dashboard-plan"
+              className="font-display text-xl font-bold text-foreground"
+            >
+              {plan.name}
+            </p>
+            <span
+              data-testid="dashboard-plan-price"
+              className="inline-flex border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-bold text-primary"
+            >
+              {priceLabel}
+            </span>
+          </div>
           <p
-            data-testid="dashboard-plan"
-            className="font-display text-xl font-bold text-foreground"
+            data-testid="dashboard-plan-billing"
+            className="mt-2 text-sm leading-relaxed text-muted-foreground"
           >
-            {t("dashboard_plan_free")}
+            {t("dashboard_plan_no_billing")}
           </p>
-          <span className="inline-flex border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
-            {t("dashboard_plan_price")}
-          </span>
-        </div>
-        <p
-          data-testid="dashboard-plan-billing"
-          className="mt-2 text-sm leading-relaxed text-muted-foreground"
-        >
-          {t("dashboard_plan_no_billing")}
-        </p>
-      </section>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("dashboard_plan_readonly")}
+          </p>
+        </section>
+      )}
     </div>
   );
 }
