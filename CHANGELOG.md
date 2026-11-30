@@ -31,7 +31,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - `GET /api/v1/admin/plans` et
   `POST /api/v1/admin/restaurants/{restaurant}/plan` : l'admin ne fournit qu'un
   code de plan, le prix et la devise sont relus en base, un plan inconnu ou
-  inactif est refusé en 422, et le changement est audité en
+  inactif est refusé en 422, et toute assignation réussie est auditée en
   `subscription_changed`.
 - `GET /api/v1/restaurant/subscription` en lecture seule et plan réel dans
   `GET /api/v1/restaurant/dashboard/stats` ; le tableau de bord affiche le nom,
@@ -39,6 +39,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 - Quota `admin-plans` (10 req/min par admin) et tests négatifs 401, 403, 422,
   plan inconnu, plan inactif, prix ou devise client refusés, compatibilité avec
   les anciens abonnements et absence de blocage pendant le pilote.
+
+### Corrigé (revue sécurité)
+- Audit d'assignation atomique : les instantanés avant et après sont capturés
+  dans la même transaction, sous le verrou de la fiche, et toute assignation
+  réussie est journalisée, y compris une réassignation identique.
+- La relation `Restaurant::activeSubscription` filtre `is_active` dans la
+  sous-requête `ofMany` : une ligne inactive plus récente ne masque plus
+  l'abonnement actif dans la liste admin.
+- La Policy d'assignation est vérifiée avant le chargement de la fiche, pour
+  fermer l'oracle 403/404 si le middleware de rôle régressait.
+- Tests négatifs complémentaires : client 403 sur l'assignation, plan supprimé
+  logiquement, restaurant supprimé logiquement, réassignation identique auditée
+  et relation d'abonnement actif avec une ligne inactive plus récente.
 
 ### Notes
 - Aucune facturation automatique, aucune commission et aucun blocage de
