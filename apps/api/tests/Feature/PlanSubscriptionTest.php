@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
 use App\Models\Restaurant;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Subscriptions\SubscriptionService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CleansAnalyticsFixtures;
@@ -200,6 +202,41 @@ class PlanSubscriptionTest extends TestCase
             ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
     }
 
+    public function test_client_cannot_assign_a_plan(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        Sanctum::actingAs($this->client);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => $plan->code,
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'AUTH_FORBIDDEN');
+
+        $this->assertSame(
+            'free',
+            Subscription::where('restaurant_id', $this->restaurant->id)
+                ->where('is_active', true)
+                ->firstOrFail()
+                ->planRecord
+                ->code,
+        );
+    }
+
+    public function test_plan_assignment_policy_requires_admin(): void
+    {
+        $this->assertTrue(
+            Gate::forUser($this->admin)->allows('assignAnyPlan', Restaurant::class),
+        );
+        $this->assertFalse(
+            Gate::forUser($this->owner)->allows('assignAnyPlan', Restaurant::class),
+        );
+        $this->assertFalse(
+            Gate::forUser($this->client)->allows('assignAnyPlan', Restaurant::class),
+        );
+    }
+
     public function test_admin_lists_plans_without_payment_data(): void
     {
         Sanctum::actingAs($this->admin);
@@ -238,6 +275,31 @@ class PlanSubscriptionTest extends TestCase
 
         $this->assertArrayNotHasKey('price', $plan);
         $this->assertArrayNotHasKey('payment_id', $plan);
+    }
+
+    public function test_admin_restaurant_list_ignores_a_newer_inactive_subscription(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        // Une ligne historique inactive plus récente ne doit pas masquer
+        // l'abonnement actif plus ancien dans la relation `activeSubscription`.
+        Subscription::factory()->create([
+            'restaurant_id' => $this->restaurant->id,
+            'plan_id' => $free->id,
+            'status' => SubscriptionStatus::Cancelled,
+            'is_active' => false,
+            'starts_at' => now(),
+            'ends_at' => null,
+        ]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson(
+            '/api/v1/admin/restaurants?q='.urlencode($this->restaurant->name).'&per_page=100',
+        )
+            ->assertOk()
+            ->assertJsonPath('data.0.plan.code', 'free')
+            ->assertJsonPath('data.0.plan.is_free', true);
     }
 
     public function test_unknown_restaurant_is_rejected_for_plan_assignment(): void
@@ -317,6 +379,36 @@ class PlanSubscriptionTest extends TestCase
         $this->assertSame($this->restaurant->id, $payloadAfter['restaurant_id']);
     }
 
+    public function test_reassigning_the_same_plan_is_still_audited(): void
+    {
+        $subscription = Subscription::where('restaurant_id', $this->restaurant->id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+            'plan' => 'free',
+        ])->assertOk();
+
+        $event = DB::table('audit_events')
+            ->where('type', 'subscription_changed')
+            ->where('subject_type', 'subscription')
+            ->where('subject_id', $subscription->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($event, 'Une assignation identique reste une action admin auditée.');
+
+        $payloadBefore = json_decode((string) $event->before, true);
+        $payloadAfter = json_decode((string) $event->after, true);
+
+        $this->assertSame('free', $payloadBefore['plan']);
+        $this->assertSame('free', $payloadAfter['plan']);
+        $this->assertSame('active', $payloadBefore['status']);
+        $this->assertSame('active', $payloadAfter['status']);
+    }
+
     public function test_unknown_plan_code_is_rejected(): void
     {
         Sanctum::actingAs($this->admin);
@@ -326,6 +418,45 @@ class PlanSubscriptionTest extends TestCase
         ])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'PLAN_NOT_FOUND');
+    }
+
+    public function test_soft_deleted_plan_is_rejected(): void
+    {
+        $plan = $this->makeTestPlan();
+        $plan->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        try {
+            $this->postJson('/api/v1/admin/restaurants/'.$this->restaurant->id.'/plan', [
+                'plan' => $plan->code,
+            ])
+                ->assertStatus(422)
+                ->assertJsonPath('error.code', 'PLAN_NOT_FOUND');
+        } finally {
+            Plan::withTrashed()->whereKey($plan->id)->forceDelete();
+        }
+    }
+
+    public function test_soft_deleted_restaurant_is_rejected_for_plan_assignment(): void
+    {
+        $restaurant = $this->trackAnalyticsRestaurant(
+            Restaurant::factory()->create([
+                'owner_id' => $this->owner->id,
+                'slug' => Str::slug('plans-supprime-'.Str::random(10)),
+                'onboarding_status' => 'approved',
+            ]),
+        );
+
+        $restaurant->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/admin/restaurants/'.$restaurant->id.'/plan', [
+            'plan' => 'free',
+        ])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RESTAURANT_NOT_FOUND');
     }
 
     public function test_inactive_plan_is_rejected(): void
@@ -458,6 +589,19 @@ class PlanSubscriptionTest extends TestCase
                 ->planRecord
                 ->code,
         );
+    }
+
+    public function test_assign_returns_the_before_and_after_snapshot(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        $assignment = app(SubscriptionService::class)->assign($this->restaurant, $plan);
+
+        $this->assertSame('free', $assignment->before->plan->code);
+        $this->assertSame('active', $assignment->before->status->value);
+        $this->assertSame($plan->code, $assignment->after->plan->code);
+        $this->assertSame('active', $assignment->after->status->value);
+        $this->assertSame($plan->id, $assignment->subscription->plan_id);
     }
 
     public function test_legacy_subscription_without_plan_is_attached_to_free(): void

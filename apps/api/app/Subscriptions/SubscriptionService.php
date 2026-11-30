@@ -103,11 +103,17 @@ final class SubscriptionService
      * Seul le plan choisi est écrit : les dates de facturation, le prix et le
      * moyen de paiement restent hors de cette action. Une ancienne ligne
      * inactive est conservée comme historique.
+     *
+     * L'état avant et après est capturé dans la même transaction, après le
+     * verrou de la fiche : l'audit et la réponse décrivent exactement cette
+     * assignation, même si un autre admin agit aussitôt après.
      */
-    public function assign(Restaurant $restaurant, Plan $plan): Subscription
+    public function assign(Restaurant $restaurant, Plan $plan): SubscriptionAssignment
     {
-        return DB::transaction(function () use ($restaurant, $plan): Subscription {
+        return DB::transaction(function () use ($restaurant, $plan): SubscriptionAssignment {
             Restaurant::whereKey($restaurant->getKey())->lockForUpdate()->first();
+
+            $before = $this->current($restaurant);
 
             $subscription = $this->activeQuery((int) $restaurant->getKey())
                 ->lockForUpdate()
@@ -125,7 +131,13 @@ final class SubscriptionService
             $subscription->ends_at = null;
             $subscription->save();
 
-            return $subscription->fresh('planRecord');
+            $after = $this->current($restaurant);
+
+            return new SubscriptionAssignment(
+                $subscription->fresh('planRecord'),
+                $before,
+                $after,
+            );
         });
     }
 

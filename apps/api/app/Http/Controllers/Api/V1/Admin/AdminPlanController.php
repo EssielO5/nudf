@@ -59,6 +59,15 @@ final class AdminPlanController extends Controller
     ): JsonResponse {
         /** @var User $admin */
         $admin = $request->user();
+
+        // La permission est vérifiée avant de charger la fiche : si le
+        // middleware de rôle régressait un jour, un non-admin ne pourrait pas
+        // distinguer un identifiant existant (403) d'un identifiant absent
+        // (404) et énumérer les restaurants.
+        if (! Gate::forUser($admin)->allows('assignAnyPlan', Restaurant::class)) {
+            $this->abortForbidden();
+        }
+
         $model = Restaurant::find($restaurant);
 
         if ($model === null) {
@@ -88,17 +97,20 @@ final class AdminPlanController extends Controller
             );
         }
 
-        $before = $this->subscriptions->current($model);
-        $subscription = $this->subscriptions->assign($model, $plan);
-        $after = $this->subscriptions->current($model);
+        $assignment = $this->subscriptions->assign($model, $plan);
 
-        if ($before->plan->code !== $after->plan->code
-            || $before->status !== $after->status) {
-            $this->audit->subscriptionChanged($admin, $subscription, $model, $before, $after);
-        }
+        // Toute assignation réussie est auditée, y compris une réassignation
+        // identique : l'action admin reste traçable avec le même avant/après.
+        $this->audit->subscriptionChanged(
+            $admin,
+            $assignment->subscription,
+            $model,
+            $assignment->before,
+            $assignment->after,
+        );
 
         return response()->json([
-            'subscription' => new RestaurantSubscriptionResource($after),
+            'subscription' => new RestaurantSubscriptionResource($assignment->after),
         ]);
     }
 }

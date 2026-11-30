@@ -97,7 +97,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `refund_processed` | Remboursement terminé, manuel ou automatique (#84) | `refund` | `refund_status` avant (`processing` ou `manual`) puis statut, `payment_reference`, `method`, `amount`, `currency`, `provider_reference` |
 | `refund_failed` | Remboursement refusé par le prestataire, passé en manuel ou marqué échoué (#84) | `refund` | `refund_status` avant puis statut, `payment_reference`, `method`, `amount`, `currency`, `reason` |
 | `settlement_recorded` | Reversement restaurant enregistré (#84) | `settlement` | `restaurant_id`, `reference`, `gross_amount`, `fee_amount`, `net_amount`, `currency`, `payment_count`, `period_start`, `period_end` ; jamais de coordonnée bancaire |
-| `subscription_changed` | Changement de plan ou de statut d'abonnement par un admin (#85, ADR-033) | `subscription` | `restaurant_id`, `plan` et `status` avant et après, `is_active` ; jamais de prix fourni par le client, de référence de paiement ni de donnée bancaire |
+| `subscription_changed` | Assignation ou changement de plan ou de statut d'abonnement par un admin (#85, ADR-033) | `subscription` | `restaurant_id`, `plan` et `status` avant et après, `is_active` ; toute assignation réussie est journalisée, y compris une réassignation identique (avant = après), et les instantanés sont capturés sous le verrou de la fiche ; jamais de prix fourni par le client, de référence de paiement ni de donnée bancaire |
 | `admin_action` | Action admin explicite | sujet concerné | `action`, avant et après |
 | `auth_registered` | Inscription d'un client ou d'un restaurateur (#59, #74) | `user` | `role` |
 | `auth_login_succeeded` | Connexion réussie | `user` | `method` (`email` ou `phone`), `role` |

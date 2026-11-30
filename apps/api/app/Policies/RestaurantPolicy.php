@@ -86,11 +86,21 @@ final class RestaurantPolicy
     }
 
     /**
+     * Vérification du droit d'assigner un plan avant chargement de la fiche
+     * (ticket #85, ADR-033). Elle évite qu'une régression du middleware de
+     * rôle transforme l'ordre « 403 puis 404 » en oracle d'énumération.
+     */
+    public function assignAnyPlan(User $user): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    /**
      * Assignation d'un plan réservée à l'admin (ticket #85, ADR-033).
      */
     public function assignPlan(User $user, Restaurant $restaurant): bool
     {
-        return $user->hasRole('admin');
+        return $this->assignAnyPlan($user);
     }
 
     public function viewAnyOnboarding(User $user): bool

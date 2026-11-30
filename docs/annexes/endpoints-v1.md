@@ -632,9 +632,10 @@ d'audit.
 Le plan `free` est créé par la migration depuis `config/plans.php`. Tout
 restaurant sans abonnement actif le reçoit par défaut, et l'onboarding crée la
 ligne gratuite. L'assignation est réservée à l'admin et journalisée en
-`subscription_changed` ; aucun prix fourni par le client n'est accepté, aucune
-facturation automatique n'est déclenchée et aucune fonctionnalité n'est
-bloquée pendant le pilote.
+`subscription_changed`, y compris une réassignation identique : les instantanés
+avant et après sont capturés sous le verrou de la fiche. Aucun prix fourni par
+le client n'est accepté, aucune facturation automatique n'est déclenchée et
+aucune fonctionnalité n'est bloquée pendant le pilote.
 
 ### Commandes (implémenté #75, ADR-022)
 

@@ -6,6 +6,7 @@ use App\Enums\RestaurantCardVariant;
 use App\Enums\RestaurantMenuVariant;
 use App\Enums\RestaurantOnboardingStatus;
 use Database\Factories\RestaurantFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -191,8 +192,13 @@ class Restaurant extends Model implements HasMedia
      */
     public function activeSubscription(): HasOne
     {
+        // Le filtre doit vivre dans la sous-requête `ofMany` : un simple
+        // `where` avant `latestOfMany` ne s'applique qu'à la requête externe
+        // et une ligne inactive plus récente masquerait l'abonnement actif.
         return $this->hasOne(Subscription::class)
-            ->where('is_active', true)
-            ->latestOfMany();
+            ->ofMany(
+                ['id' => 'MAX'],
+                static fn (Builder $query): Builder => $query->where('is_active', true),
+            );
     }
 }
