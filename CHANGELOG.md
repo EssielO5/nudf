@@ -15,6 +15,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi revue sécurité #82 (#86), F1
+
+### Modifié
+- `POST /api/v1/payments/start/{order}` renvoie la même commande minimale que
+  le statut (plus de nom, adresse, notes, lignes ni `payment_start_url`) ; contrat
+  `PaymentIntentResponseSchema` et web alignés. `PaymentResource` supprimé.
+- Le TTL de deux heures des URLs signées reste (ADR-032 §4) : décision propriétaire.
+
+---
+
 ## [Non publié] : Suivi revue sécurité #85 (#87)
 
 ### Ajouté
