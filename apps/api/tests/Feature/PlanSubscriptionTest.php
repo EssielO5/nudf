@@ -331,6 +331,115 @@ class PlanSubscriptionTest extends TestCase
             ->assertHeader('Retry-After');
     }
 
+    public function test_plan_listing_is_rate_limited(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->getJson('/api/v1/admin/plans')->assertOk();
+        }
+
+        $this->getJson('/api/v1/admin/plans')
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('Retry-After');
+    }
+
+    public function test_free_plan_cannot_be_soft_deleted(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        $this->assertProtectedFreePlan(fn () => $free->delete());
+        $this->assertProtectedFreePlan(
+            fn () => DB::table('plans')->where('id', $free->id)->update(['deleted_at' => now()]),
+        );
+
+        $this->assertSame('free', app(SubscriptionService::class)->freePlan()->code);
+    }
+
+    public function test_free_plan_cannot_be_deactivated_or_hard_deleted_or_recoded(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+
+        $this->assertProtectedFreePlan(fn () => $free->update(['is_active' => false]));
+        $this->assertProtectedFreePlan(fn () => $free->update(['code' => 'gratuit']));
+        $this->assertProtectedFreePlan(fn () => $free->forceDelete());
+
+        $fresh = Plan::where('code', 'free')->firstOrFail();
+        $this->assertTrue($fresh->is_active);
+        $this->assertNull($fresh->deleted_at);
+    }
+
+    public function test_free_plan_can_still_be_renamed_and_repriced_fields_are_untouched(): void
+    {
+        $free = Plan::where('code', 'free')->firstOrFail();
+        $name = $free->name;
+
+        $free->update(['name' => $name.' bis']);
+        $this->assertSame($name.' bis', $free->fresh()->name);
+
+        $free->update(['name' => $name]);
+    }
+
+    public function test_other_plans_can_still_be_deactivated_and_deleted(): void
+    {
+        $plan = $this->makeTestPlan();
+
+        $plan->update(['is_active' => false]);
+        $plan->delete();
+
+        $this->assertSoftDeleted('plans', ['id' => $plan->id]);
+    }
+
+    public function test_concurrent_assignments_keep_consistent_before_and_after_snapshots(): void
+    {
+        $planA = $this->makeTestPlan();
+        $planB = $this->makeTestPlan();
+
+        // Une transaction externe tient le verrou de la fiche : les deux
+        // processus enfants doivent s'y bloquer, puis s'exécuter l'un après
+        // l'autre sans perdre d'état intermédiaire.
+        DB::beginTransaction();
+        Restaurant::whereKey($this->restaurant->id)->lockForUpdate()->first();
+
+        $children = [
+            $this->spawnAssignment($planA->code),
+            $this->spawnAssignment($planB->code),
+        ];
+
+        usleep(1_500_000);
+
+        foreach ($children as $child) {
+            $this->assertTrue(
+                proc_get_status($child['process'])['running'],
+                'Le processus doit attendre le verrou de la fiche.',
+            );
+        }
+
+        DB::commit();
+
+        $results = array_map(fn (array $child) => $this->collectAssignment($child), $children);
+
+        $first = collect($results)->firstWhere('before', 'free');
+        $this->assertNotNull($first, 'Une assignation doit partir de l\'état free.');
+
+        $second = collect($results)->first(fn (array $r) => $r !== $first);
+
+        $this->assertSame($first['after'], $second['before']);
+        $this->assertNotSame($first['after'], $second['after']);
+        $this->assertEqualsCanonicalizing(
+            [$planA->code, $planB->code],
+            [$first['after'], $second['after']],
+        );
+
+        $active = Subscription::where('restaurant_id', $this->restaurant->id)
+            ->where('is_active', true)
+            ->get();
+
+        $this->assertCount(1, $active);
+        $this->assertSame($second['after'], $active->first()->planRecord->code);
+    }
+
     public function test_admin_assigns_a_plan_and_audits_the_change(): void
     {
         $plan = $this->makeTestPlan();
@@ -664,6 +773,65 @@ class PlanSubscriptionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('subscription.plan.code', 'free')
             ->assertJsonPath('subscription.plan.name', $free->name);
+    }
+
+    private function assertProtectedFreePlan(callable $mutation): void
+    {
+        try {
+            $mutation();
+        } catch (\Throwable $e) {
+            $this->assertStringContainsString('free_plan_protected', $e->getMessage());
+
+            return;
+        }
+
+        $this->fail('Le plan système free doit être protégé.');
+    }
+
+    /**
+     * Lance un vrai processus PHP qui assigne un plan, sur sa propre connexion.
+     *
+     * @return array{process: resource, pipes: array<int, resource>}
+     */
+    private function spawnAssignment(string $planCode): array
+    {
+        $code = sprintf(
+            '$r = App\Models\Restaurant::findOrFail(%d); $p = App\Models\Plan::where("code", %s)->firstOrFail(); '
+            .'$a = app(App\Subscriptions\SubscriptionService::class)->assign($r, $p); '
+            .'echo "RESULT:".json_encode(["before" => $a->before->plan->code, "after" => $a->after->plan->code]);',
+            $this->restaurant->id,
+            var_export($planCode, true),
+        );
+
+        $env = array_merge(getenv(), ['APP_ENV' => 'testing']);
+
+        $process = proc_open(
+            [PHP_BINARY, 'artisan', 'tinker', '--execute='.$code],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            base_path(),
+            $env,
+        );
+
+        $this->assertIsResource($process);
+
+        return ['process' => $process, 'pipes' => $pipes];
+    }
+
+    /**
+     * @param  array{process: resource, pipes: array<int, resource>}  $child
+     * @return array{before: string, after: string}
+     */
+    private function collectAssignment(array $child): array
+    {
+        $out = (string) stream_get_contents($child['pipes'][1]);
+        $err = (string) stream_get_contents($child['pipes'][2]);
+        proc_close($child['process']);
+
+        $this->assertMatchesRegularExpression('/RESULT:(\{.*\})/', $out, $out.$err);
+        preg_match('/RESULT:(\{.*\})/', $out, $m);
+
+        return json_decode($m[1], true);
     }
 
     private function makeTestPlan(array $attributes = []): Plan
