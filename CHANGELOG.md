@@ -15,6 +15,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi revue sécurité #85 (#87)
+
+### Ajouté
+- Trigger `trg_plans_protect_free` : le plan système `free` ne peut plus être
+  supprimé, désactivé ni recodé (migration additive `2026_12_02_000001`).
+- Tests : concurrence réelle (deux processus PHP sur une même fiche) et 429 sur
+  `GET /api/v1/admin/plans`.
+
 ## [Non publié] : Plans et abonnement gratuit (#85)
 
 ### Ajouté

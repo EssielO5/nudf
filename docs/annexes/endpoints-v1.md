@@ -637,6 +637,13 @@ avant et après sont capturés sous le verrou de la fiche. Aucun prix fourni par
 le client n'est accepté, aucune facturation automatique n'est déclenchée et
 aucune fonctionnalité n'est bloquée pendant le pilote.
 
+**Contrainte d'exploitation (#87)** : la ligne `free` est protégée par un trigger
+PostgreSQL (`trg_plans_protect_free`). Suppression physique ou logique,
+désactivation et changement de code sont refusés (`free_plan_protected`), par
+tout chemin, y compris SQL manuel et future route de gestion des plans. Le nom,
+le prix et les limites restent modifiables. Sans cette ligne, toute lecture
+d'abonnement répondrait 500.
+
 ### Commandes (implémenté #75, ADR-022)
 
 Lecture seule : l'admin consulte les commandes pour le support, mais ne peut ni
