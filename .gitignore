@@ -92,7 +92,8 @@ docker-compose.local.yml
 !/public/storage/.gitkeep
 
 # ----- Outillage local (notes Joker, outils dev) -----
-.claude/
+.claude/*
+!.claude/skills/
 .ai/
 .claude-code/
 .cursor/
@@ -104,7 +105,7 @@ docker-compose.local.yml
 # ----- Dépôts d'étude (non versionnés) -----
 # Clones de référence (coopcycle-web, openorder, restaurants, TastyIgniter),
 # chacun avec son .git imbriqué - sans cet ignore, git les traiterait
-# comme des sous-modules. Source : plan_test.md §0.2.
+# comme des sous-modules.
 examples/
 
 # ----- Playwright (lots 1-Tests+) : rapports locaux, jamais commités -----
