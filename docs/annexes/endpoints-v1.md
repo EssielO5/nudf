@@ -640,7 +640,7 @@ aucune fonctionnalité n'est bloquée pendant le pilote.
 **Contrainte d'exploitation (#87)** : la ligne `free` est protégée par un trigger
 PostgreSQL (`trg_plans_protect_free`). Suppression physique ou logique,
 désactivation et changement de code sont refusés (`free_plan_protected`), par
-tout chemin, y compris SQL manuel et future route de gestion des plans. Le nom,
+tout chemin d'écriture ligne par ligne (Eloquent, query builder, SQL manuel, future route de gestion des plans). Limite connue : `TRUNCATE plans`, `ALTER TABLE ... DISABLE TRIGGER` et un superuser contournent le trigger ; aucune route ne l'expose. Le nom,
 le prix et les limites restent modifiables. Sans cette ligne, toute lecture
 d'abonnement répondrait 500.
 

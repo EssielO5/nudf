@@ -370,7 +370,7 @@ class PlanSubscriptionTest extends TestCase
         $this->assertNull($fresh->deleted_at);
     }
 
-    public function test_free_plan_can_still_be_renamed_and_repriced_fields_are_untouched(): void
+    public function test_free_plan_name_can_still_be_changed(): void
     {
         $free = Plan::where('code', 'free')->firstOrFail();
         $name = $free->name;
