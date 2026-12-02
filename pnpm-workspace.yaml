@@ -10,7 +10,7 @@ packages:
 # Scripts de build autorisés (pnpm ≥ 10 bloque les postinstall par défaut).
 # esbuild : binaire plateforme requis ; unrs-resolver : résolveur natif ESLint ;
 # @swc/core : binaire natif de compilation Next 15 ; @parcel/watcher : watcher
-# natif de Tailwind en développement. Source : plan_test.md §0.6.
+# natif de Tailwind en développement.
 allowBuilds:
   '@parcel/watcher': true
   '@swc/core': true

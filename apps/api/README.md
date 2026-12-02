@@ -59,7 +59,7 @@ L'API est alors servie sur `http://localhost:8000`.
 ## Conventions
 
 - **Code style :** `vendor/bin/pint` (PSR-12).
-- **Tests :** `vendor/bin/phpunit` (PHPUnit 11, base `nudutin_test` - à créer une fois, cf. `AGENTS.md`).
+- **Tests :** `vendor/bin/phpunit` (PHPUnit 11, base `nudutin_test` - à créer une fois, cf. `CLAUDE.md`).
 - **Pas de Blade, pas de Livewire** : API pure retournant du JSON (ADR-003).
 - **Pas de table de tracking géoloc** : `?lat=&lng=` uniquement (ADR-002, privacy by design).
 - **Sécurité :** Argon2id pour les mots de passe, rate limiting sur `/auth/*` (ADR-007, ADR-007a).
@@ -85,7 +85,7 @@ Toutes les variables sont documentées dans `.env.example`, regroupées par sect
 - Suivi : GitHub Issues/Projects (source unique depuis le lot 0-E)
 - Décisions d'architecture : [`DECISIONS/`](../../DECISIONS/) - ADR-003 à ADR-022
 - Annexes techniques : [`docs/annexes/`](../../docs/annexes/) - endpoints, codes d'erreur, mitigations OWASP
-- Conventions agents : [`AGENTS.md`](../../AGENTS.md) (remplace `CONTRIBUTING.md` et la charte, cf. ADR-009)
+- Conventions : [`CLAUDE.md`](../../CLAUDE.md) (cf. ADR-009)
 - Licence : [`LICENSE`](../../LICENSE) (propriétaire stricte - © 2026 Nùdutin)
 
 ## Licence

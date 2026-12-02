@@ -7,7 +7,7 @@ use Tests\Concerns\SeedsTestDatabase;
 use Tests\TestCase;
 
 /**
- * Lot 0-C (plan_test.md §0.7), MAJ #49 (50 restos seedés, 10 dans un rayon de 5 km).
+ * Lot 0-C, MAJ #49 (50 restos seedés, 10 dans un rayon de 5 km).
  *
  * Prérequis : base de test dédiée `nudutin_test` (cf. phpunit.xml), créée une fois via :
  *     docker compose exec postgres psql -U nudutin -d postgres -c "CREATE DATABASE nudutin_test;"

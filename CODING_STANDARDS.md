@@ -1,7 +1,7 @@
 # CODING_STANDARDS.md - Garde-fous de revue
 
 > Lu en revue, pas en implémentation. Le contrat d'implémentation reste
-> `AGENTS.md` ; ce fichier liste ce que la revue doit refuser ou signaler.
+> `CLAUDE.md` ; ce fichier liste ce que la revue doit refuser ou signaler.
 > La skill `code-review` le trouve comme source de standards du dépôt.
 
 ## Règles bloquantes

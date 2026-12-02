@@ -98,7 +98,7 @@ a été supprimé au lot 0-C après validation : les migrations sont la seule v�
 | `analytics_events`, `restaurant_daily_stats` | **Actives** - journal d'analyse append-only et agrégats quotidiens par restaurant (ticket #48) | Lot 1, socle |
 | `reviews`, `favorites`, `conversations`, `messages`, `payment_gateways` | **Dormantes** - migrations conservées comme contrat de roadmap | Après le pilote |
 
-Règles d'évolution (rappel `AGENTS.md`) : migrations **additives uniquement** ·
+Règles d'évolution (rappel `CLAUDE.md`) : migrations **additives uniquement** ·
 index sur chaque FK · `timestamps` + soft delete partout · montants en centimes ·
 géoloc utilisateur jamais persistée (ADR-002) · tout changement structurel = nouvel ADR.
 Types et schémas Zod de `packages/shared-types` synchronisés manuellement avec

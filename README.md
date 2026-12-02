@@ -3,32 +3,13 @@
 Foodtech Bénin : **découverte géolocalisée de restaurants + menus frais**, puis commande.
 Marché pilote : Cotonou.
 
-> **État réel (2026-11-22) : MVP local livré et tagué `v0.4.0-mvp-local`.**
-> Le parcours découverte et fraîcheur fonctionne en local : accueil
-> géolocalisé, liste filtrable (cuisine, prix, **menus à jour**, tri,
-> pagination), fiche + menu, vrai 404, direction visuelle **MAQUIS**, PWA, lien
-> magique restaurateur, vérification du menu, disponibilité des plats, relances
-> et mini-stats. État vert du tag : PHPUnit 65/65, E2E 42/42 (1 ignoré),
-> Vitest 49/49, Lighthouse mobile ≥ 90.
->
-> **Comptes restaurateur livrés sur `russ_playground` (2026-11-25)** :
-> inscription, vérification d'email, connexion par email ou téléphone,
-> déconnexion, réinitialisation par jeton signé, rôles serveur et ADR-026.
-> Onboarding et validation admin livrés (#60) : soumission en attente,
-> approbation, refus motivé et suspension, avec ADR-027. Fiche et horaires
-> modifiables par le restaurateur (#61), validation jour par jour et fiche
-> publique mise à jour. Toujours sans déploiement ni merge vers `main`.
->
-> **Chantier en cours : MVP transactionnel** (ADR-017 à ADR-022). Il ajoute les
-> comptes client et restaurateur, le back-office, le panier, la commande, le
-> paiement FedaPay et le modèle d'abonnement. **Aucun déploiement n'est
-> engagé.** La sécurité est un gate obligatoire par ticket
-> (`docs/security-checklist.md`), et la CI GitHub est volontairement manuelle :
-> le contrôle est local (`pnpm check:ci`).
->
-> Le contenu réel, les photos, le cadre légal et l'hébergement restent à faire
-> avant une ouverture publique. Plan historique : `plan_test.md` ; audit
-> historique : `analyse_russ_v1.md` ; recherche : `docs/research/`.
+> **État (2026-12-02)** : MVP local tagué `v0.4.0-mvp-local` (découverte,
+> fraîcheur des menus). Le chantier **MVP transactionnel** (ADR-017 à ADR-022)
+> est codé en local sur `russ_playground` : comptes, back-office restaurateur,
+> panier, commande, paiement FedaPay sandbox, remboursements, plans. **Aucun
+> déploiement engagé, aucun merge vers `main`.** Il reste le déploiement, le
+> contenu réel, le cadre légal et les credentials. Détail et prochaines étapes :
+> `docs/ETAT.md`.
 
 ## Vision
 
@@ -79,7 +60,7 @@ php artisan serve        # API : http://localhost:8000
 pnpm --filter web dev    # Web : http://localhost:3000
 ```
 
-Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `AGENTS.md`) · Docker.
+Prérequis : PHP 8.4 · Composer 2 · pnpm 12 · Node (`.nvmrc` = 20 ; écart local documenté en `CLAUDE.md`) · Docker.
 
 Paiement en ligne (ADR-032) : renseigner `FEDAPAY_SECRET_KEY`,
 `FEDAPAY_WEBHOOK_SECRET` et `FEDAPAY_ENV=sandbox` dans `apps/api/.env` pour
@@ -175,7 +156,8 @@ Vérification locale (API et web démarrés) :
 
 | Document | Rôle |
 |---|---|
-| `AGENTS.md` | **Point d'entrée agents** : carte, commandes, conventions, Definition of Done |
+| `CLAUDE.md` | **Point d'entrée** : commandes, règles de travail, pièges |
+| `docs/ETAT.md` | État du chantier et ce qui reste à faire |
 | `ARCHITECTURE.md` | Vue technique + données et évolution |
 | `DECISIONS/` | ADR immuables (conflit → l'ADR prime) |
 | `docs/annexes/` | Contrat technique : endpoints-v1, error-codes, owasp-mitigations-v1 |
@@ -183,8 +165,6 @@ Vérification locale (API et web démarrés) :
 | `docs/specs/` | Specs de chantier, dont le MVP transactionnel (issue #45) |
 | `docs/research/` | Recherches sourcées : paiements, hébergement, monitoring |
 | `CHANGELOG.md` | Historique des changements (un lot = une entrée) |
-| `plan_test.md` | Plan historique d'exécution (phases 0 à 2 livrées) |
-| `analyse_russ_v1.md` | Audit historique (§1 soldé), recherches et directives |
 | [Issues GitHub](https://github.com/EssielO5/nudf/issues) | Source unique des tâches (labels, milestones) - importées de `TASKS.md` au lot 0-E |
 
 Suivi des tâches : GitHub Issues (labels `P0..P3` + zones, milestones). Le board
