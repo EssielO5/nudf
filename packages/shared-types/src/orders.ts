@@ -184,19 +184,6 @@ export const OrderResponseSchema = z.object({
 export type OrderResponse = z.infer<typeof OrderResponseSchema>;
 
 /**
- * Réponse d'initiation ou de statut de paiement (ticket #82). Les URLs
- * signées permettent au navigateur de suivre et de relancer le paiement sans
- * renvoyer le téléphone ni exposer une référence interne.
- */
-export const PaymentIntentResponseSchema = z.object({
-  order: OrderSchema,
-  payment: PaymentSchema,
-});
-export type PaymentIntentResponse = z.infer<
-  typeof PaymentIntentResponseSchema
->;
-
-/**
  * Réponse minimale de statut ou de relance (revue sécurité #83).
  *
  * La page de retour n'a besoin ni du nom, ni de l'adresse, ni des lignes de la
@@ -228,6 +215,22 @@ export const PaymentStatusResponseSchema = z.object({
 });
 export type PaymentStatusResponse = z.infer<
   typeof PaymentStatusResponseSchema
+>;
+
+/**
+ * Réponse de démarrage de paiement (tickets #82 et #86). Même commande
+ * minimale que le statut, plus les URLs signées de la tentative : le
+ * navigateur suit et relance le paiement sans renvoyer le téléphone.
+ */
+export const PaymentIntentResponseSchema = z.object({
+  order: PaymentStatusOrderSchema,
+  payment: PaymentStatusPaymentSchema.extend({
+    status_url: z.string(),
+    retry_url: z.string(),
+  }),
+});
+export type PaymentIntentResponse = z.infer<
+  typeof PaymentIntentResponseSchema
 >;
 
 /**

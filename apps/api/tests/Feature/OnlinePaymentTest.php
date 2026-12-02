@@ -148,7 +148,21 @@ class OnlinePaymentTest extends TestCase
             ->assertJsonPath('payment.status', 'pending')
             ->assertJsonPath('payment.amount', 5500)
             ->assertJsonPath('payment.currency', 'XOF')
-            ->assertJsonPath('order.reference', $order->reference);
+            ->assertJsonPath('order.reference', $order->reference)
+            ->assertJsonPath('order.is_guest', true)
+            ->assertJsonPath('order.payment_status', 'pending')
+            ->assertJsonMissingPath('order.customer_name')
+            ->assertJsonMissingPath('order.delivery_phone')
+            ->assertJsonMissingPath('order.delivery_address')
+            ->assertJsonMissingPath('order.delivery_notes')
+            ->assertJsonMissingPath('order.items')
+            ->assertJsonMissingPath('order.payment_start_url')
+            ->assertJsonMissingPath('order.restaurant')
+            ->assertJsonMissingPath('order.timeline');
+
+        $this->assertNotNull($first->json('payment.status_url'));
+        $this->assertNotNull($first->json('payment.retry_url'));
+        $this->assertNotNull($first->json('payment.checkout_url'));
 
         $paymentReference = (string) $first->json('payment.reference');
 

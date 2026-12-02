@@ -262,7 +262,6 @@ export function CheckoutScreen({
           order: intent.order,
           payment: intent.payment,
         });
-        rememberOrder(intent.order);
         clear();
         window.location.assign(intent.payment.checkout_url);
 

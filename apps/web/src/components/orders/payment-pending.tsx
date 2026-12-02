@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Order } from "@nudf/shared-types";
 import { formatPriceFcfa } from "@/lib/format";
 import { isFailedPaymentStatus } from "@/lib/order-status";
-import { orderErrorMessage, rememberOrder } from "@/lib/order-client";
+import { orderErrorMessage } from "@/lib/order-client";
 import {
   rememberPaymentContext,
   startOrderPayment,
@@ -50,7 +50,6 @@ export function PaymentPendingPanel({
         order: intent.order,
         payment: intent.payment,
       });
-      rememberOrder(intent.order);
       window.location.assign(intent.payment.checkout_url);
     } catch (exception: unknown) {
       setError(orderErrorMessage(exception, t("payment_error")));

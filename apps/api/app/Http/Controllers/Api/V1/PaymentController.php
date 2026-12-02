@@ -7,9 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Concerns\AbortsWithErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AssignRequestId;
-use App\Http\Resources\OrderResource;
 use App\Http\Resources\PaymentOrderResource;
-use App\Http\Resources\PaymentResource;
 use App\Http\Resources\PaymentStatusResource;
 use App\Models\Order;
 use App\Models\Payment;
@@ -27,8 +25,9 @@ use Illuminate\Support\Str;
  * Les trois routes de navigation sont signées et temporaires : la possession
  * de l'URL prouve que le navigateur vient de créer ou de suivre la commande,
  * sans transporter le téléphone dans l'URL. Aucune ne porte de donnée client.
- * Le statut et la relance renvoient une commande minimale (revue #83) : une
- * URL signée ne doit pas devenir un bearer de nom, d'adresse ou de notes.
+ * Le démarrage, le statut et la relance renvoient une commande minimale
+ * (revues #83 et #86) : une URL signée ne doit pas devenir un bearer de nom,
+ * d'adresse ou de notes. Seuls le démarrage et la relance signent des liens.
  */
 final class PaymentController extends Controller
 {
@@ -49,9 +48,10 @@ final class PaymentController extends Controller
             $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
         }
 
-        return $this->respondStart(
+        return $this->respondStatus(
             $this->run(fn (): Payment => $this->payments->start($model)),
             $model,
+            withAttemptLinks: true,
         );
     }
 
@@ -134,31 +134,6 @@ final class PaymentController extends Controller
                 $rejection->details,
             );
         }
-    }
-
-    private function respondStart(Payment $payment, ?Order $order): JsonResponse
-    {
-        $order ??= $payment->order;
-
-        if ($order === null) {
-            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
-        }
-
-        $fresh = $order->fresh();
-
-        if ($fresh === null) {
-            $this->abortWithErrorCode('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
-        }
-
-        $fresh->load(['restaurant', 'items', 'statusEvents', 'latestPayment', 'refunds']);
-
-        // TODO(#86): décision propriétaire sur le TTL des URLs signées
-        // (ADR-032 fixe deux heures) et minimisation de la réponse de
-        // démarrage. Le statut et la relance sont déjà minimaux (#83).
-        return response()->json([
-            'order' => new OrderResource($fresh),
-            'payment' => new PaymentResource($payment),
-        ]);
     }
 
     private function respondStatus(
