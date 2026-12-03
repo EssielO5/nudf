@@ -15,6 +15,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi #86 : limiteurs de paiement et isolation des tests (#89)
+
+### Corrigé
+- Les routes de paiement à URL signée appliquaient `throttle:payment-initiate`,
+  `payment-status` et `payment-retry` avant `signed` (tri des middlewares par
+  classe) : une signature invalide consommait le budget métier de l'IP, et
+  `payment-link-probe` (120/min) n'était jamais atteint. Alias
+  `throttle.after-signature` (`ThrottleAfterSignature`) qui garde l'ordre
+  déclaré.
+
+### Ajouté
+- Tests : 429 de `payment-link-probe`, signatures invalides sans effet sur le
+  budget métier, réponse minimale de `start` pour un client connecté,
+  `checkout_url` null hors `pending`.
+- Garde-fou `TestCase` : les tests refusent de tourner hors de la base
+  `nudutin_test`.
+- Rétention de `payment_events` vérifiée : payload en liste blanche, sans PII
+  (test existant) ; la purge comptable reste une décision du propriétaire
+  (ADR-032).
+
 ## [Non publié] : Suivi #58 : couverture des routes, Policy, audit pnpm (#90)
 
 ### Modifié
