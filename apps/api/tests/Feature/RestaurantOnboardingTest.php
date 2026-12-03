@@ -387,12 +387,14 @@ class RestaurantOnboardingTest extends TestCase
     {
         $this->createRestaurant('pending');
 
+        $before = AuditEvent::where('type', 'admin_restaurants_listed')->count();
+
         foreach ([$this->client, $this->owner] as $user) {
             Sanctum::actingAs($user);
             $this->getJson('/api/v1/admin/restaurants')->assertForbidden();
         }
 
-        $this->assertSame(0, AuditEvent::where('type', 'admin_restaurants_listed')->count());
+        $this->assertSame($before, AuditEvent::where('type', 'admin_restaurants_listed')->count());
     }
 
     public function test_admin_list_hides_owner_contact_for_approved_restaurants(): void
