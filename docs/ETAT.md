@@ -22,18 +22,16 @@ en local, lots 1 à 5 clos. **Aucun déploiement, aucun merge vers `main`.**
 
 - `pnpm check:ci:full` vert : Pint, ESLint, TypeScript, Vitest, garde-fous,
   sécurité, PHPUnit 726 tests (13 977 assertions).
-- Playwright sur build de production : 128 réussis, 3 ignorés, 0 échec.
+- Playwright sur build de production : 128 réussis, 3 ignorés, 0 échec (lot 5). Depuis : 769 tests PHPUnit verts.
 - Migrations appliquées sur une base vierge sans erreur.
 
 ## Ce qui reste
 
-**Faisable sans décision externe** (tickets de suivi) : #87, #86 (suites de revue
-sécurité plans et paiement), #81 (données personnelles dans `sessionStorage`),
-#58 (écran admin du journal d'erreurs), puis les dettes #80, #71, #70, #69, #68,
-#67, #66.
+**Faisable sans décision externe** (dettes de revue) : #80 (recherche restaurant au-delà de 500 fiches), parties code de #66, #71 et #69, et les suites #88, #89 et #90 (tests, TRUNCATE, audit pnpm). Déjà traités le 2026-12-03 : #87, #86, #81, #58, #67.
 
 **Bloqué par une décision ou un credential du propriétaire** :
 - #77 anti-spam de la commande invitée (CAPTCHA, OTP ou autre) ;
+- #68 re-modération après changement de position, #70 prix des offres payantes, anonymisation RGPD du journal (#90), TTL des liens de paiement (#89) ;
 - #78 et #65 OTP SMS (fournisseur, coût, couverture Bénin) ;
 - #27 taxonomie locale (spec et ADR à fournir) ;
 - FedaPay live (KYC, credentials) et Google OAuth (credentials).
