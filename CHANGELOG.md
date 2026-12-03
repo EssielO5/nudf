@@ -15,6 +15,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Minimisation des PII dans sessionStorage (#81)
+
+### Modifié
+- `rememberOrder` ne persiste plus nom, téléphone, adresse ni note : la commande
+  complète reste en mémoire de la page, le `sessionStorage` (`nudf.last-order.v2`)
+  n'en garde que la version expurgée. L'ancienne clé `v1` est purgée.
+- Précise ADR-028 §12 (ADR immuable) : après rechargement ou retour FedaPay, la confirmation n'affiche plus l'adresse
+  ni la note ; le suivi par référence et téléphone reste disponible.
+
+---
+
 ## [Non publié] : Suivi revue sécurité #82 (#86), F1
 
 ### Modifié
