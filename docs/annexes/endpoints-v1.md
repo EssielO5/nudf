@@ -385,8 +385,7 @@ commandes, chiffre d'affaires).
 | POST | `/api/v1/restaurant/onboarding` | 🏪 | `{ name, description?, phone, email?, address, city, cuisine_type, price_range?, lat?, lng? }` | `{ restaurant }` (201) ; la fiche est créée en `pending`, `owner_id` et `slug` posés par le serveur ; 409 `ONBOARDING_ALREADY_SUBMITTED` si le compte possède déjà une fiche ; 422 `VALIDATION_FAILED` (champs serveur `owner_id`, `slug`, `onboarding_status`, `is_active`, `is_verified` interdits) ; `lat` et `lng` vont ensemble |
 
 L'objet `onboardingRestaurant` expose `id`, `name`, `slug`, `description`,
-`phone`, `email`, `address`, `city`, `country`, `lat`, `lng` (position du restaurant,
-donnée publique de la fiche, `null` sans position), `cuisine_type`, `price_range`,
+`phone`, `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
 `is_active`, `onboarding_status` (`pending|approved|rejected|suspended`),
 `onboarding_reason`, `onboarding_reviewed_at`, `created_at` et `updated_at`.
 Il n'expose jamais l'identifiant du compte admin qui a tranché.
