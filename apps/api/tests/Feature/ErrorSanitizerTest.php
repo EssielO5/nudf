@@ -17,6 +17,76 @@ use Tests\TestCase;
  */
 class ErrorSanitizerTest extends TestCase
 {
+    /**
+     * Garde-fou (#90) : toute route d'écriture est soit couverte par
+     * `BODYLESS_ROUTE_PATTERN` (corps jamais conservé), soit exemptée ici
+     * explicitement (corps conservé mais expurgé par clés). Une nouvelle route
+     * POST, PUT ou PATCH échoue tant qu'elle n'est pas classée : le choix est
+     * conscient, pas un oubli.
+     */
+    public function test_every_write_route_is_bodyless_or_explicitly_exempt(): void
+    {
+        $pattern = (new \ReflectionClassConstant(ErrorSanitizer::class, 'BODYLESS_ROUTE_PATTERN'))->getValue();
+
+        $exempt = [
+            'api.v1.admin.errors.reveal',
+            'api.v1.admin.restaurants.approve',
+            'api.v1.admin.restaurants.plan.assign',
+            'api.v1.admin.restaurants.reject',
+            'api.v1.admin.restaurants.suspend',
+            'api.v1.auth.email.resend',
+            'api.v1.auth.forgot-password',
+            'api.v1.auth.login',
+            'api.v1.auth.logout',
+            'api.v1.auth.register',
+            'api.v1.auth.reset-password',
+            'api.v1.client.profile.update',
+            'api.v1.r.verify',
+            'api.v1.r.toggle-dish',
+            'api.v1.restaurant.categories.store',
+            'api.v1.restaurant.categories.reorder',
+            'api.v1.restaurant.categories.update',
+            'api.v1.restaurant.dishes.store',
+            'api.v1.restaurant.dishes.update',
+            'api.v1.restaurant.dishes.availability',
+            'api.v1.restaurant.dishes.image.store',
+            'api.v1.restaurant.menu.verify',
+            'api.v1.restaurant.onboarding.store',
+            'api.v1.restaurant.profile.update',
+            'api.v1.restaurant.profile.cover.store',
+            'api.v1.restaurant.profile.logo.store',
+            'api.v1.restaurants.click',
+        ];
+
+        $unclassified = [];
+        $seen = [];
+
+        foreach (\Illuminate\Support\Facades\Route::getRoutes()->getRoutes() as $route) {
+            if (array_intersect(['POST', 'PUT', 'PATCH'], $route->methods()) === [] || ! str_starts_with($route->uri(), 'api/')) {
+                continue;
+            }
+
+            $name = $route->getName();
+
+            if (! is_string($name) || $name === '') {
+                $unclassified[] = 'sans nom : '.$route->uri();
+
+                continue;
+            }
+
+            $seen[] = $name;
+
+            if (preg_match($pattern, $name) !== 1 && ! in_array($name, $exempt, true)) {
+                $unclassified[] = $name;
+            }
+        }
+
+        $this->assertSame([], $unclassified, "Routes d'écriture non classées (couvrir ou exempter) : ".implode(', ', $unclassified));
+
+        $stale = array_diff($exempt, $seen);
+        $this->assertSame([], array_values($stale), 'Exemptions périmées : '.implode(', ', $stale));
+    }
+
     public function test_geolocation_keys_are_redacted(): void
     {
         $sanitized = ErrorSanitizer::payload([
