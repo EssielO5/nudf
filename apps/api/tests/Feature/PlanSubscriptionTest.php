@@ -370,6 +370,13 @@ class PlanSubscriptionTest extends TestCase
         $this->assertNull($fresh->deleted_at);
     }
 
+    public function test_plans_table_cannot_be_truncated(): void
+    {
+        $this->assertProtectedFreePlan(fn () => DB::statement('TRUNCATE plans CASCADE'));
+
+        $this->assertSame('free', app(SubscriptionService::class)->freePlan()->code);
+    }
+
     public function test_free_plan_name_can_still_be_changed(): void
     {
         $free = Plan::where('code', 'free')->firstOrFail();
@@ -407,13 +414,40 @@ class PlanSubscriptionTest extends TestCase
             $this->spawnAssignment($planB->code),
         ];
 
-        usleep(1_500_000);
+        // Attente observable : chaque enfant écrit READY avant d'appeler le
+        // service. Une fois les deux prêts, ils doivent rester en vie (bloqués
+        // sur le verrou) : sans `lockForUpdate`, ils se termineraient en
+        // quelques centaines de millisecondes.
+        foreach ($children as $child) {
+            stream_set_blocking($child['pipes'][1], false);
+        }
+
+        $ready = [];
+        $deadline = microtime(true) + 90;
+        $buffers = ['', ''];
+        while (microtime(true) < $deadline && count($ready) < 2) {
+            foreach ($children as $i => $child) {
+                $buffers[$i] .= (string) fread($child['pipes'][1], 8192);
+                if (str_contains($buffers[$i], 'READY')) {
+                    $ready[$i] = true;
+                }
+            }
+            usleep(100_000);
+        }
+
+        $this->assertCount(2, $ready, 'Les deux enfants doivent démarrer.');
+
+        usleep(3_000_000);
 
         foreach ($children as $child) {
             $this->assertTrue(
                 proc_get_status($child['process'])['running'],
                 'Le processus doit attendre le verrou de la fiche.',
             );
+        }
+
+        foreach ($children as $child) {
+            stream_set_blocking($child['pipes'][1], true);
         }
 
         DB::commit();
@@ -781,6 +815,7 @@ class PlanSubscriptionTest extends TestCase
             $mutation();
         } catch (\Throwable $e) {
             $this->assertStringContainsString('free_plan_protected', $e->getMessage());
+            $this->assertSame('23000', (string) $e->getCode());
 
             return;
         }
@@ -796,7 +831,7 @@ class PlanSubscriptionTest extends TestCase
     private function spawnAssignment(string $planCode): array
     {
         $code = sprintf(
-            '$r = App\Models\Restaurant::findOrFail(%d); $p = App\Models\Plan::where("code", %s)->firstOrFail(); '
+            'echo "READY "; flush(); $r = App\Models\Restaurant::findOrFail(%d); $p = App\Models\Plan::where("code", %s)->firstOrFail(); '
             .'$a = app(App\Subscriptions\SubscriptionService::class)->assign($r, $p); '
             .'echo "RESULT:".json_encode(["before" => $a->before->plan->code, "after" => $a->after->plan->code]);',
             $this->restaurant->id,

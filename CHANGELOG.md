@@ -15,6 +15,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi revue #87 (#88)
+
+### Modifié
+- Trigger de niveau instruction `trg_plans_forbid_truncate` : `TRUNCATE plans`
+  est refusé (migration additive), avec test négatif. `assertProtectedFreePlan`
+  vérifie aussi le SQLSTATE `23000`.
+- Test de concurrence de `PlanSubscriptionTest` : attente observable (signal
+  READY des enfants puis survie bloquée sur le verrou) au lieu d'un état
+  `running` à 1,5 s ; vérifié par mutation (retrait de `lockForUpdate`).
+- Point Lighthouse sous Edge laissé ouvert (mesure manuelle).
+
 ## [Non publié] : Repositionner le restaurant depuis la fiche (#67)
 
 ### Ajouté
