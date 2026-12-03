@@ -140,6 +140,12 @@ final class AdminErrorEventController extends Controller
 
     private function findEvent(User $admin, int $id): ErrorEvent
     {
+        // Policy d'abord : un non admin reçoit 403 sans que l'existence de la
+        // ligne soit sondée (pas de dépendance au seul middleware).
+        if (! Gate::forUser($admin)->allows('viewAny', ErrorEvent::class)) {
+            $this->abortForbidden();
+        }
+
         $event = ErrorEvent::query()->find($id);
 
         if ($event === null) {

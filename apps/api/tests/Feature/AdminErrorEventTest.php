@@ -252,6 +252,26 @@ class AdminErrorEventTest extends TestCase
         }
     }
 
+    public function test_policy_is_checked_before_the_row_is_loaded(): void
+    {
+        // Contrôleur appelé sans middleware : la Policy seule doit refuser, et
+        // avant tout accès à la base (403 même pour un identifiant inconnu,
+        // jamais 404 qui révélerait l'existence des lignes).
+        $existing = $this->insertError(['message' => 'policy-order']);
+
+        foreach ([['show', $existing], ['show', 999999], ['reveal', $existing], ['reveal', 999999]] as [$action, $id]) {
+            $request = \Illuminate\Http\Request::create('/', 'GET');
+            $request->setUserResolver(fn () => $this->owner);
+
+            try {
+                app(\App\Http\Controllers\Api\V1\Admin\AdminErrorEventController::class)->{$action}($request, $id);
+                $this->fail('La Policy doit refuser un non admin.');
+            } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+                $this->assertSame(403, $e->getResponse()->getStatusCode(), $action.' '.$id);
+            }
+        }
+    }
+
     public function test_unknown_error_is_not_found_and_not_audited(): void
     {
         Sanctum::actingAs($this->admin);
