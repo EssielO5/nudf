@@ -81,3 +81,6 @@ de prestataire.
 - Risque assumé : un environnement local exposé sur Internet avec le mode démo
   actif validerait des commandes sans paiement. Le garde-fou ne couvre que
   `APP_ENV` staging et production : ne jamais exposer un `APP_ENV=local`.
+- La garde ne couvre que les environnements nommés exactement `production` et
+  `staging` : tout autre nom (`prod`, `preprod`, `recette`) échappe au
+  garde-fou et accepterait `demo` (comme `fake`).
