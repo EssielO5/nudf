@@ -28,3 +28,11 @@ Le score performance oscille à 89-90 pour un seuil de 90 (ADR-014). Le seuil
 n'est pas modifié. Comme aucun code web n'a changé, l'écart tient
 vraisemblablement au navigateur de mesure : à confirmer avec Edge par le
 propriétaire avant d'en conclure quoi que ce soit.
+
+## Rejeu sous Edge (2026-12-03)
+
+Edge 158 lancé à la main avec `--remote-debugging-port=9333`, puis Lighthouse
+13.5.0 avec `--port=9333` (le lancement automatique de Lighthouse échoue sur ce
+poste). Même fiche, build de production, profil mobile : performance 97, 98 et
+97, LCP 2,4 s, TBT 20 à 50 ms. Le seuil de 90 est tenu ; l'écart 89-90 venait du
+navigateur de mesure (Chrome), pas du code.

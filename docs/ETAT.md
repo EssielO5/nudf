@@ -27,7 +27,7 @@ en local, lots 1 à 5 clos. **Aucun déploiement, aucun merge vers `main`.**
 
 ## Ce qui reste
 
-**Faisable sans décision externe** (dettes de revue) : #80 (recherche restaurant au-delà de 500 fiches), parties code de #66, #71 et #69, et les suites #88, #89 et #90 (tests, TRUNCATE, audit pnpm). Traités le 2026-12-03 : #87, #86, #81, #58, #67, #88 et la part technique de #89, #90, #80, #66, #71, #69 (leurs tickets restent ouverts pour les décisions). À faire à la main : mesure Lighthouse sous Edge (89-90 avec Chrome, seuil 90).
+**Faisable sans décision externe** (dettes de revue) : #80 (recherche restaurant au-delà de 500 fiches), parties code de #66, #71 et #69, et les suites #88, #89 et #90 (tests, TRUNCATE, audit pnpm). Traités le 2026-12-03 : #87, #86, #81, #58, #67, #88 et la part technique de #89, #90, #80, #66, #71, #69 (leurs tickets restent ouverts pour les décisions). Lighthouse mobile mesuré sous Edge le 2026-12-03 : 97 à 98 (3 runs), seuil 90 tenu.
 
 **Bloqué par une décision ou un credential du propriétaire** :
 - #77 anti-spam de la commande invitée (CAPTCHA, OTP ou autre) ;
