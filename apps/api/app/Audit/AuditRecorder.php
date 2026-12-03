@@ -203,6 +203,27 @@ final class AuditRecorder
     }
 
     /**
+     * Consultation de la liste admin des restaurants (ticket #66).
+     *
+     * La liste expose le contact du responsable des fiches `pending`,
+     * `rejected` et `suspended` : la lecture est tracée. Seuls les noms des
+     * filtres appliqués sont journalisés, jamais leurs valeurs.
+     *
+     * @param  list<string>  $filters
+     */
+    public function adminRestaurantsListed(User $admin, array $filters): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminRestaurantsListed,
+            after: ['filters' => array_values($filters)],
+            actor: AuditActor::user($admin),
+            immediate: true,
+        );
+    }
+
+    /**
      * Lecture du détail masqué d'une erreur par un admin (ticket #58).
      */
     public function adminErrorEventViewed(User $admin, ErrorEvent $event): void

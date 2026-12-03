@@ -83,6 +83,7 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `restaurant_onboarding_suspended` | Suspension admin avec motif (#60) | `restaurant` | `onboarding_status` avant et après, `reason_present`, `reason_length` ; le texte du motif reste sur la fiche |
 | `order_created` | Création d'une commande, invitée comprise (#72) | `order` | `status`, `total`, `currency` |
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
+| `admin_restaurants_listed` | Consultation de la liste admin des restaurants, qui expose le contact du responsable des fiches non publiées (#66) | aucun | `filters` (noms des filtres appliqués), jamais leurs valeurs ; écrite avant la réponse |
 | `admin_order_viewed` | Lecture du détail d'une commande par un admin, révélation comprise (#75) | `order` | `status`, `fulfillment_type` ; aucune PII ni référence publique |
 | `admin_order_personal_data_revealed` | Révélation explicite des coordonnées client par un admin (#75) | `order` | `fields` (noms des champs révélés), jamais leurs valeurs |
 | `admin_error_events_listed` | Consultation de la liste du journal d'erreurs par un admin (#58) | aucun | `filters` (noms des filtres appliqués), jamais leurs valeurs |

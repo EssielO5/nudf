@@ -15,6 +15,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Audit de la liste admin des restaurants (#66)
+
+### Ajouté
+- `GET /api/v1/admin/restaurants` écrit un événement `admin_restaurants_listed`
+  avant la réponse (noms des filtres appliqués, jamais leurs valeurs, aucun
+  sujet). Les refus 401 et 403 n'en écrivent pas. Tests et annexes à jour.
+- Laissés ouverts : invalidation du cache public sur décision d'onboarding
+  (CDN, lot 6) et historique des motifs (nouvel ADR à décider).
+
 ## [Non publié] : Recherche restaurant du back-office commandes (#80)
 
 ### Ajouté

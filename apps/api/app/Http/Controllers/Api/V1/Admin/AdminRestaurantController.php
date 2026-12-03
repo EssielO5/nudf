@@ -76,6 +76,10 @@ final class AdminRestaurantController extends Controller
             ->paginate($request->perPage())
             ->appends($request->query());
 
+        // Trace écrite avant la réponse : la liste expose le contact du
+        // responsable des fiches non publiées (#66).
+        $this->audit->adminRestaurantsListed($user, $request->appliedFilterNames());
+
         return response()->json([
             'data' => AdminRestaurantResource::collection($restaurants),
             'meta' => [

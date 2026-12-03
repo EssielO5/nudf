@@ -64,6 +64,27 @@ class ListAdminRestaurantsRequest extends FormRequest
         return is_string($q) && $q !== '' ? $q : null;
     }
 
+    /**
+     * Noms des filtres appliqués, triés : seule trace de la lecture (#66).
+     *
+     * @return list<string>
+     */
+    public function appliedFilterNames(): array
+    {
+        $names = array_values(array_filter(
+            ['city', 'onboarding_status', 'q'],
+            function (string $key): bool {
+                $value = $this->input($key);
+
+                return is_string($value) && $value !== '';
+            },
+        ));
+
+        sort($names);
+
+        return $names;
+    }
+
     public function perPage(): int
     {
         return $this->integer('per_page', self::DEFAULT_PER_PAGE);

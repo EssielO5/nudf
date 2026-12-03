@@ -360,6 +360,41 @@ class RestaurantOnboardingTest extends TestCase
         $this->assertNotSame($approved->id, $response->json('data.0.id'));
     }
 
+    public function test_admin_list_reads_are_audited_with_filter_names_only(): void
+    {
+        $pending = $this->createRestaurant('pending');
+
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/admin/restaurants?onboarding_status=pending&q=jean.dupont&city='.urlencode((string) $pending->city))
+            ->assertOk();
+        $this->getJson('/api/v1/admin/restaurants')->assertOk();
+
+        $events = AuditEvent::where('type', 'admin_restaurants_listed')
+            ->where('actor_id', $this->admin->id)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $events);
+        $this->assertSame(['city', 'onboarding_status', 'q'], $events[0]->after['filters']);
+        $this->assertSame([], $events[1]->after['filters']);
+        $this->assertStringNotContainsString('jean.dupont', (string) json_encode($events[0]->after));
+        $this->assertStringNotContainsString((string) $pending->city, (string) json_encode($events[0]->after));
+        $this->assertNull($events[0]->subject_id);
+    }
+
+    public function test_refused_list_reads_are_not_audited(): void
+    {
+        $this->createRestaurant('pending');
+
+        foreach ([$this->client, $this->owner] as $user) {
+            Sanctum::actingAs($user);
+            $this->getJson('/api/v1/admin/restaurants')->assertForbidden();
+        }
+
+        $this->assertSame(0, AuditEvent::where('type', 'admin_restaurants_listed')->count());
+    }
+
     public function test_admin_list_hides_owner_contact_for_approved_restaurants(): void
     {
         $approved = $this->createRestaurant('approved');
@@ -730,16 +765,16 @@ class RestaurantOnboardingTest extends TestCase
 
     private function deleteAuditEvents(): void
     {
-        if ($this->restaurantIds === []) {
-            return;
-        }
-
         DB::statement("SELECT set_config('nudutin.audit_prune', 'on', false)");
 
         try {
             DB::table('audit_events')
                 ->where('subject_type', 'restaurant')
                 ->whereIn('subject_id', $this->restaurantIds)
+                ->delete();
+            DB::table('audit_events')
+                ->where('type', 'admin_restaurants_listed')
+                ->whereIn('actor_id', [$this->admin->id, $this->client->id, $this->owner->id])
                 ->delete();
         } finally {
             DB::statement("SELECT set_config('nudutin.audit_prune', 'off', false)");

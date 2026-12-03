@@ -46,6 +46,9 @@ enum AuditEventType: string
     // révélation des coordonnées client sont deux traces distinctes. Aucune
     // valeur personnelle n'entre dans le payload.
     case AdminOrderViewed = 'admin_order_viewed';
+    // Liste admin des restaurants (ticket #66) : elle expose le contact du
+    // responsable des fiches non publiées. Noms de filtres seulement.
+    case AdminRestaurantsListed = 'admin_restaurants_listed';
     case AdminOrderPersonalDataRevealed = 'admin_order_personal_data_revealed';
     // Journal d'erreurs admin (ticket #58) : la liste, le détail et la
     // révélation de `request` et `trace` sont trois traces distinctes. Le
