@@ -7,6 +7,7 @@ import {
   type AdminOrderWithPayments,
   type OrderStatus,
 } from "@nudf/shared-types";
+import { restaurantOptionsParams } from "@/lib/admin-orders-filters";
 import { getSessionJson } from "@/lib/auth-server";
 
 /**
@@ -49,13 +50,17 @@ export async function getAdminOrder(id: number): Promise<AdminOrderWithPayments>
 /**
  * Options du filtre restaurant, fiches supprimées comprises. La réponse ne
  * contient que `id` et `name` : aucun contact n'est chargé pour un filtre.
- * L'API plafonne la réponse à 500 lignes ; au-delà, une recherche dédiée
- * remplacera la liste complète (#80).
+ * La liste est bornée ; la recherche `q` la restreint par nom et la fiche
+ * sélectionnée (`restaurant_id`) reste toujours proposée (#80).
  */
-export async function getAdminRestaurantOptions(): Promise<
-  AdminOrderRestaurantOption[]
-> {
+export async function getAdminRestaurantOptions(
+  search?: string,
+  selectedId?: number,
+): Promise<AdminOrderRestaurantOption[]> {
   return AdminOrderRestaurantOptionsResponseSchema.parse(
-    await getSessionJson("/api/v1/admin/orders/restaurants", { limit: 500 }),
+    await getSessionJson(
+      "/api/v1/admin/orders/restaurants",
+      restaurantOptionsParams(search, selectedId),
+    ),
   ).data;
 }

@@ -7,6 +7,11 @@ import { Pagination } from "@/components/pagination";
 import { ApiClientError } from "@/lib/api-client";
 import { ADMIN_ORDER_STATUS_CLASS } from "@/lib/admin-order-status";
 import {
+  RESTAURANT_OPTIONS_LIMIT,
+  RESTAURANT_SEARCH_MAX_LENGTH,
+  parseRestaurantSearch,
+} from "@/lib/admin-orders-filters";
+import {
   getAdminOrders,
   getAdminRestaurantOptions,
 } from "@/lib/admin-orders-server";
@@ -97,6 +102,7 @@ export default async function AdminOrdersPage({
   const query = await searchParams;
   const status = selectedStatus(single(query.status));
   const restaurantId = positiveInt(single(query.restaurant_id), 2_147_483_647);
+  const restaurantSearch = parseRestaurantSearch(single(query.restaurant_q));
   const from = dateParam(single(query.from));
   const to = dateParam(single(query.to));
   const page = positiveInt(single(query.page), 10_000);
@@ -130,7 +136,7 @@ export default async function AdminOrdersPage({
         page,
         perPage: 20,
       }),
-      getAdminRestaurantOptions(),
+      getAdminRestaurantOptions(restaurantSearch, restaurantId),
     ]);
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 403) {
@@ -148,6 +154,10 @@ export default async function AdminOrdersPage({
 
   if (restaurantId !== undefined) {
     paginationParams.restaurant_id = String(restaurantId);
+  }
+
+  if (restaurantSearch !== undefined) {
+    paginationParams.restaurant_q = restaurantSearch;
   }
 
   if (from !== undefined) {
@@ -204,11 +214,31 @@ export default async function AdminOrdersPage({
             </select>
           </label>
 
-          <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
-            {t("filter_restaurant_label")}
+          <div className="flex flex-col gap-1 text-sm font-semibold text-foreground sm:col-span-2">
+            <label htmlFor="admin-orders-restaurant-q">
+              {t("filter_restaurant_search_label")}
+            </label>
+            <input
+              id="admin-orders-restaurant-q"
+              type="search"
+              name="restaurant_q"
+              defaultValue={restaurantSearch ?? ""}
+              maxLength={RESTAURANT_SEARCH_MAX_LENGTH}
+              autoComplete="off"
+              aria-describedby="admin-orders-restaurant-hint"
+              className="min-h-11 border border-border bg-background px-3 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            />
+            <label
+              htmlFor="admin-orders-restaurant-id"
+              className="mt-2"
+            >
+              {t("filter_restaurant_label")}
+            </label>
             <select
+              id="admin-orders-restaurant-id"
               name="restaurant_id"
               defaultValue={restaurantId === undefined ? "" : String(restaurantId)}
+              aria-describedby="admin-orders-restaurant-hint"
               className="min-h-11 border border-border bg-background px-3 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <option value="">{t("filter_restaurant_all")}</option>
@@ -218,7 +248,20 @@ export default async function AdminOrdersPage({
                 </option>
               ))}
             </select>
-          </label>
+            <p
+              id="admin-orders-restaurant-hint"
+              role="status"
+              className="text-xs font-normal text-muted-foreground"
+            >
+              {restaurantOptions.length >= RESTAURANT_OPTIONS_LIMIT
+                ? t("filter_restaurant_truncated", {
+                    limit: RESTAURANT_OPTIONS_LIMIT,
+                  })
+                : t("filter_restaurant_hint", {
+                    count: restaurantOptions.length,
+                  })}
+            </p>
+          </div>
 
           <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
             {t("filter_from_label")}

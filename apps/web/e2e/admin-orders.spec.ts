@@ -128,6 +128,20 @@ test("l'admin filtre, consulte sans modifier et révèle les coordonnées", asyn
   await page.getByRole("button", { name: "Appliquer les filtres" }).click();
   await expect(page).toHaveURL(/status=confirmed/);
 
+  // Recherche d'un restaurant (#80) : la liste est bornée, la recherche par
+  // nom la restreint, et le champ est atteignable au clavier.
+  const restaurantSearch = page.getByRole("searchbox", {
+    name: "Rechercher un restaurant",
+  });
+  await restaurantSearch.focus();
+  await expect(restaurantSearch).toBeFocused();
+  await restaurantSearch.fill(fixture.restaurant_name);
+  await page.getByRole("button", { name: "Appliquer les filtres" }).click();
+  await expect(page).toHaveURL(/restaurant_q=/);
+  await expect(
+    page.getByRole("combobox", { name: "Restaurant" }).locator("option"),
+  ).toHaveCount(2);
+
   // Filtre par restaurant puis période.
   await page
     .getByRole("combobox", { name: "Restaurant" })
@@ -139,6 +153,17 @@ test("l'admin filtre, consulte sans modifier et révèle les coordonnées", asyn
   const row = page
     .getByTestId("admin-order-row")
     .filter({ hasText: fixture.reference });
+  await expect(row).toBeVisible();
+
+  // La fiche sélectionnée reste proposée même quand une nouvelle recherche
+  // ne la retrouve plus (hors liste bornée).
+  await restaurantSearch.fill("zz-aucun-restaurant-ne-correspond");
+  await page.getByRole("button", { name: "Appliquer les filtres" }).click();
+  await expect(
+    page
+      .getByRole("combobox", { name: "Restaurant" })
+      .locator("option", { hasText: fixture.restaurant_name }),
+  ).toHaveCount(1);
   await expect(row).toBeVisible();
   await expect(row).toContainText("Commande invitée");
   await expect(row).toContainText("Acceptée");

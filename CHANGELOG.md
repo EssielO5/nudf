@@ -15,6 +15,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Recherche restaurant du back-office commandes (#80)
+
+### Ajouté
+- API `GET /api/v1/admin/orders/restaurants` : paramètre `restaurant_id` (entier
+  1..2147483647, 422 sinon) qui garde la fiche sélectionnée en tête de liste,
+  hors recherche et hors limite, sans doublon. Aucune PII ajoutée.
+- Écran `/{locale}/admin/commandes` : champ de recherche (`restaurant_q`, 100
+  caractères max) au-dessus du filtre restaurant. La liste est bornée à 100
+  options (plus de chargement de 500 fiches), la fiche sélectionnée reste
+  proposée, et un message annonce le nombre d'options (`role="status"`).
+- Tests : API (fiche sélectionnée hors recherche, inconnue, invalide), Vitest
+  (`admin-orders-filters`), E2E (recherche au clavier, fiche conservée).
+- Note E2E de #76 obsolète corrigée. Restent ouverts : nom du client (décision
+  produit), `withTrashed` de `Order::restaurant()` (analyse), vérification PWA
+  en build de production (manuelle).
+
 ## [Non publié] : Suivi #86 : limiteurs de paiement et isolation des tests (#89)
 
 ### Corrigé
@@ -456,8 +472,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
   live restent intacts.
 
 ### Reste
-- La suite E2E complète reste à 118/120 : l'échec `admin-orders.spec.ts`
-  relève de #75, et le comptage de la liste Béninoise dépend des fixtures
+- Note mise à jour (#80) : `admin-orders.spec.ts` passe désormais (1/1, il
+  relevait de #75). Seul le comptage de la liste Béninoise dépend des fixtures
   parallèles (8/8 lorsqu'il tourne seul). Les 12 parcours du ticket passent.
 
 ## [Non publié] : Admin commandes en lecture (#75)
