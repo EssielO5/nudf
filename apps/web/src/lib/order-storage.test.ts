@@ -107,4 +107,29 @@ describe("commande gardée dans l'onglet", () => {
     expect(recalled?.delivery_notes).toBeNull();
     expect(fresh.recallOrder("NUD-AUTRE")).toBeNull();
   });
+
+  it("ignore un stockage corrompu ou indisponible sans lever d'erreur", () => {
+    store.set("nudf.last-order.v2", "{pas du json");
+    expect(recallOrder(order.reference)).toBeNull();
+
+    store.set("nudf.last-order.v2", JSON.stringify({ reference: order.reference }));
+    expect(recallOrder(order.reference)).toBeNull();
+
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: () => {
+          throw new Error("stockage indisponible");
+        },
+        setItem: () => {
+          throw new Error("stockage indisponible");
+        },
+        removeItem: () => {
+          throw new Error("stockage indisponible");
+        },
+      },
+    });
+
+    expect(() => rememberOrder(order)).not.toThrow();
+    expect(recallOrder("NUD-AUTRE")).toBeNull();
+  });
 });
