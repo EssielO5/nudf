@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Observability\ErrorSanitizer;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Tests\TestCase;
 
 /**
@@ -152,5 +153,67 @@ class ErrorSanitizerTest extends TestCase
         $this->assertSame('POST', $context['method']);
         $this->assertTrue($context['body']['_truncated']);
         $this->assertSame(strlen($body), $context['body']['_bytes']);
+    }
+
+    public function test_free_text_fields_of_order_and_search_are_redacted_by_key(): void
+    {
+        $sanitized = ErrorSanitizer::payload([
+            'notes' => 'Sonnez chez Mme Koffi',
+            'delivery_instructions' => 'Portail bleu',
+            'q' => 'jean dupont',
+            'city' => 'Cotonou',
+            'cuisine' => 'africaine',
+        ]);
+
+        foreach (['notes', 'delivery_instructions', 'q', 'city'] as $key) {
+            $this->assertSame(ErrorSanitizer::REDACTED, $sanitized[$key], "Clé non expurgée : {$key}");
+        }
+
+        $this->assertSame('africaine', $sanitized['cuisine']);
+    }
+
+    /**
+     * @dataProvider sensitiveRouteNames
+     */
+    public function test_body_of_order_and_payment_routes_is_never_kept(string $routeName): void
+    {
+        $request = Request::create('/api/v1/x?page=2', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], (string) json_encode([
+            'customer_note' => 'FREE-TEXT-LEAK',
+            'items' => [['dish_id' => 1, 'comment' => 'FREE-TEXT-LEAK']],
+        ]));
+        $request->setRouteResolver(static fn () => (new Route(['POST'], '/api/v1/x', []))->name($routeName));
+
+        $context = ErrorSanitizer::requestContext($request, 65536);
+
+        $this->assertSame(['_omitted' => true], $context['body']);
+        $this->assertSame(['page' => '2'], $context['query']);
+        $this->assertStringNotContainsString('FREE-TEXT-LEAK', (string) json_encode($context));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function sensitiveRouteNames(): array
+    {
+        return [
+            'commande invitée' => ['api.v1.orders.store'],
+            'commande client' => ['api.v1.client.orders.store'],
+            'commande restaurateur' => ['api.v1.restaurant.orders.transition'],
+            'paiement' => ['api.v1.payments.start'],
+            'webhook' => ['api.v1.webhooks.fedapay'],
+            'remboursement admin' => ['api.v1.admin.payments.refunds.store'],
+        ];
+    }
+
+    public function test_body_of_other_routes_is_still_kept_after_redaction(): void
+    {
+        $request = Request::create('/api/v1/x', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], (string) json_encode(['cuisine' => 'africaine']));
+        $request->setRouteResolver(static fn () => (new Route(['POST'], '/api/v1/x', []))->name('api.v1.restaurants.click'));
+
+        $this->assertSame(['cuisine' => 'africaine'], ErrorSanitizer::requestContext($request, 65536)['body']);
     }
 }

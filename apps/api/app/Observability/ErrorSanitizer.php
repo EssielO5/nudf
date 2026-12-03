@@ -35,13 +35,13 @@ final class ErrorSanitizer
     /**
      * Clés longues dont la valeur n'est jamais journalisée (secrets et PII).
      */
-    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature|phone|email|address|otp|name|latitude|longitude|location|geolocation|coordinates|mobile|telephone|whatsapp|passport|birth|dob|security[_-]?code|account[_-]?number)/i';
+    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|session|card|credit|cvv|cvc|iban|signature|phone|email|address|otp|name|latitude|longitude|location|geolocation|coordinates|mobile|telephone|whatsapp|passport|birth|dob|security[_-]?code|account[_-]?number|notes?|instruction|comment|reason|city|street|district|quartier)/i';
 
     /**
      * Clés courtes expurgées avec des frontières : `lat`, `pin` ou `pan` en
      * sous-chaîne expurgeraient `template`, `shipping` ou `company`.
      */
-    private const SENSITIVE_SHORT_KEY_PATTERN = '/(^|[_-])(lat|lng|geo|position|pin|pan|nin|ifu|rccm|tel)([_-]|$)/i';
+    private const SENSITIVE_SHORT_KEY_PATTERN = '/(^|[_-])(q|lat|lng|geo|position|pin|pan|nin|ifu|rccm|tel)([_-]|$)/i';
 
     /**
      * Libellés reconnus dans un texte libre (`password=...`, `address: ...`).
@@ -49,6 +49,14 @@ final class ErrorSanitizer
      * famille, l'adresse ou le mot de passe après le premier espace.
      */
     private const PII_LABEL_PATTERN = 'password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|session|cookie|signature|card|card[_-]?number|credit[_-]?card|cvv|cvc|iban|otp|pin|name|first[\s_-]?name|last[\s_-]?name|full[\s_-]?name|user[\s_-]?name|sur[\s_-]?name|given[\s_-]?name|middle[\s_-]?name|nick[\s_-]?name|address|email|email[_-]?address|phone|mobile|tel|telephone|whatsapp|location|geolocation|lat|lng|latitude|longitude|coordinates|geo|position|passport|birth|birth[_-]?date|birthday|dob|security[_-]?code|account[_-]?number|pan|nin|ifu|rccm';
+
+    /**
+     * Routes dont le corps n'est jamais conservé (ticket #58) : commandes,
+     * paiements, webhooks, remboursements et reversements portent des champs
+     * libres (notes, instructions de livraison, adresse) qu'aucune liste de
+     * clés ne couvre à coup sûr. Le chemin, la route et la query restent.
+     */
+    private const BODYLESS_ROUTE_PATTERN = '/(^|\.)(orders|payments|webhooks|refunds|settlements)(\.|$)/';
 
     /**
      * Profondeur maximale d'un tableau de contexte.
@@ -369,7 +377,12 @@ final class ErrorSanitizer
             $contentLength = strlen($request->getContent());
         }
 
-        if ($maxBodyBytes > 0 && $contentLength > $maxBodyBytes) {
+        $routeName = $route instanceof Route ? $route->getName() : null;
+        $omitBody = is_string($routeName) && preg_match(self::BODYLESS_ROUTE_PATTERN, $routeName) === 1;
+
+        if ($omitBody) {
+            $body = ['_omitted' => true];
+        } elseif ($maxBodyBytes > 0 && $contentLength > $maxBodyBytes) {
             $body = ['_truncated' => true, '_bytes' => $contentLength];
         } elseif ($request->isJson()) {
             try {
@@ -384,9 +397,9 @@ final class ErrorSanitizer
         return [
             'method' => $request->getMethod(),
             'path' => '/'.ltrim($request->path(), '/'),
-            'route' => $route instanceof Route ? $route->getName() : null,
+            'route' => $routeName,
             'query' => self::payload($request->query->all()),
-            'body' => $maxBodyBytes > 0 && $contentLength > $maxBodyBytes
+            'body' => $omitBody || ($maxBodyBytes > 0 && $contentLength > $maxBodyBytes)
                 ? $body
                 : self::payload($body),
         ];

@@ -309,7 +309,7 @@ class ErrorJournalTest extends TestCase
     public function test_oversized_url_is_truncated_without_dropping_the_event(): void
     {
         $this->postJson(
-            self::PROBE.'?q='.str_repeat('a', 2000),
+            self::PROBE.'?ref='.str_repeat('a', 2000),
             ['message' => 'long url'],
         )->assertStatus(500);
 
@@ -479,6 +479,14 @@ class ErrorJournalTest extends TestCase
     public function test_no_public_route_exposes_the_error_journal(): void
     {
         foreach (Route::getRoutes() as $route) {
+            // Seules les routes de l'écran admin en lecture seule (#58) lisent
+            // le journal ; elles sont réservées au rôle `admin`.
+            if (str_starts_with($route->uri(), 'api/v1/admin/errors')) {
+                $this->assertContains('role:admin', $route->gatherMiddleware());
+
+                continue;
+            }
+
             $this->assertStringNotContainsString(
                 'error',
                 strtolower($route->uri()),
