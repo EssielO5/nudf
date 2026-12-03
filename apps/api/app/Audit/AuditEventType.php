@@ -47,6 +47,14 @@ enum AuditEventType: string
     // valeur personnelle n'entre dans le payload.
     case AdminOrderViewed = 'admin_order_viewed';
     case AdminOrderPersonalDataRevealed = 'admin_order_personal_data_revealed';
+    // Journal d'erreurs admin (ticket #58) : la liste, le détail et la
+    // révélation de `request` et `trace` sont trois traces distinctes. Le
+    // payload ne contient que des noms de filtres ou de champs, jamais leur
+    // valeur. L'anonymisation ciblée RGPD a sa propre trace.
+    case AdminErrorEventsListed = 'admin_error_events_listed';
+    case AdminErrorEventViewed = 'admin_error_event_viewed';
+    case AdminErrorEventRevealed = 'admin_error_event_revealed';
+    case ErrorEventsAnonymized = 'error_events_anonymized';
     // Paiement en ligne (ticket #82, ADR-032) : l'initiation, l'échec, le
     // remboursement à faire et le webhook reçu sont distincts du succès et du
     // remboursement déjà exposés. Aucune PII, aucun payload brut.

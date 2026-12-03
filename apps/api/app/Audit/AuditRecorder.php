@@ -6,6 +6,7 @@ namespace App\Audit;
 
 use App\Http\Middleware\AssignRequestId;
 use App\Jobs\WriteAuditEvent;
+use App\Models\ErrorEvent;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -179,6 +180,90 @@ final class AuditRecorder
             actor: AuditActor::user($admin),
             immediate: true,
         );
+    }
+
+    /**
+     * Consultation de la liste du journal d'erreurs par un admin (ticket #58).
+     *
+     * Seuls les noms des filtres appliqués sont conservés : une recherche peut
+     * contenir un nom ou un email.
+     *
+     * @param  list<string>  $filters
+     */
+    public function adminErrorEventsListed(User $admin, array $filters): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminErrorEventsListed,
+            after: ['filters' => array_values($filters)],
+            actor: AuditActor::user($admin),
+            immediate: true,
+        );
+    }
+
+    /**
+     * Lecture du détail masqué d'une erreur par un admin (ticket #58).
+     */
+    public function adminErrorEventViewed(User $admin, ErrorEvent $event): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminErrorEventViewed,
+            $event,
+            after: ['level' => (string) $event->level, 'type' => (string) $event->type],
+            actor: AuditActor::user($admin),
+            immediate: true,
+        );
+    }
+
+    /**
+     * Révélation explicite du contexte de requête et de la trace (ticket #58).
+     *
+     * Seule la liste des champs révélés est journalisée, jamais leur valeur.
+     *
+     * @param  list<string>  $fields
+     */
+    public function adminErrorEventRevealed(User $admin, ErrorEvent $event, array $fields): void
+    {
+        $this->assertAdmin($admin);
+
+        $this->record(
+            AuditEventType::AdminErrorEventRevealed,
+            $event,
+            after: ['fields' => array_values($fields)],
+            actor: AuditActor::user($admin),
+            immediate: true,
+        );
+    }
+
+    /**
+     * Anonymisation ciblée des erreurs d'un utilisateur (ticket #58, RGPD).
+     *
+     * Le sujet est le compte concerné ; seul le nombre de lignes détachées est
+     * conservé. L'acteur est le système : la commande console n'a pas de
+     * session.
+     */
+    public function errorEventsAnonymized(int $userId, int $count): void
+    {
+        $now = now()->toDateTimeString();
+
+        WriteAuditEvent::insertRows([[
+            'actor_type' => AuditActor::system()->type,
+            'actor_id' => AuditActor::system()->id,
+            'type' => AuditEventType::ErrorEventsAnonymized->value,
+            'subject_type' => 'user',
+            'subject_id' => $userId,
+            'before' => null,
+            'after' => AuditPayload::encode(['count' => $count], (int) config('audit.max_payload_bytes', 8192)),
+            'request_id' => null,
+            'ip_address' => null,
+            'user_agent' => null,
+            'occurred_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]]);
     }
 
     /**

@@ -314,6 +314,18 @@ class AppServiceProvider extends ServiceProvider
                 ->by('admin-order-reveals:'.(optional($request->user())->id ?: $request->ip()));
         });
 
+        // Journal d'erreurs admin (ticket #58) : lecture partagée, et
+        // révélation du contexte et de la trace plus rare, donc plus bornée.
+        RateLimiter::for('admin-errors', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by('admin-errors:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('admin-error-reveals', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by('admin-error-reveals:'.(optional($request->user())->id ?: $request->ip()));
+        });
+
         // Remboursements admin (ticket #84) : une demande engage de l'argent
         // réel et une tentative chez le prestataire ; le budget est plus
         // resserré que les lectures de support.

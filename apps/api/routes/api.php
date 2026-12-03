@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Admin\AdminErrorEventController;
 use App\Http\Controllers\Api\V1\Admin\AdminHealthController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPlanController;
@@ -369,6 +370,22 @@ Route::prefix('v1/admin')
             ->whereNumber('order')
             ->middleware('throttle:admin-order-reveals')
             ->name('api.v1.admin.orders.reveal');
+
+        // Journal d'erreurs en lecture seule (ticket #58). Aucune route de
+        // mutation. `request` et `trace` restent masqués ; leur révélation est
+        // une action explicite, auditée et plus bornée que la lecture. La
+        // liste et le détail partagent le budget `admin-errors`.
+        Route::get('errors', [AdminErrorEventController::class, 'index'])
+            ->middleware('throttle:admin-errors')
+            ->name('api.v1.admin.errors.index');
+        Route::get('errors/{errorEvent}', [AdminErrorEventController::class, 'show'])
+            ->whereNumber('errorEvent')
+            ->middleware('throttle:admin-errors')
+            ->name('api.v1.admin.errors.show');
+        Route::post('errors/{errorEvent}/reveal', [AdminErrorEventController::class, 'reveal'])
+            ->whereNumber('errorEvent')
+            ->middleware('throttle:admin-error-reveals')
+            ->name('api.v1.admin.errors.reveal');
 
         // Remboursements (ticket #84, ADR-019) : réservés au rôle admin, avec
         // un budget resserré. Une clé d'idempotence protège du double
