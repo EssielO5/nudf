@@ -57,6 +57,7 @@ final class AdminOrderController extends Controller
         $query = Restaurant::withTrashed()->orderBy('name');
 
         $search = $request->search();
+        $selectedId = $request->selectedRestaurantId();
 
         if ($search !== null) {
             // Même échappement que l'annuaire admin : les jokers saisis
@@ -65,9 +66,18 @@ final class AdminOrderController extends Controller
             $query->whereRaw("name ILIKE ? ESCAPE '\\'", ['%'.$escaped.'%']);
         }
 
-        $restaurants = $query
-            ->limit($request->limit())
-            ->get(['id', 'name'])
+        if ($selectedId !== null) {
+            $query->whereKeyNot($selectedId);
+        }
+
+        // La fiche déjà sélectionnée reste proposée en premier, hors recherche
+        // et hors limite : sans elle, le filtre en cours serait invisible.
+        $selected = $selectedId === null
+            ? collect()
+            : Restaurant::withTrashed()->whereKey($selectedId)->get(['id', 'name']);
+
+        $restaurants = $selected
+            ->concat($query->limit($request->limit())->get(['id', 'name']))
             ->map(static fn (Restaurant $restaurant): array => [
                 'id' => (int) $restaurant->id,
                 'name' => $restaurant->name,

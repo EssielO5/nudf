@@ -11,8 +11,8 @@ use Illuminate\Foundation\Http\FormRequest;
  *
  * La réponse ne porte que `id` et `name`, mais elle reste bornée : la
  * recherche `q` est plafonnée en longueur et `limit` ne peut pas transformer
- * l'écran en export de tout l'annuaire. Au-delà de la limite, l'écran devra
- * proposer une recherche (#80).
+ * l'écran en export de tout l'annuaire. Au-delà de la limite, l'écran propose une
+ * recherche (#80) et `restaurant_id` garde la fiche sélectionnée dans la liste.
  */
 class ListAdminOrderRestaurantsRequest extends FormRequest
 {
@@ -42,6 +42,7 @@ class ListAdminOrderRestaurantsRequest extends FormRequest
         return [
             'q' => ['nullable', 'string', 'max:100'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_LIMIT],
+            'restaurant_id' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ];
     }
 
@@ -50,6 +51,13 @@ class ListAdminOrderRestaurantsRequest extends FormRequest
         $q = $this->input('q');
 
         return is_string($q) && $q !== '' ? $q : null;
+    }
+
+    public function selectedRestaurantId(): ?int
+    {
+        $id = $this->input('restaurant_id');
+
+        return is_numeric($id) ? (int) $id : null;
     }
 
     public function limit(): int

@@ -490,6 +490,51 @@ class AdminOrderTest extends TestCase
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
     }
 
+    public function test_restaurant_filter_options_always_include_the_selected_restaurant(): void
+    {
+        $token = 'Hors Recherche '.Str::uuid();
+        $selected = $this->trackAnalyticsRestaurant(Restaurant::factory()->create([
+            'name' => $token,
+        ]));
+        $match = $this->trackAnalyticsRestaurant(Restaurant::factory()->create([
+            'name' => 'Zz Cible '.Str::uuid(),
+        ]));
+
+        Sanctum::actingAs($this->admin);
+
+        // La fiche sélectionnée reste proposée même si elle sort de la
+        // recherche ou de la limite, une seule fois, en premier.
+        $response = $this->getJson('/api/v1/admin/orders/restaurants?limit=1&q='.urlencode('Zz Cible')
+            .'&restaurant_id='.$selected->id)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $selected->id)
+            ->assertJsonPath('data.0.name', $token)
+            ->assertJsonCount(2, 'data');
+
+        $this->assertSame([$selected->id, $match->id], array_column($response->json('data'), 'id'));
+
+        // Pas de doublon quand elle correspond déjà à la recherche.
+        $this->getJson('/api/v1/admin/orders/restaurants?q='.urlencode('Zz Cible')
+            .'&restaurant_id='.$match->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // Identifiant inconnu : ignoré. Identifiant invalide : refusé.
+        $this->getJson('/api/v1/admin/orders/restaurants?limit=1&restaurant_id=2147483646')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/admin/orders/restaurants?restaurant_id=abc')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        $this->getJson('/api/v1/admin/orders/restaurants?restaurant_id=0')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        $response = $this->getJson('/api/v1/admin/orders/restaurants?restaurant_id='.$selected->id)
+            ->assertOk();
+        $this->assertArrayNotHasKey('phone', $response->json('data.0'));
+    }
+
     public function test_soft_deleted_order_is_hidden_from_list_and_detail(): void
     {
         $order = $this->makeOrder();
