@@ -129,8 +129,9 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: 8.4
-          # gd : réencodage WebP des photos (ticket #63).
-          extensions: pgsql, redis, gd
+          # gd : réencodage WebP des photos (ticket #63). exif : orientation
+          # JPEG lue par ImageSanitizer (parité avec apps/api/Dockerfile, #71).
+          extensions: pgsql, redis, gd, exif
           coverage: none
           tools: composer
 

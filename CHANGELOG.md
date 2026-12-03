@@ -15,6 +15,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi #63 : CSRF multipart et parité CI (#71)
+
+### Ajouté
+- `MultipartCsrfTest` : un upload multipart stateful sans jeton CSRF reçoit un
+  vrai 419 (environnement basculé hors `testing`, où le middleware est
+  neutralisé), avec contre-épreuve sous `testing`.
+
+### Modifié
+- CI GitHub (manuelle) : l'extension `exif` est ajoutée au job PHPUnit
+  (`ImageSanitizer` lit l'orientation EXIF), à parité avec le Dockerfile.
+- Laissés à la décision du propriétaire : révocation d'une fiche non publique,
+  rétention des photos supprimées, CDN. Remesure Lighthouse : mesure manuelle.
+
 ## [Non publié] : Audit de la liste admin des restaurants (#66)
 
 ### Ajouté
