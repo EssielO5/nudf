@@ -46,6 +46,12 @@ export default async function AdminLayout({
             >
               {t("nav_settlements")}
             </Link>
+            <Link
+              href={`/${locale}/admin/erreurs`}
+              className="inline-flex min-h-11 items-center border border-transparent px-3 text-foreground underline-offset-4 hover:border-border hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {t("nav_errors")}
+            </Link>
           </nav>
         </div>
       </div>

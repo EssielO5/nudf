@@ -62,6 +62,7 @@ describe("PWA : données privées hors cache", () => {
       "https://nudf.test/fr/paiement/retour",
       "https://nudf.test/fr/admin/order",
       "https://nudf.test/fr/admin/commandes/42",
+      "https://nudf.test/fr/admin/erreurs/42",
     ]);
 
     expect(pattern).toBeDefined();
