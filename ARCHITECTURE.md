@@ -292,6 +292,14 @@ la revue sécurité est bloquante avant fusion.
   de confiance en production. Aucune route n'expose le journal ; les pages
   admin arrivent avec l'authentification admin. Détail :
   `docs/annexes/audit-events.md`.
+- **Écran admin du journal d'erreurs (#58)** : lecture seule sous
+  `/api/v1/admin/errors` (`role:admin`, `ErrorEventPolicy`, limiteurs
+  `admin-errors` et `admin-error-reveals`). La liste et le détail masquent
+  `request` et `trace` ; la révélation est une action explicite dont l'audit
+  est écrit avant la réponse. Le web rend message, URL, contexte et trace
+  comme du texte (aucun `dangerouslySetInnerHTML`). Le corps des routes
+  commande, paiement, webhook, remboursement et reversement n'est jamais
+  conservé. Détail : `docs/annexes/error-events.md` §7 et ADR-034.
 - **Journal d'erreurs** : table `error_events` écrite par le service unique
   `App\Observability\ErrorRecorder`, branché sur le handler d'exceptions.
   Seules les exceptions non gérées sont conservées (pas les 4xx, la validation

@@ -15,6 +15,24 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Écran admin du journal d'erreurs (#58)
+
+### Ajouté
+- API `GET /api/v1/admin/errors`, `GET /api/v1/admin/errors/{id}` et
+  `POST /api/v1/admin/errors/{id}/reveal` : lecture seule, rôle `admin`,
+  `ErrorEventPolicy`, limiteurs `admin-errors` et `admin-error-reveals`. `request`
+  et `trace` masqués par défaut ; la révélation est auditée avant la réponse.
+- Écran web `/admin/erreurs` (liste, filtres, recherche, pagination, détail,
+  révélation) ; textes non fiables rendus comme du texte, test XSS stocké.
+- Commande `errors:anonymize-user` (détache `user_id`, auditée) et ADR-034.
+
+### Modifié
+- Le contexte de requête n'inclut plus le corps des routes commande, paiement,
+  webhook, remboursement et reversement ; clés libres (`notes`, `q`, `city`...)
+  expurgées. `HttpResponseException` 5xx : choix de ne pas journaliser, documenté.
+
+---
+
 ## [Non publié] : Minimisation des PII dans sessionStorage (#81)
 
 ### Modifié

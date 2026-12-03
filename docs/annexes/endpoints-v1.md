@@ -662,6 +662,15 @@ n'entre dans le journal.
 | GET  | `/api/v1/admin/orders/restaurants` | 🛡️ | `?q=&limit=` | `{ data: [{ id, name }] }` ; options du filtre restaurant, fiches supprimées logiquement comprises ; `q` filtre par nom (max 100 caractères), `limit` 1..500 (défaut 100) ; aucun contact ni PII ; 401, 403, 422 `VALIDATION_FAILED`, 429 |
 | GET  | `/api/v1/admin/orders/{id}` | 🛡️ | - | `{ order: adminOrder }` ; coordonnées masquées par défaut ; 404 `ORDER_NOT_FOUND` si l'identifiant est inconnu ; chaque accès est audité |
 | POST | `/api/v1/admin/orders/{id}/reveal` | 🛡️ | - | `{ order: adminOrder }` avec téléphone, adresse, note et motif d'annulation complets ; action explicite, auditée de façon synchrone et bornée par un quota plus strict ; 404 `ORDER_NOT_FOUND` |
+| GET  | `/api/v1/admin/errors` | 🛡️ | `?level=warning\|error\|critical&type=&q=&request_id=&from=AAAA-MM-JJ&to=AAAA-MM-JJ&page=&per_page=` | `{ data: [adminErrorSummary], meta }` ; tri des plus récentes aux plus anciennes ; `per_page` 1..100 (défaut 20) ; `q` (max 200) cherche dans le message, le type et l'URL, jokers traités comme du texte ; **ni `request` ni `trace`**, seulement `has_request` et `has_trace` ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN` pour un client ou un restaurateur, 422 `VALIDATION_FAILED`, 429 `RATE_LIMITED` ; chaque accès est audité (`admin_error_events_listed`, noms des filtres seulement) |
+| GET  | `/api/v1/admin/errors/{id}` | 🛡️ | - | `{ error_event: adminErrorEvent }` avec `revealed: false`, `request: null` et `trace: null` ; 404 `ERROR_EVENT_NOT_FOUND` ; quota `admin-errors` ; chaque accès est audité (`admin_error_event_viewed`) |
+| POST | `/api/v1/admin/errors/{id}/reveal` | 🛡️ | - | `{ error_event: adminErrorEvent }` avec `revealed: true`, `request` et `trace` ; action explicite, auditée de façon synchrone avant la réponse (`admin_error_event_revealed`, noms des champs seulement) et bornée par un quota plus strict ; 404 `ERROR_EVENT_NOT_FOUND` |
+
+Le journal d'erreurs admin (#58) est en lecture seule : aucune route ne crée,
+ne modifie ni ne supprime une erreur (`405` sur ces méthodes). `message`,
+`url`, `request` et `trace` sont des textes non fiables, pilotables par un
+attaquant : l'API les renvoie en JSON et l'écran les rend comme du texte.
+Détail : `docs/annexes/error-events.md` §7.
 
 L'objet `adminOrderSummary` porte `id`, `reference`, `status`,
 `fulfillment_type`, `payment_method`, `payment_status`, `is_guest`, `total`,

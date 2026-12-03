@@ -32,6 +32,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `order-actions` | 30 req/min par utilisateur authentifié | acceptation, refus, avancement et annulation | `POST /api/v1/restaurant/orders/{id}/accept`, `/reject`, `/transition`, `/cancel` |
 | `admin-orders` | 30 req/min par admin authentifié | liste, options de filtre et détail des commandes pour le support | `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/restaurants`, `GET /api/v1/admin/orders/{id}` |
 | `admin-order-reveals` | 10 req/min par admin authentifié | révélation explicite des coordonnées client | `POST /api/v1/admin/orders/{id}/reveal` |
+| `admin-errors` | 30 req/min par admin authentifié | liste et détail masqué du journal d'erreurs | `GET /api/v1/admin/errors`, `GET /api/v1/admin/errors/{id}` |
+| `admin-error-reveals` | 10 req/min par admin authentifié | révélation explicite du contexte de requête et de la trace | `POST /api/v1/admin/errors/{id}/reveal` |
 | `admin-refunds` | 10 req/min par admin authentifié | demande et clôture d'un remboursement | `POST /api/v1/admin/payments/{id}/refunds`, `PATCH /api/v1/admin/refunds/{id}` |
 | `admin-settlements` | 10 req/min par admin authentifié | liste et enregistrement des reversements | `GET` et `POST /api/v1/admin/settlements` |
 | `admin-plans` | 10 req/min par admin authentifié | catalogue des plans et assignation d'un plan | `GET /api/v1/admin/plans`, `POST /api/v1/admin/restaurants/{id}/plan` |
@@ -261,7 +263,7 @@ remplisse les journaux. Les noms de limiteurs sont ceux de la table :
 `api`, `order-create`, `order-track`, `order-cancel`, `payment-link-probe`,
 `payment-initiate`, `payment-status`, `payment-retry`, `payment-webhook`,
 `restaurant-orders`, `order-actions`, `admin-orders`, `admin-order-reveals`,
-`admin-refunds`, `admin-settlements`, `admin-plans`, `client-orders`,
+`admin-errors`, `admin-error-reveals`, `admin-refunds`, `admin-settlements`, `admin-plans`, `client-orders`,
 `client-order-create`, `client-order-cancel` et `client-profile`. Seuil d'alerte proposé pour le monitoring du lot 6 : plus de 1 % de 429
 `public-reads` sur 15 minutes, un 429 `public-reads` alors qu'une clé SSR est
 configurée (signe d'une clé absente ou invalide côté web), ou un pic de

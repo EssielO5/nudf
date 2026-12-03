@@ -1,7 +1,7 @@
 # Annexe 7 - Journal d'erreurs
 
 > Référence : ticket #56, ADR-021 et `docs/security-checklist.md`.
-> Ticket de suite : #58 (écran admin, XSS stocké, minimisation du contexte
+> Ticket de suite (livré) : #58 (écran admin, XSS stocké, minimisation du contexte
 > commande/paiement, suppression RGPD ciblée).
 > Source de vérité du code : `error_events` (migration
 > `2026_11_25_000001_create_error_events_table.php`), le service
@@ -24,8 +24,9 @@
 - Une exception non gérée renvoie toujours le format d'erreur uniforme
   `INTERNAL_ERROR` (HTTP 500, message générique), même avec `APP_DEBUG=true`.
   Aucun message, fichier, ligne ni trace de l'exception ne sort vers le client.
-- Aucune route n'expose le journal en lecture ni en écriture. Un écran admin
-  lira la table dans l'issue #58, une fois l'authentification admin disponible.
+- Aucune route publique n'expose le journal et aucune route n'écrit ni ne
+  supprime une erreur. Seul l'écran admin en lecture seule (§7, ticket #58) la
+  lit, sous le rôle `admin`.
 - Le job réapplique l'expurgation et la borne au stockage : un dispatch direct
   ne peut pas contourner l'invariant « aucun secret ». Il accepte un lot de
   lignes et l'insère en une requête ; les producteurs actuels envoient une
@@ -126,13 +127,13 @@ faite par le worker. `dispatchAfterResponse` n'est pas utilisé : sur un job
 worker.
 
 Un nom isolé dans un message d'exception libre n'est pas détectable de façon
-fiable. Les champs libres de requête (`q`, `city`, futurs `notes` ou
-instructions de livraison) restent une limite connue : avant le lot commande
-et paiement, le contexte doit être limité à une liste blanche de clés sûres ou
-le corps de ces routes doit être exclu. Ce point est suivi dans l'issue #58.
-La minimisation repose sur l'expurgation des clés et des motifs connus,
-l'accès admin futur, la rétention de 90 jours et la reconstruction des messages
-SQL sans bindings.
+fiable. Les champs libres de requête sont traités à deux niveaux (#58, §7) :
+le corps des routes commande, paiement, webhook, remboursement et reversement
+n'est jamais conservé (`{"_omitted": true}`), et les clés `q`, `city`, `notes`,
+`instruction`, `comment`, `reason`, `street`, `district` et `quartier` sont
+expurgées partout. La minimisation repose aussi sur l'expurgation des clés et
+des motifs connus, l'accès admin réservé, la rétention de 90 jours et la
+reconstruction des messages SQL sans bindings.
 
 ## 4. Échantillonnage
 
@@ -198,3 +199,53 @@ plafonné, les champs courts assainis et les canaux de secours.
 (`pin`, `pan`, `security_code`, `account_number`), les faux positifs des clés
 courtes (`template`, `latest`, `company`), les libellés multi-mots, les
 coordonnées nues, le budget de nœuds et le plafond du corps.
+
+## 7. Écran admin, minimisation et anonymisation (ticket #58, ADR-034)
+
+### Lecture admin
+
+| Route | Rôle | Limiteur | Audit |
+|---|---|---|---|
+| `GET /api/v1/admin/errors` | liste filtrée et paginée, sans `request` ni `trace` | `admin-errors` (30/min) | `admin_error_events_listed` (noms des filtres) |
+| `GET /api/v1/admin/errors/{id}` | détail masqué (`revealed: false`) | `admin-errors` | `admin_error_event_viewed` |
+| `POST /api/v1/admin/errors/{id}/reveal` | rend `request` et `trace` | `admin-error-reveals` (10/min) | `admin_error_event_revealed`, écrit avant la réponse |
+
+Filtres : `level`, `type` (égalité), `q` (message, type, URL), `request_id`,
+`from`, `to`, `page`, `per_page` (max 100). L'accès exige le rôle `admin`
+(`role:admin`) et `ErrorEventPolicy` : un client ou un restaurateur reçoit 403,
+un anonyme 401. Aucune route d'écriture : `DELETE`, `PATCH` et `POST` sur la
+collection répondent 405.
+
+Le contrat Zod est `packages/shared-types/src/admin-errors.ts` : un détail non
+révélé qui porterait `request` ou `trace` est refusé par le web.
+
+### Texte non fiable
+
+`message`, `url`, `request` et `trace` sont des données pilotables par un
+attaquant. Le web les rend comme texte React (`ErrorEventFields`), sans
+`dangerouslySetInnerHTML` ni lien construit depuis l'URL stockée. Verrouillé par
+`error-event-fields.test.ts` (rendu échappé) et `e2e/admin-errors.spec.ts`
+(payload XSS dans les quatre champs, rien ne s'exécute).
+
+### Minimisation du contexte
+
+- Corps omis (`{"_omitted": true}`) quand le nom de route contient `orders`,
+  `payments`, `webhooks`, `refunds` ou `settlements` ; chemin, route et query
+  conservés. Une nouvelle route de commande ou de paiement doit porter un de ces
+  segments dans son nom.
+- Clés expurgées partout : `notes`, `instruction`, `comment`, `reason`, `city`,
+  `street`, `district`, `quartier`, `q`.
+- Tests : `ErrorSanitizerTest` (clés, routes sensibles, route neutre).
+
+### Suppression RGPD ciblée
+
+`php artisan errors:anonymize-user {user}` met `user_id` à `null` sur les lignes
+du compte, garde le reste et écrit `error_events_anonymized` (nombre de lignes,
+acteur `system`). Idempotente, valable pour un compte déjà supprimé, jamais
+exposée en HTTP. Le moment de son exécution et le délai légal sont à décider
+par le propriétaire (ADR-034 §5).
+
+### `HttpResponseException` 5xx
+
+Non journalisée : réponse construite, rendue par le routeur avant le handler.
+Un incident à suivre doit passer par `abort(500)` ou une vraie exception.

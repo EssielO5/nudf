@@ -85,6 +85,10 @@ couvrent la date, le couple type et date, le sujet et l'acteur.
 | `order_status_changed` | Transition de statut de commande | `order` | `status` avant et après |
 | `admin_order_viewed` | Lecture du détail d'une commande par un admin, révélation comprise (#75) | `order` | `status`, `fulfillment_type` ; aucune PII ni référence publique |
 | `admin_order_personal_data_revealed` | Révélation explicite des coordonnées client par un admin (#75) | `order` | `fields` (noms des champs révélés), jamais leurs valeurs |
+| `admin_error_events_listed` | Consultation de la liste du journal d'erreurs par un admin (#58) | aucun | `filters` (noms des filtres appliqués), jamais leurs valeurs |
+| `admin_error_event_viewed` | Lecture du détail masqué d'une erreur par un admin (#58) | `error_event` | `level`, `type` |
+| `admin_error_event_revealed` | Révélation explicite du contexte de requête et de la trace (#58) | `error_event` | `fields` (`request`, `trace`), jamais leur contenu ; écrite avant la réponse |
+| `error_events_anonymized` | Détachement des erreurs d'un compte par `errors:anonymize-user` (#58) | `user` | `count` ; acteur `system` |
 | `payment_initiated` | Intention de paiement créée chez le prestataire (#82) | `order` | `payment_reference`, `provider`, `payment_status`, `amount`, `currency` ; jamais de téléphone |
 | `payment_succeeded` | Paiement réussi (`captured`, `approved` ou `paid`) | `order` | `payment_status` avant, puis statut, montant, devise et `provider_reference` |
 | `payment_failed` | Échec d'initiation, refus, annulation ou expiration d'une tentative (#82, #83) | `order` | `payment_reference`, `provider`, `payment_status`, `reason` (`PAYMENT_EXPIRED`, `PAYMENT_DECLINED`, `PAYMENT_CANCELLED` ou `PAYMENT_INIT_FAILED`) ; aucune donnée carte |
