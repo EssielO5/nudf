@@ -251,6 +251,40 @@ class RestaurantMenuTest extends TestCase
         $this->assertSame(0, AuditEvent::where('type', 'category_deleted')->count());
     }
 
+    public function test_category_deletion_locks_the_restaurant_before_checking_its_dishes(): void
+    {
+        // Sérialise la suppression avec la création d'un plat (#69) : la fiche
+        // est verrouillée avant le contrôle `dishes()->exists()`, sans quoi un
+        // plat créé en parallèle deviendrait orphelin.
+        $category = $this->createCategory($this->restaurant);
+
+        Sanctum::actingAs($this->owner);
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->deleteJson('/api/v1/restaurant/categories/'.$category->id)->assertOk();
+
+        $lock = null;
+        $check = null;
+
+        foreach ($queries as $index => $sql) {
+            if ($lock === null && str_contains($sql, 'from "restaurants"') && str_contains($sql, 'for update')) {
+                $lock = $index;
+            }
+
+            if ($check === null && str_contains($sql, 'from "dishes"')) {
+                $check = $index;
+            }
+        }
+
+        $this->assertNotNull($lock, 'La fiche doit être verrouillée (FOR UPDATE).');
+        $this->assertNotNull($check);
+        $this->assertLessThan($check, $lock);
+    }
+
     public function test_duplicate_category_name_is_rejected_on_create_and_update(): void
     {
         $category = $this->createCategory($this->restaurant, ['name' => 'Desserts']);

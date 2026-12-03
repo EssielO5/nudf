@@ -219,16 +219,23 @@ final class RestaurantCategoryController extends Controller
         $restaurant = $this->resolveOwnedRestaurantFor($user, 'viewAny', Category::class);
         $model = $this->findCategoryOrFail($restaurant, (int) $category, $user, 'delete');
 
-        if ($model->dishes()->exists()) {
-            $this->abortWithErrorCode(
-                'CATEGORY_HAS_DISHES',
-                'Cette catégorie contient encore des plats.',
-                409,
-            );
-        }
-
         $before = $this->categoryPayload($model);
-        $model->delete();
+
+        // La fiche est verrouillée comme à la création d'un plat : sans cela,
+        // un plat créé pendant la suppression resterait orphelin (#69).
+        DB::transaction(function () use ($restaurant, $model): void {
+            $this->lockOwnedRestaurant($restaurant);
+
+            if ($model->dishes()->exists()) {
+                $this->abortWithErrorCode(
+                    'CATEGORY_HAS_DISHES',
+                    'Cette catégorie contient encore des plats.',
+                    409,
+                );
+            }
+
+            $model->delete();
+        });
 
         $this->audit->record(
             AuditEventType::CategoryDeleted,

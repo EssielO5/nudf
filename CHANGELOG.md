@@ -15,6 +15,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi #62 : course catégorie et parité allergènes (#69)
+
+### Corrigé
+- `DELETE /api/v1/restaurant/categories/{id}` verrouille la fiche (même helper
+  que la création d'un plat) avant de vérifier les plats : un plat créé en
+  parallèle ne devient plus orphelin. Test : le verrou `FOR UPDATE` précède le
+  contrôle (la course elle-même n'est pas rejouée en test).
+
+### Ajouté
+- Test Vitest de parité des codes d'allergènes entre `App\Support\Allergens` et
+  `packages/shared-types`.
+- Dépendances : `pnpm audit --prod` est propre (overrides de #90).
+- Laissés à la décision du propriétaire : budget du menu public, cache CDN,
+  texte libre dans l'audit, option « Aucune catégorie ».
+
 ## [Non publié] : Suivi #63 : CSRF multipart et parité CI (#71)
 
 ### Ajouté
