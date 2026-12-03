@@ -15,6 +15,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Suivi #58 : couverture des routes, Policy, audit pnpm (#90)
+
+### Modifié
+- Test `ErrorSanitizerTest` : toute route API POST, PUT ou PATCH est soit
+  couverte par `BODYLESS_ROUTE_PATTERN`, soit exemptée explicitement ; une
+  nouvelle route non classée fait échouer le test (exemptions périmées aussi).
+- Journal d'erreurs admin : la Policy est vérifiée avant `find()` (403 même
+  pour un identifiant inconnu), test du contrôleur appelé sans middleware.
+- `pnpm audit --prod` : overrides `fast-uri`, `postcss-selector-parser` et
+  `terser` (6 avis low et moderate fermés). Anonymisation RGPD laissée au
+  propriétaire.
+
 ## [Non publié] : Suivi revue #87 (#88)
 
 ### Modifié

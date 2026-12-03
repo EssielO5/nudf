@@ -24,11 +24,16 @@ allowBuilds:
 # - serialize-javascript ≥ 7 : cf. ADR-015 §3 ;
 # - source-map-js 1.2.2 : GHSA-68fv-2mgg-jv7q / CVE-2026-93749 (DoS, high),
 #   corrigé en 1.2.2.
+# Suivi #90 : fast-uri 3.1.9, postcss-selector-parser 6.1.5 et terser 5.51.3
+# ferment les 6 avis low et moderate de `pnpm audit --prod`.
 # Overrides prouvés par install frozen, build, lint, typecheck et Vitest.
 overrides:
   postcss: ^8.5.23
   serialize-javascript: ^7.0.3
   source-map-js: ^1.2.2
+  fast-uri: ^3.1.9
+  postcss-selector-parser: ^6.1.5
+  terser: ^5.51.3
 
 # Next 15.5.29 est sorti le 2026-11-03, pendant le lot #40. pnpm 12 applique
 # un délai de quarantaine aux nouvelles versions : cette exception limitée aux
