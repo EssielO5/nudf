@@ -196,7 +196,8 @@ export type RestaurantOnboardingResponse = z.infer<
  * Fiche et horaires privés du restaurateur (ticket #61).
  *
  * Contrat de `GET` et `PUT /api/v1/restaurant/profile`. Il ne porte jamais le
- * propriétaire, le réviseur admin ni la localisation.
+ * propriétaire ni le réviseur admin. La position du restaurant (`lat`, `lng`,
+ * ticket #67) est une donnée publique de la fiche, jamais celle du visiteur.
  */
 export const RestaurantProfileSchema = z.object({
   id: z.number(),
@@ -208,6 +209,8 @@ export const RestaurantProfileSchema = z.object({
   address: z.string().nullable(),
   city: z.string().nullable(),
   country: z.string(),
+  lat: z.number().min(-90).max(90).nullable(),
+  lng: z.number().min(-180).max(180).nullable(),
   cuisine_type: z.string().nullable(),
   price_range: z.string().nullable(),
   /** Frais de livraison restaurant en centimes XOF (ADR-028). */

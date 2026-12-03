@@ -15,6 +15,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Repositionner le restaurant depuis la fiche (#67)
+
+### Ajouté
+- API `GET`/`PUT /api/v1/restaurant/profile` : `lat` et `lng` exposés au
+  propriétaire et acceptés ensemble (bornes -90/90 et -180/180, deux `null`
+  retirent la position). `location` est mise à jour en PostGIS ; l'audit
+  `restaurant_updated` garde les coordonnées avant et après, seulement si elles
+  changent. `location` brut reste refusé.
+- Web : bloc « Localisation » dans le formulaire de fiche (position actuelle,
+  préremplissage, retrait, message si la géolocalisation est refusée).
+- Contrat Zod `RestaurantProfileSchema` (`lat`, `lng`), `endpoints-v1.md`.
+
+### Note
+- Aucune re-modération au changement de position : comportement actuel de la
+  fiche conservé, décision laissée à #68. La position du visiteur n'est jamais
+  persistée (ADR-002).
+
+---
+
 ## [Non publié] : Écran admin du journal d'erreurs (#58)
 
 ### Ajouté

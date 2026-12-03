@@ -24,6 +24,9 @@ export interface ProfilePayload {
   cuisine_type: string;
   price_range: string | null;
   delivery_fee: number;
+  /** Position du restaurant (#67) : les deux ensemble, ou deux null pour la retirer. */
+  lat: number | null;
+  lng: number | null;
   opening_hours: OpeningHoursPayload;
 }
 

@@ -21,6 +21,8 @@ const profile = {
   address: "12 rue des Palmiers",
   city: "Cotonou",
   country: "BJ",
+  lat: 6.3654,
+  lng: 2.4357,
   cuisine_type: "Béninoise",
   price_range: "2",
   cover_image: null,
@@ -43,6 +45,40 @@ describe("contrat profil restaurant", () => {
 
     expect(parsed.restaurant.opening_hours.lundi?.close).toBe("23:00");
     expect(parsed.restaurant.opening_hours.dimanche?.open).toBeNull();
+  });
+
+  it("expose la position du restaurant ou null sans position", () => {
+    const withPosition = RestaurantProfileResponseSchema.parse({
+      restaurant: profile,
+    });
+    const without = RestaurantProfileResponseSchema.parse({
+      restaurant: { ...profile, lat: null, lng: null },
+    });
+
+    expect(withPosition.restaurant.lat).toBe(6.3654);
+    expect(without.restaurant.lng).toBeNull();
+  });
+
+  it("refuse une position hors bornes ou absente", () => {
+    for (const patch of [
+      { lat: 91 },
+      { lat: -91 },
+      { lng: 181 },
+      { lng: -181 },
+      { lat: "6.3" },
+    ]) {
+      expect(() =>
+        RestaurantProfileResponseSchema.parse({
+          restaurant: { ...profile, ...patch },
+        }),
+      ).toThrow();
+    }
+
+    const withoutLat: Record<string, unknown> = { ...profile };
+    delete withoutLat.lat;
+    expect(() =>
+      RestaurantProfileResponseSchema.parse({ restaurant: withoutLat }),
+    ).toThrow();
   });
 
   it("accepte une fiche sans horaires", () => {

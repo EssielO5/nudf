@@ -385,7 +385,8 @@ commandes, chiffre d'affaires).
 | POST | `/api/v1/restaurant/onboarding` | 🏪 | `{ name, description?, phone, email?, address, city, cuisine_type, price_range?, lat?, lng? }` | `{ restaurant }` (201) ; la fiche est créée en `pending`, `owner_id` et `slug` posés par le serveur ; 409 `ONBOARDING_ALREADY_SUBMITTED` si le compte possède déjà une fiche ; 422 `VALIDATION_FAILED` (champs serveur `owner_id`, `slug`, `onboarding_status`, `is_active`, `is_verified` interdits) ; `lat` et `lng` vont ensemble |
 
 L'objet `onboardingRestaurant` expose `id`, `name`, `slug`, `description`,
-`phone`, `email`, `address`, `city`, `country`, `cuisine_type`, `price_range`,
+`phone`, `email`, `address`, `city`, `country`, `lat`, `lng` (position du restaurant,
+donnée publique de la fiche, `null` sans position), `cuisine_type`, `price_range`,
 `is_active`, `onboarding_status` (`pending|approved|rejected|suspended`),
 `onboarding_reason`, `onboarding_reviewed_at`, `created_at` et `updated_at`.
 Il n'expose jamais l'identifiant du compte admin qui a tranché.
@@ -481,7 +482,7 @@ utile hors contrat répond 422 `VALIDATION_FAILED` avec `details.<champ>`.
 | Méthode | Path | Auth | Corps | Réponse |
 |---|---|---|---|---|
 | GET  | `/api/v1/restaurant/profile` | 🏪 | - | `{ restaurant: profileRestaurant }` ; 404 `RESTAURANT_NOT_FOUND` si le compte n'a pas encore de fiche |
-| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, delivery_fee?, opening_hours? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une seule sauvegarde auditée |
+| PUT  | `/api/v1/restaurant/profile` | 🏪 | `{ name?, description?, phone?, email?, address?, city?, cuisine_type?, price_range?, delivery_fee?, opening_hours?, lat?, lng? }` | `{ restaurant: profileRestaurant }` ; mise à jour partielle, une sauvegarde auditée ; `lat` et `lng` vont ensemble (-90/90 et -180/180), deux `null` retirent la position, un seul des deux : 422 (#67) |
 | POST | `/api/v1/restaurant/profile/logo` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace le logo unique |
 | DELETE | `/api/v1/restaurant/profile/logo` | 🏪 | - | `{ restaurant }` avec `logo: null` ; idempotent |
 | POST | `/api/v1/restaurant/profile/cover` | 🏪 | `multipart/form-data`, champ `photo` | `{ restaurant }` ; remplace la couverture unique |
@@ -492,7 +493,14 @@ L'objet `profileRestaurant` expose `id`, `name`, `slug`, `description`, `phone`,
 `delivery_fee`, `cover_image`, `logo`, `opening_hours`, `onboarding_status`,
 `is_active`, `is_public` (calculé par le serveur : `approved` et actif) et
 `updated_at`. Il n'expose jamais `owner_id`, le réviseur admin ni la
-localisation.
+géométrie brute `location`.
+
+Repositionnement (#67) : `lat` et `lng` mettent à jour `location` avec
+`ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography`, donc la liste, le filtre
+de rayon et la distance suivent. L'audit `restaurant_updated` porte
+`location: { lat, lng }` avant et après, seulement si la position change. La
+position du visiteur n'est jamais persistée (ADR-002). Pas de re-modération au
+changement de position (arbitrage laissé à #68).
 
 ### Photos (implémenté #63)
 
@@ -548,7 +556,7 @@ staging orphelins sont purgés chaque jour par `php artisan media:prune`.
 
 Le nom modifié ne change pas le slug : les liens publics déjà partagés restent
 valides. `country`, `slug`, `owner_id`, les champs d'onboarding, `is_active`,
-`is_verified`, `is_demo`, `location`, `lat` et `lng` sont refusés par
+`is_verified`, `is_demo` et `location` sont refusés par
 `prohibited` (422 `VALIDATION_FAILED`).
 
 `opening_hours` suit ADR-004 §4 : exactement les sept clés `lundi` à

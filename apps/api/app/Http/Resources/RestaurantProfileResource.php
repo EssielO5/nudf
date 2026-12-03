@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
  * Fiche privée du restaurateur (ticket #61).
  *
  * Contrat de `GET/PUT /api/v1/restaurant/profile` : champs éditables,
- * position `lat`/`lng`, horaires et statut d'onboarding. Le propriétaire, le réviseur admin, la
- * localisation et les drapeaux de démonstration restent hors de la réponse.
+ * position `lat`/`lng`, horaires et statut d'onboarding. Le propriétaire, le
+ * réviseur admin, la géométrie brute et les drapeaux de démonstration restent
+ * hors de la réponse.
  */
 final class RestaurantProfileResource extends JsonResource
 {

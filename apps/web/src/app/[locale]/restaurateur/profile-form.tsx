@@ -27,6 +27,17 @@ interface ProfileFormProps {
   restaurant: RestaurantProfile;
 }
 
+interface Position {
+  lat: number;
+  lng: number;
+}
+
+function positionFrom(restaurant: RestaurantProfile): Position | null {
+  return restaurant.lat === null || restaurant.lng === null
+    ? null
+    : { lat: restaurant.lat, lng: restaurant.lng };
+}
+
 interface ProfileFields {
   name: string;
   description: string;
@@ -72,6 +83,12 @@ export function ProfileForm({
   const [hours, setHours] = useState<EditableHours>(() =>
     editableHoursFrom(restaurant.opening_hours),
   );
+  const [position, setPosition] = useState<Position | null>(() =>
+    positionFrom(restaurant),
+  );
+  const [positionState, setPositionState] = useState<
+    "idle" | "pending" | "error"
+  >("idle");
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +102,30 @@ export function ProfileForm({
   ): void {
     setFields((current) => ({ ...current, [key]: value }));
     setSaved(false);
+  }
+
+  function locateRestaurant(): void {
+    if (!("geolocation" in navigator)) {
+      setPositionState("error");
+      return;
+    }
+
+    setPositionState("pending");
+
+    navigator.geolocation.getCurrentPosition(
+      (result) => {
+        setPosition({
+          lat: Number(result.coords.latitude.toFixed(6)),
+          lng: Number(result.coords.longitude.toFixed(6)),
+        });
+        setPositionState("idle");
+        setSaved(false);
+      },
+      () => {
+        setPositionState("error");
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+    );
   }
 
   function changeDay(
@@ -171,11 +212,14 @@ export function ProfileForm({
         cuisine_type: fields.cuisine_type.trim(),
         price_range: fields.price_range === "" ? null : fields.price_range,
         delivery_fee: deliveryFeeCentimes,
+        lat: position?.lat ?? null,
+        lng: position?.lng ?? null,
         opening_hours: parsedHours.data,
       });
 
       setFields(fieldsFrom(result.restaurant));
       setHours(editableHoursFrom(result.restaurant.opening_hours));
+      setPosition(positionFrom(result.restaurant));
       setSaved(true);
       router.refresh();
     } catch (caught) {
@@ -187,6 +231,9 @@ export function ProfileForm({
   }
 
   const openingHoursErrors = validation.opening_hours ?? [];
+  const positionErrors = Array.from(
+    new Set([...(validation.lat ?? []), ...(validation.lng ?? [])]),
+  );
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
@@ -376,6 +423,63 @@ export function ProfileForm({
         onChange={(event) => change("delivery_fee", event.target.value)}
         errors={validation.delivery_fee}
       />
+
+      <div className="border border-border p-3">
+        <p className="text-sm font-semibold text-foreground">
+          {t("onboarding_location")}
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {t("profile_location_hint")}
+        </p>
+        <p
+          data-testid="profile-location-current"
+          className="mt-2 text-sm font-semibold text-foreground"
+        >
+          {position === null
+            ? t("profile_location_none")
+            : t("onboarding_location_saved", {
+                lat: position.lat,
+                lng: position.lng,
+              })}
+        </p>
+        {positionState === "error" ? (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {t("profile_location_error")}
+          </p>
+        ) : null}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={locateRestaurant}
+            disabled={positionState === "pending"}
+          >
+            {positionState === "pending"
+              ? t("onboarding_location_pending")
+              : t("onboarding_location_button")}
+          </Button>
+          {position === null ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              onClick={() => {
+                setPosition(null);
+                setPositionState("idle");
+                setSaved(false);
+              }}
+            >
+              {t("onboarding_location_remove")}
+            </Button>
+          )}
+        </div>
+        {positionErrors.length === 0 ? null : (
+          <p role="alert" className="mt-1 text-sm text-destructive">
+            {positionErrors.join(" ")}
+          </p>
+        )}
+      </div>
 
       <fieldset className="border border-border p-3">
         <legend className="px-1 text-sm font-bold text-foreground">

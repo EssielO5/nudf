@@ -155,6 +155,94 @@ test("restaurateur modifie sa fiche et ses horaires, le public les voit", async 
   expect(dialogs).toBe(0);
 });
 
+test("restaurateur repositionne son restaurant et la découverte par distance suit", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/fr/auth/login");
+  await page.getByLabel("Email ou téléphone").fill(email);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/fr\/restaurateur/);
+
+  const current = page.getByTestId("profile-location-current");
+  await expect(current).toContainText("Aucune position enregistrée.");
+
+  // Géolocalisation refusée (simulée : Chromium laisse sinon la demande en
+  // attente) : message clair, la fiche reste enregistrable.
+  await page.evaluate(() => {
+    const geolocation = navigator.geolocation;
+    const original = geolocation.getCurrentPosition.bind(geolocation);
+
+    (window as unknown as { restoreGeolocation: () => void }).restoreGeolocation =
+      () => {
+        geolocation.getCurrentPosition = original;
+      };
+    geolocation.getCurrentPosition = (_success, failure) => {
+      failure?.({ code: 1, message: "denied" } as GeolocationPositionError);
+    };
+  });
+  await page
+    .getByRole("button", { name: "Utiliser la position actuelle" })
+    .click();
+  await expect(
+    page.getByText(/Position indisponible\. Autorisez la géolocalisation/),
+  ).toBeVisible();
+
+  // Position accordée : le restaurant se place près de Porto-Novo.
+  await page.evaluate(() =>
+    (
+      window as unknown as { restoreGeolocation: () => void }
+    ).restoreGeolocation(),
+  );
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ latitude: 6.4969, longitude: 2.6289 });
+  await page
+    .getByRole("button", { name: "Utiliser la position actuelle" })
+    .click();
+  await expect(current).toContainText("6.4969, 2.6289");
+
+  const [saveResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/restaurant/profile") &&
+        response.request().method() === "PUT",
+    ),
+    page.getByRole("button", { name: "Enregistrer la fiche" }).click(),
+  ]);
+  expect(saveResponse.status()).toBe(200);
+  await expect(page.getByTestId("profile-saved")).toBeVisible();
+
+  // Rechargée depuis l'API : la position est préremplie.
+  await page.reload();
+  await expect(page.getByTestId("profile-location-current")).toContainText(
+    "6.4969, 2.6289",
+  );
+
+  const nearby = async (lat: number, lng: number): Promise<boolean> => {
+    const response = await request.get(
+      `${API_URL}/api/v1/restaurants?lat=${lat}&lng=${lng}&radius=500&per_page=100`,
+    );
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as { data: { slug: string }[] };
+
+    return body.data.some((restaurant) => restaurant.slug === slug);
+  };
+
+  expect(await nearby(6.4969, 2.6289)).toBe(true);
+  expect(await nearby(6.3654, 2.4357)).toBe(false);
+
+  // Retirer la position la efface côté serveur.
+  await page.getByRole("button", { name: "Retirer" }).click();
+  await page.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(page.getByTestId("profile-saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("profile-location-current")).toContainText(
+    "Aucune position enregistrée.",
+  );
+  expect(await nearby(6.4969, 2.6289)).toBe(false);
+});
+
 test("une mise à jour de profil sans jeton CSRF est refusée", async ({
   request,
 }) => {
