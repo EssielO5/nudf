@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { CheckoutScreen } from "@/app/[locale]/panier/commande/checkout-screen";
+import { DemoBanner } from "@/components/demo-banner";
 import { getSessionUser } from "@/lib/auth-server";
 
 export async function generateMetadata({
@@ -29,5 +30,10 @@ export default async function CheckoutPage({
       ? { name: user.name, phone: user.phone }
       : null;
 
-  return <CheckoutScreen locale={locale} client={client} />;
+  return (
+    <>
+      <DemoBanner locale={locale} />
+      <CheckoutScreen locale={locale} client={client} />
+    </>
+  );
 }

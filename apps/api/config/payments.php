@@ -9,6 +9,8 @@ return [
     |
     | `fedapay` est le provider de production et de sandbox. `fake` est réservé
     | aux tests et au développement local : il ne sort jamais sur le réseau.
+    | `demo` valide le paiement tout de suite pour un testeur humain en local
+    | (ADR-035) : aucun argent, aucun réseau. Refusé en staging et production.
     | Les secrets ne vivent que dans l'environnement, jamais en base.
     |
     */
@@ -104,6 +106,8 @@ return [
         'celtiis_cash' => (float) env('PAYMENTS_FEE_CELTIIS_PERCENT', 1.8),
         'card' => (float) env('PAYMENTS_FEE_CARD_PERCENT', 3.6),
         'other' => (float) env('PAYMENTS_FEE_OTHER_PERCENT', 1.8),
+        // Paiement simulé (mode démo) : aucun frais, aucun argent réel.
+        'demo' => 0.0,
     ],
 
     /*

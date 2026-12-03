@@ -18,6 +18,17 @@ en local, lots 1 à 5 clos. **Aucun déploiement, aucun merge vers `main`.**
 | 5 | Paiement FedaPay sandbox, expiration et relance, remboursements, reversements, plans et abonnement gratuit (#82 à #85) | Clos |
 | 6 | Déploiement : hébergement, domaine, sauvegardes, monitoring | Non commencé |
 
+## Mode démo (2026-12-03)
+
+`PAYMENT_PROVIDER=demo` (ADR-035) permet de tester le MVP sans payer : les
+commandes Mobile Money et la souscription d'offres sont validées tout de suite,
+sans réseau ni checkout, avec un bandeau « paiement simulé ». Refusé en staging
+et production. Offres Essentiel, Pro, Premium : **prix provisoires, non
+décidés** (#70 reste ouvert). Pour l'activer en local : `PAYMENT_PROVIDER=demo`
+dans `apps/api/.env`, `php artisan migrate`, `php artisan db:seed
+--class=PaidPlanSeeder`. Pour revenir au réel : `PAYMENT_PROVIDER=fedapay`.
+Non couvert : la souscription payée réelle (FedaPay) reste à construire.
+
 ## Dernière vérification (2026-12-02)
 
 - `pnpm check:ci:full` vert : Pint, ESLint, TypeScript, Vitest, garde-fous,

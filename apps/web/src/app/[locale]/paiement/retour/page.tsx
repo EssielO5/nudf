@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { DemoBanner } from "@/components/demo-banner";
 import { PaymentReturnScreen } from "./return-screen";
 
 export async function generateMetadata({
@@ -24,5 +25,10 @@ export default async function PaymentReturnPage({
 }): Promise<React.JSX.Element> {
   const { locale } = await params;
 
-  return <PaymentReturnScreen locale={locale} />;
+  return (
+    <>
+      <DemoBanner locale={locale} />
+      <PaymentReturnScreen locale={locale} />
+    </>
+  );
 }

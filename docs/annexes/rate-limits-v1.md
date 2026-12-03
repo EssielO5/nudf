@@ -20,6 +20,8 @@ Parent       : DECISIONS/ADR-005-strategie-api.md · ADR-007a
 | `public-reads` | 300 req/min par IP | lectures publiques | `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{slug}`, `GET /api/v1/restaurants/{slug}/menu`, `GET /api/v1/r/{restaurant}` |
 | `public-media` | 900 req/min par IP | photos signées, budget séparé | `GET /api/v1/media/{uuid}/{fichier}` |
 | `public-clicks` | 60 req/min par IP | clic public, corps JSON obligatoire | `POST /api/v1/restaurants/{slug}/click` |
+| `public-config` | 60 req/min par IP | configuration publique, drapeau du mode démo (ADR-035) | `GET /api/v1/config` |
+| `subscription-checkout` | 10 req/min par utilisateur | souscription d'une offre en mode démo (ADR-035) | `POST /api/v1/restaurant/subscription/checkout` |
 | `order-create` | 10 req/min par IP | création d'une commande invitée, corps JSON obligatoire | `POST /api/v1/orders` |
 | `order-track` | 30 req/min par IP et 10 req/min par référence et IP | suivi par référence et téléphone, corps JSON obligatoire | `POST /api/v1/orders/track` |
 | `order-cancel` | 10 req/min par IP et 10 req/min par référence et IP | annulation invitée, corps JSON obligatoire | `POST /api/v1/orders/cancel` |
@@ -264,7 +266,7 @@ docker compose exec -T api php artisan tinker --execute="echo Cache::get('metric
 
 Les 429 ne sont pas journalisés un par un, pour éviter qu'un pic de trafic ne
 remplisse les journaux. Les noms de limiteurs sont ceux de la table :
-`public-reads`, `public-clicks`, `magic-link-writes`, `sanctum-csrf`, `auth`,
+`public-reads`, `public-clicks`, `public-config`, `subscription-checkout`, `magic-link-writes`, `sanctum-csrf`, `auth`,
 `api`, `order-create`, `order-track`, `order-cancel`, `payment-link-probe`,
 `payment-initiate`, `payment-status`, `payment-retry`, `payment-webhook`,
 `restaurant-orders`, `order-actions`, `admin-orders`, `admin-order-reveals`,

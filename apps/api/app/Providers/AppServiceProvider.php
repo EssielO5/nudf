@@ -13,6 +13,7 @@ use App\Observers\OrderObserver;
 use App\Observers\OrderPaymentObserver;
 use App\Observers\PaymentNotificationObserver;
 use App\Observers\RestaurantAuditObserver;
+use App\Payments\DemoPaymentProvider;
 use App\Payments\FakePaymentProvider;
 use App\Payments\FedapayPaymentProvider;
 use App\Payments\PaymentProvider;
@@ -37,9 +38,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PaymentProvider::class, function (): PaymentProvider {
             $provider = strtolower(trim((string) config('payments.provider')));
 
-            return $provider === 'fake'
-                ? new FakePaymentProvider
-                : new FedapayPaymentProvider;
+            return match ($provider) {
+                'fake' => new FakePaymentProvider,
+                'demo' => new DemoPaymentProvider,
+                default => new FedapayPaymentProvider,
+            };
         });
     }
 
@@ -164,6 +167,8 @@ class AppServiceProvider extends ServiceProvider
      *   uploads et suppressions de photos. Le décodage d'image est coûteux ;
      *   le limiteur `api` de 60 req/min est trop large pour cette surface.
      * - `public-clicks`    : 60 req/min/IP pour le clic public.
+     * - `public-config`    : 60 req/min/IP pour la configuration publique.
+     * - `subscription-checkout` : 10 req/min/utilisateur, souscription démo.
      * - `order-create`     : 10 req/min/IP pour la création d'une commande
      *   invitée (#72, ADR-028).
      * - `order-track`      : 30 req/min/IP pour le suivi référence +
@@ -218,6 +223,16 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(
                 max(1, (int) config('media.public_per_minute', 900)),
             )->by($request->ip());
+        });
+
+        // Configuration publique (mode démo) : lecture légère, 60 req/min/IP.
+        RateLimiter::for('public-config', function (Request $request) {
+            return Limit::perMinute(60)->by('public-config:'.$request->ip());
+        });
+
+        // Souscription démo d'une offre payante : 10 req/min/utilisateur.
+        RateLimiter::for('subscription-checkout', function (Request $request) {
+            return Limit::perMinute(10)->by('subscription-checkout:'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
 
         RateLimiter::for('public-clicks', function (Request $request) {

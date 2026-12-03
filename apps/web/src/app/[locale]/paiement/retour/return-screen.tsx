@@ -53,7 +53,13 @@ export function PaymentReturnScreen({
   const refreshingRef = useRef(false);
 
   useEffect(() => {
-    setContext(recallPaymentContext());
+    const recalled = recallPaymentContext();
+    // Mode démo : le paiement arrive déjà approuvé, sans relecture. La
+    // confirmation de commande doit quand même connaître son statut.
+    if (recalled !== null && recalled.payment.status === "approved") {
+      rememberOrderPaymentStatus(recalled.order, recalled.payment);
+    }
+    setContext(recalled);
     setLoaded(true);
   }, []);
 

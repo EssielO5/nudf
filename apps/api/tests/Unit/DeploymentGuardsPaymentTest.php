@@ -159,7 +159,7 @@ class DeploymentGuardsPaymentTest extends TestCase
     public function test_unknown_provider_is_refused_even_in_local(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('PAYMENT_PROVIDER doit valoir fedapay ou fake');
+        $this->expectExceptionMessage('PAYMENT_PROVIDER doit valoir fedapay, fake ou demo');
 
         DeploymentGuards::assertPaymentConfiguration(
             'local',
@@ -170,5 +170,42 @@ class DeploymentGuardsPaymentTest extends TestCase
             false,
             'http://localhost:3000/fr/paiement/retour',
         );
+    }
+
+    public function test_local_and_testing_accept_the_demo_provider(): void
+    {
+        foreach (['local', 'testing'] as $environment) {
+            DeploymentGuards::assertPaymentConfiguration(
+                $environment,
+                'demo',
+                null,
+                null,
+                'sandbox',
+                false,
+                'http://localhost:3000/fr/paiement/retour',
+            );
+        }
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_staging_and_production_refuse_the_demo_provider(): void
+    {
+        foreach (['staging', 'production'] as $environment) {
+            try {
+                DeploymentGuards::assertPaymentConfiguration(
+                    $environment,
+                    'DEMO',
+                    'sk_live',
+                    'wh_live',
+                    'live',
+                    false,
+                    'https://app.example.test/fr/paiement/retour',
+                );
+                $this->fail('Le mode démo doit être refusé en '.$environment);
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('PAYMENT_PROVIDER=demo est interdit', $exception->getMessage());
+            }
+        }
     }
 }

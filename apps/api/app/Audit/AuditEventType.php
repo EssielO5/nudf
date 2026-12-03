@@ -79,6 +79,10 @@ enum AuditEventType: string
     // Abonnement (ticket #85, ADR-033) : le changement de plan ou de statut
     // est tracé avec le plan et le statut avant et après.
     case SubscriptionChanged = 'subscription_changed';
+    // Paiement d'abonnement en mode démo (ADR-035) : référence, montant,
+    // devise et méthode, jamais de donnée carte.
+    case SubscriptionPaymentInitiated = 'subscription_payment_initiated';
+    case SubscriptionPaymentSucceeded = 'subscription_payment_succeeded';
     case AdminAction = 'admin_action';
     // Comptes et sessions (ticket #59) : aucune valeur d'email, de téléphone
     // ni de mot de passe n'entre dans le payload.

@@ -212,7 +212,8 @@ aucun chemin public ne donne accès au fichier d'origine.
 | Code | HTTP | Message | Notes |
 |---|---|---|---|
 | `PLAN_NOT_FOUND` | 422 | Ce plan n'existe pas. | Code inconnu à l'assignation admin |
-| `PLAN_INACTIVE` | 422 | Ce plan n'est pas actif. | Offre désactivée à l'assignation admin |
+| `PLAN_NOT_PAYABLE` | 422 | Ce plan est gratuit. | Souscription démo d'un plan à prix nul (ADR-035) |
+| `SUBSCRIPTION_PAYMENT_UNAVAILABLE` | 409 | La souscription en ligne n'est pas disponible. | Souscription demandée hors mode démo (ADR-035) |
 
 L'ancien code `SUBSCRIPTION_PLAN_INVALID` et les valeurs `essentiel`, `pro`,
 `elite` ne sont plus lus par le domaine. Une fiche sans abonnement reçoit le

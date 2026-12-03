@@ -13,6 +13,7 @@ use App\Models\Refund;
 use App\Models\Restaurant;
 use App\Models\Settlement;
 use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Payments\ProviderEvent;
 use App\Subscriptions\CurrentSubscription;
@@ -554,6 +555,74 @@ final class AuditRecorder
             ],
             actor: AuditActor::user($admin),
         );
+    }
+
+    /**
+     * Initiation d'un paiement d'abonnement en mode démo (ADR-035).
+     */
+    public function subscriptionPaymentInitiated(SubscriptionPayment $payment): void
+    {
+        $this->record(
+            AuditEventType::SubscriptionPaymentInitiated,
+            $payment,
+            after: $this->subscriptionPaymentPayload($payment),
+        );
+    }
+
+    public function subscriptionPaymentSucceeded(SubscriptionPayment $payment): void
+    {
+        $this->record(
+            AuditEventType::SubscriptionPaymentSucceeded,
+            $payment,
+            before: ['status' => 'pending'],
+            after: $this->subscriptionPaymentPayload($payment),
+        );
+    }
+
+    /**
+     * Changement de plan déclenché par le paiement du restaurateur (ADR-035).
+     * Même forme que `subscriptionChanged`, avec le restaurateur comme acteur.
+     */
+    public function subscriptionPurchased(
+        User $owner,
+        Subscription $subscription,
+        Restaurant $restaurant,
+        CurrentSubscription $before,
+        CurrentSubscription $after,
+    ): void {
+        $this->record(
+            AuditEventType::SubscriptionChanged,
+            $subscription,
+            before: [
+                'restaurant_id' => (int) $restaurant->getKey(),
+                'plan' => (string) $before->plan->code,
+                'status' => $before->status->value,
+                'is_active' => $before->isActive,
+            ],
+            after: [
+                'restaurant_id' => (int) $restaurant->getKey(),
+                'plan' => (string) $after->plan->code,
+                'status' => $after->status->value,
+                'is_active' => $after->isActive,
+            ],
+            actor: AuditActor::user($owner),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function subscriptionPaymentPayload(SubscriptionPayment $payment): array
+    {
+        return [
+            'payment_reference' => (string) $payment->merchant_reference,
+            'provider' => (string) $payment->provider,
+            'status' => (string) $payment->status,
+            'plan_id' => (int) $payment->plan_id,
+            'amount' => (int) $payment->amount,
+            'currency' => (string) $payment->currency,
+            'method' => $payment->method,
+        ];
     }
 
     /**

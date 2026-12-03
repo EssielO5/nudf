@@ -86,6 +86,15 @@ final class RestaurantPolicy
     }
 
     /**
+     * Souscription d'une offre payante en mode démo (ADR-035) : le
+     * propriétaire de la fiche, jamais un autre compte.
+     */
+    public function purchaseSubscription(User $user, Restaurant $restaurant): bool
+    {
+        return $this->ownsRestaurant($user, $restaurant);
+    }
+
+    /**
      * Vérification du droit d'assigner un plan avant chargement de la fiche
      * (ticket #85, ADR-033). Elle évite qu'une régression du middleware de
      * rôle transforme l'ordre « 403 puis 404 » en oracle d'énumération.

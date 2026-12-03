@@ -588,6 +588,9 @@ l'adresse restent expurgés par `AuditPayload` (ADR-021).
 
 | Méthode | Path | Auth | Réponse |
 |---|---|---|---|
+| GET | `/api/v1/config` | 🌐 | `{ payment: { demo_mode } }` ; seul champ exposé, jamais le prestataire ni un secret (ADR-035) ; 429 `RATE_LIMITED` |
+| GET | `/api/v1/restaurant/plans` | 🏪 | `{ plans: [{code, name, price, currency, period, is_free}], demo_mode }` ; offres actives, prix relus en base, sans limites internes ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN`, 404 `RESTAURANT_NOT_FOUND`, 429 `RATE_LIMITED` (ADR-035) |
+| POST | `/api/v1/restaurant/subscription/checkout` | 🏪 | Corps `{ plan_code }` seul (prix, montant, devise, nom, données carte : 422) ; **mode démo uniquement** (ADR-035). 201 `{ subscription, payment: {reference, status: approved, method: demo, amount, currency, paid_at} }`, 200 si l'offre est déjà active et payée (rejeu idempotent) ; 409 `SUBSCRIPTION_PAYMENT_UNAVAILABLE` hors démo, 422 `PLAN_NOT_FOUND`, `PLAN_INACTIVE`, `PLAN_NOT_PAYABLE` (plan gratuit), 401, 403, 404 `RESTAURANT_NOT_FOUND`, 429 `RATE_LIMITED` |
 | GET | `/api/v1/restaurant/subscription` | 🏪 | `{ subscription: { plan: {code, name, price, currency, period, is_free}, status, is_active, billing: "none", starts_at, ends_at } }` ; lecture seule, plan `free` par défaut sans ligne d'abonnement ; 401 `AUTH_UNAUTHENTICATED`, 403 `AUTH_FORBIDDEN`, 429 `RATE_LIMITED` |
 
 Le restaurateur ne peut ni changer son plan ni fournir un prix. Aucune

@@ -965,5 +965,18 @@
     "load_error_title": "Error log unavailable",
     "load_error_hint": "The log could not be loaded. Try again shortly.",
     "retry": "Retry"
+  },
+  "Demo": {
+    "banner": "Demo mode: simulated payment, no money is charged",
+    "plans_title": "Choose a plan",
+    "plans_intro": "Provisional prices, shown for testing. Payment is simulated and confirmed immediately.",
+    "plans_current": "Current plan",
+    "plans_subscribe": "Subscribe to {name}",
+    "plans_pending": "Simulated payment in progress",
+    "plans_success": "Simulated payment confirmed. Your {name} plan is active.",
+    "plans_error": "The subscription failed. Please try again.",
+    "plans_period_month": "per month",
+    "plans_period_year": "per year",
+    "plans_free": "Free"
   }
 }

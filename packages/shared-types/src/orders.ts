@@ -110,6 +110,7 @@ export const PaymentMethodSchema = z.enum([
   "celtiis_cash",
   "card",
   "other",
+  "demo",
 ]);
 export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
 

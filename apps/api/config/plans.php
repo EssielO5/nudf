@@ -20,4 +20,20 @@ return [
         'limits' => [],
         'is_active' => true,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Offres payantes de DÉMONSTRATION : PRIX PROVISOIRES (ticket #70)
+    |--------------------------------------------------------------------------
+    |
+    | Non décidés par le propriétaire : ils ne servent qu'à tester le parcours
+    | de souscription en mode démo (ADR-035). Chargés par `PaidPlanSeeder`
+    | (local et testing uniquement). Montants en centimes XOF (ADR-004).
+    |
+    */
+    'demo_paid' => [
+        ['code' => 'essentiel', 'name' => 'Essentiel', 'price' => 500000, 'currency' => 'XOF', 'period' => 'month'],
+        ['code' => 'pro', 'name' => 'Pro', 'price' => 1500000, 'currency' => 'XOF', 'period' => 'month'],
+        ['code' => 'premium', 'name' => 'Premium', 'price' => 3000000, 'currency' => 'XOF', 'period' => 'month'],
+    ],
 ];

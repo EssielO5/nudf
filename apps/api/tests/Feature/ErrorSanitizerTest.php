@@ -55,6 +55,7 @@ class ErrorSanitizerTest extends TestCase
             'api.v1.restaurant.profile.update',
             'api.v1.restaurant.profile.cover.store',
             'api.v1.restaurant.profile.logo.store',
+            'api.v1.restaurant.subscription.checkout',
             'api.v1.restaurants.click',
         ];
 

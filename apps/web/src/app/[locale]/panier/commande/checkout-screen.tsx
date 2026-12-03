@@ -254,14 +254,24 @@ export function CheckoutScreen({
       try {
         const intent = await startOrderPayment(order.payment_start_url);
 
-        if (intent.payment.checkout_url === null) {
-          throw new Error("checkout_url_absent");
-        }
-
         rememberPaymentContext({
           order: intent.order,
           payment: intent.payment,
         });
+
+        // Mode démo : le paiement est déjà validé côté serveur, il n'y a pas
+        // de checkout externe. Le client va directement à la page de retour.
+        if (intent.payment.status === "approved") {
+          clear();
+          window.location.assign(`/${locale}/paiement/retour`);
+
+          return;
+        }
+
+        if (intent.payment.checkout_url === null) {
+          throw new Error("checkout_url_absent");
+        }
+
         clear();
         window.location.assign(intent.payment.checkout_url);
 

@@ -644,10 +644,13 @@ final class PaymentService
         }
 
         $checkoutUrl = trim($initiation->checkoutUrl);
+        $immediate = $this->provider instanceof ImmediatelyApprovingProvider;
 
         // La page de retour redirige le navigateur vers cette URL : elle doit
-        // rester HTTPS, jamais un schéma fourni ou altéré par le client.
-        if (! str_starts_with(strtolower($checkoutUrl), 'https://')) {
+        // rester HTTPS, jamais un schéma fourni ou altéré par le client. Le
+        // mode démo n'a pas de checkout externe : son URL est la page de
+        // retour serveur, et il est interdit hors local/testing.
+        if (! $immediate && ! str_starts_with(strtolower($checkoutUrl), 'https://')) {
             $this->markFailed($payment, 'PAYMENT_INIT_FAILED');
 
             throw new PaymentRejected(
@@ -673,6 +676,12 @@ final class PaymentService
         }
 
         $this->audit->paymentInitiated($order, $payment);
+
+        // Mode démo : le prestataire valide à l'initiation. Le statut est
+        // relu et appliqué par le chemin normal (verrous, audit, idempotence).
+        if ($immediate) {
+            return $this->refreshStatus($payment)->payment;
+        }
 
         return $payment->fresh();
     }

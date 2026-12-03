@@ -36,6 +36,8 @@
         <env name="MAIL_MAILER" value="array"/>
         <!-- Les tests de photos remplacent le disque `media` par un fake. -->
         <env name="MEDIA_DISK" value="media"/>
+        <!-- Hermétique : un PAYMENT_PROVIDER=demo local (ADR-035) ne doit pas changer la suite. -->
+        <env name="PAYMENT_PROVIDER" value="fedapay"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

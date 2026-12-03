@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\ClientProfileController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\PublicConfigController;
 use App\Http\Controllers\Api\V1\RestaurantCategoryController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantDishController;
@@ -58,6 +59,12 @@ Route::prefix('v1')->group(function (): void {
         ->where('slug', '[A-Za-z0-9\-]+')
         ->middleware('throttle:public-reads')
         ->name('api.v1.restaurants.menu');
+    // Configuration publique : seulement le drapeau du mode démo (ADR-035),
+    // jamais un secret ni le nom du prestataire.
+    Route::get('config', PublicConfigController::class)
+        ->middleware('throttle:public-config')
+        ->name('api.v1.config');
+
     Route::post('restaurants/{slug}/click', [RestaurantController::class, 'click'])
         ->where('slug', '[A-Za-z0-9\-]+')
         ->middleware([RequireJson::class, 'throttle:public-clicks'])
@@ -173,6 +180,14 @@ Route::prefix('v1/restaurant')
         // le restaurateur ne peut jamais changer son plan.
         Route::get('subscription', [RestaurantSubscriptionController::class, 'show'])
             ->name('api.v1.restaurant.subscription.show');
+
+        // Offres actives et souscription en mode démo (ADR-035). Le prix est
+        // relu en base ; hors démo, la souscription répond 409.
+        Route::get('plans', [RestaurantSubscriptionController::class, 'plans'])
+            ->name('api.v1.restaurant.plans.index');
+        Route::post('subscription/checkout', [RestaurantSubscriptionController::class, 'checkout'])
+            ->middleware('throttle:subscription-checkout')
+            ->name('api.v1.restaurant.subscription.checkout');
 
         // Onboarding (ticket #60, ADR-027) : la fiche est toujours celle du
         // compte connecté, aucun identifiant de restaurant dans l'URL.

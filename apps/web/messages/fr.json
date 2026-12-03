@@ -965,5 +965,18 @@
     "load_error_title": "Journal d'erreurs indisponible",
     "load_error_hint": "Le journal n'a pas pu être chargé. Réessayez dans un instant.",
     "retry": "Réessayer"
+  },
+  "Demo": {
+    "banner": "Mode démo : paiement simulé, aucun argent n'est prélevé",
+    "plans_title": "Choisir une offre",
+    "plans_intro": "Prix provisoires, affichés pour le test. Le paiement est simulé et validé tout de suite.",
+    "plans_current": "Offre actuelle",
+    "plans_subscribe": "Souscrire à {name}",
+    "plans_pending": "Paiement simulé en cours",
+    "plans_success": "Paiement simulé validé. Votre offre {name} est active.",
+    "plans_error": "La souscription a échoué. Réessayez.",
+    "plans_period_month": "par mois",
+    "plans_period_year": "par an",
+    "plans_free": "Gratuit"
   }
 }

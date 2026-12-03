@@ -557,6 +557,34 @@ export type RestaurantSubscriptionResponse = z.infer<
   typeof RestaurantSubscriptionResponseSchema
 >;
 
+/** Offres actives proposées au restaurateur (ADR-035). */
+export const RestaurantPlansResponseSchema = z.object({
+  plans: z.array(PlanSummarySchema),
+  demo_mode: z.boolean(),
+});
+export type RestaurantPlansResponse = z.infer<
+  typeof RestaurantPlansResponseSchema
+>;
+
+/**
+ * Souscription payée en mode démo (ADR-035). `method` vaut `demo` : aucun
+ * argent n'est prélevé et aucune donnée carte ne circule.
+ */
+export const SubscriptionCheckoutResponseSchema = z.object({
+  subscription: RestaurantSubscriptionSchema,
+  payment: z.object({
+    reference: z.string(),
+    status: z.enum(["pending", "approved", "declined"]),
+    method: z.string().nullable(),
+    amount: z.number().int().positive(),
+    currency: z.literal("XOF"),
+    paid_at: z.string().nullable(),
+  }),
+});
+export type SubscriptionCheckoutResponse = z.infer<
+  typeof SubscriptionCheckoutResponseSchema
+>;
+
 /** Plan exposé au catalogue admin, avec ses limites informatives. */
 export const AdminPlanSchema = PlanSummarySchema.extend({
   id: z.number(),

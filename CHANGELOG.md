@@ -15,6 +15,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le ve
 
 ---
 
+## [Non publié] : Mode démo, paiement simulé validé automatiquement (ADR-035)
+
+### Ajouté
+- `PAYMENT_PROVIDER=demo` : tout paiement (commande Mobile Money ou offre
+  payante) est validé côté serveur à l'initiation, par le chemin normal
+  (statut approuvé, `paid_at`, méthode `demo`, audit), sans réseau ni checkout.
+  Refusé en staging et production (`DeploymentGuards`). Passer en réel : un seul
+  réglage, `PAYMENT_PROVIDER=fedapay`.
+- Souscription d'une offre payante par le restaurateur, en mode démo seulement :
+  `POST /api/v1/restaurant/subscription/checkout`, `GET /api/v1/restaurant/plans`,
+  table `subscription_payments`, audit `subscription_payment_*`.
+- `GET /api/v1/config` (`payment.demo_mode`) et bandeau web « Mode démo :
+  paiement simulé, aucun argent n'est prélevé ».
+- `PaidPlanSeeder` : offres Essentiel, Pro, Premium à PRIX PROVISOIRES (#70
+  reste ouvert, aucun prix décidé).
+- Tests PHPUnit, Vitest et Playwright (`demo-payment.spec.ts`, actif quand
+  l'API tourne en `demo`). Performance : aucune page publique alourdie (un
+  appel de config en cache 30 s sur trois pages privées, serveur uniquement).
+
 ## [Non publié] : Suivi #62 : course catégorie et parité allergènes (#69)
 
 ### Corrigé

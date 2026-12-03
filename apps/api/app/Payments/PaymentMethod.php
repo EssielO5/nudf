@@ -20,6 +20,8 @@ enum PaymentMethod: string
     case CeltiisCash = 'celtiis_cash';
     case Card = 'card';
     case Other = 'other';
+    // Paiement simulé du mode démo (ADR-035) : aucun fonds réel.
+    case Demo = 'demo';
 
     /**
      * Normalise le mode FedaPay (`mtn_open`, `moov`, `sbin`, `visa`…).

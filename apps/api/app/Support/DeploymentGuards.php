@@ -36,7 +36,7 @@ final class DeploymentGuards
      * Vérifie la configuration du paiement en ligne avant tout démarrage
      * (revue sécurité #82, ADR-032).
      *
-     * Le faux provider et les secrets FedaPay incomplets sont refusés hors
+     * Le faux provider, le mode démo et les secrets FedaPay incomplets sont refusés hors
      * local/testing. Un sandbox en production exige un opt-in explicite, et
      * l'URL de retour doit être HTTPS.
      */
@@ -51,14 +51,20 @@ final class DeploymentGuards
     ): void {
         $provider = strtolower(trim($provider));
 
-        if (! in_array($provider, ['fedapay', 'fake'], true)) {
+        if (! in_array($provider, ['fedapay', 'fake', 'demo'], true)) {
             throw new RuntimeException(
-                'PAYMENT_PROVIDER doit valoir fedapay ou fake.',
+                'PAYMENT_PROVIDER doit valoir fedapay, fake ou demo.',
             );
         }
 
         if (! self::isDeployed($environment)) {
             return;
+        }
+
+        if ($provider === 'demo') {
+            throw new RuntimeException(
+                'PAYMENT_PROVIDER=demo est interdit en staging/production.',
+            );
         }
 
         if ($provider === 'fake') {
