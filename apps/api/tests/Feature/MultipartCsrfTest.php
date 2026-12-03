@@ -46,7 +46,7 @@ class MultipartCsrfTest extends TestCase
 
     public function test_the_guard_is_off_under_the_testing_environment(): void
     {
-        // Contre-épreuve : la même requête n'est pas refusée par le CSRF sous
+        // Contre-preuve : la meme requete n'est pas refusee par le CSRF sous
         // `testing`, ce qui justifie la bascule d'environnement ci-dessus.
         Sanctum::actingAs(User::factory()->make([
             'id' => 999_999_002,
