@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Api\V1\Admin\AdminErrorEventController;
 use App\Http\Middleware\ApiCacheControl;
 use App\Models\AuditEvent;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
@@ -260,13 +263,13 @@ class AdminErrorEventTest extends TestCase
         $existing = $this->insertError(['message' => 'policy-order']);
 
         foreach ([['show', $existing], ['show', 999999], ['reveal', $existing], ['reveal', 999999]] as [$action, $id]) {
-            $request = \Illuminate\Http\Request::create('/', 'GET');
+            $request = Request::create('/', 'GET');
             $request->setUserResolver(fn () => $this->owner);
 
             try {
-                app(\App\Http\Controllers\Api\V1\Admin\AdminErrorEventController::class)->{$action}($request, $id);
+                app(AdminErrorEventController::class)->{$action}($request, $id);
                 $this->fail('La Policy doit refuser un non admin.');
-            } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            } catch (HttpResponseException $e) {
                 $this->assertSame(403, $e->getResponse()->getStatusCode(), $action.' '.$id);
             }
         }
