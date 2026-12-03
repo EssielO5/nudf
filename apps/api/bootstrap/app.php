@@ -6,6 +6,7 @@ use App\Http\Middleware\ApiCacheControl;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\RequireVerifiedEmail;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ThrottleAfterSignature;
 use App\Http\Middleware\ThrottleSanctumCsrf;
 use App\Http\TrustedProxies;
 use App\Observability\ErrorRecorder;
@@ -128,6 +129,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'verified' => RequireVerifiedEmail::class,
+            'throttle.after-signature' => ThrottleAfterSignature::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

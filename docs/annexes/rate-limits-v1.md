@@ -82,7 +82,12 @@ ouvrent une intention chez le prestataire, donc restent à 10 req/min par IP ;
 déduplication par identifiant d'événement évitant tout double crédit. Les
 trois URLs de navigation sont signées et temporaires : une signature invalide
 répond 403 sans consommer le budget métier, mais elle est bornée par
-`payment-link-probe`.
+`payment-link-probe`. Laravel trie les middlewares par classe et placerait tout
+`throttle:` avant `signed` : le limiteur métier de ces trois routes est donc
+l'alias `throttle.after-signature` (`ThrottleAfterSignature`, qui délègue à
+`ThrottleRequests` sans en hériter), pour qu'une signature invalide ne consomme
+jamais `payment-initiate`, `payment-status` ni `payment-retry` (budgets par IP,
+partagés derrière un NAT mobile). Tests : `OnlinePaymentTest`.
 
 Le back-office des commandes (#75) sépare la lecture de support
 (`admin-orders`, 30 req/min par admin, liste, options de filtre et détail

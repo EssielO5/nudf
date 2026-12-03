@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Resources\PaymentStatusResource;
 use App\Mail\OrderStatusUpdate;
 use App\Mail\PaymentStatusUpdate;
 use App\Mail\RestaurantNewOrder;
@@ -1184,6 +1185,84 @@ class OnlinePaymentTest extends TestCase
         $this->assertIsString($response->json('payment.checkout_url'));
         $this->assertIsString($response->json('payment.status_url'));
         $this->assertIsString($response->json('payment.retry_url'));
+    }
+
+    public function test_start_response_stays_minimal_for_a_signed_in_client(): void
+    {
+        $client = $this->createClient();
+        $order = $this->createOnlineClientOrder($client);
+
+        Sanctum::actingAs($client);
+
+        $this->postJson($this->startUrlFor($order))
+            ->assertOk()
+            ->assertJsonPath('order.reference', $order->reference)
+            ->assertJsonPath('order.is_guest', false)
+            ->assertJsonPath('order.payment_status', 'pending')
+            ->assertJsonPath('payment.status', 'pending')
+            ->assertJsonMissingPath('order.customer_name')
+            ->assertJsonMissingPath('order.customer_email')
+            ->assertJsonMissingPath('order.delivery_phone')
+            ->assertJsonMissingPath('order.delivery_address')
+            ->assertJsonMissingPath('order.delivery_notes')
+            ->assertJsonMissingPath('order.items')
+            ->assertJsonMissingPath('order.payment_start_url')
+            ->assertJsonMissingPath('order.restaurant')
+            ->assertJsonMissingPath('order.timeline')
+            ->assertJsonMissingPath('order.user_id')
+            ->assertJsonMissingPath('payment.provider_reference');
+    }
+
+    public function test_checkout_url_is_only_exposed_for_a_pending_attempt(): void
+    {
+        $order = $this->createOnlineOrder();
+        $payment = $this->initiate($order);
+
+        $pending = (new PaymentStatusResource($payment->fresh(), true))->toArray(request());
+        $this->assertIsString($pending['checkout_url']);
+
+        foreach (['approved', 'declined', 'expired', 'cancelled'] as $status) {
+            $payment->forceFill(['status' => $status])->save();
+
+            $data = (new PaymentStatusResource($payment->fresh(), true))->toArray(request());
+
+            $this->assertNull($data['checkout_url'], 'checkout_url doit etre null pour '.$status);
+            $this->assertSame($status, $data['status']);
+        }
+    }
+
+    public function test_payment_link_probe_is_rate_limited_before_the_signature_check(): void
+    {
+        $order = $this->createOnlineOrder();
+        $url = $this->startUrlFor($order).'tampered=1';
+
+        for ($attempt = 0; $attempt < 120; $attempt++) {
+            $this->postJson($url)
+                ->assertForbidden()
+                ->assertJsonPath('error.code', 'PAYMENT_LINK_INVALID');
+        }
+
+        $this->postJson($url)
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertHeader('Retry-After');
+
+        // Le budget métier n'a pas été consommé par les signatures invalides.
+        $this->assertSame(0, Payment::where('order_id', $order->id)->count());
+    }
+
+    public function test_invalid_signatures_do_not_consume_the_business_budget(): void
+    {
+        $order = $this->createOnlineOrder();
+        $bad = $this->startUrlFor($order).'tampered=1';
+
+        for ($attempt = 0; $attempt < 15; $attempt++) {
+            $this->postJson($bad)->assertForbidden();
+        }
+
+        // 15 signatures invalides depuis la même IP : le budget `payment-initiate`
+        // (10/min) est intact, un lien valide démarre toujours.
+        $this->postJson($this->startUrlFor($order))->assertOk();
     }
 
     public function test_signed_urls_reject_an_invalid_signature(): void
