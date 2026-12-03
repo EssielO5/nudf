@@ -114,16 +114,49 @@ export function orderErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-const LAST_ORDER_KEY = "nudf.last-order.v1";
+const LAST_ORDER_KEY = "nudf.last-order.v2";
+/** Ancienne clé (#81) : contenait la commande complète avec ses PII. */
+const LEGACY_LAST_ORDER_KEY = "nudf.last-order.v1";
 
-/** Garde la confirmation dans l'onglet courant, sans cookie ni PII serveur. */
+/**
+ * Commande complète de la page courante, en mémoire seulement : elle
+ * disparaît au rechargement et n'est jamais écrite dans le navigateur.
+ */
+let memoryOrder: Order | null = null;
+
+/** Retire les données personnelles ; ne reste que l'affichage de suivi. */
+function withoutPersonalData(order: Order): Order {
+  return {
+    ...order,
+    customer_name: null,
+    customer_phone: null,
+    delivery_address: null,
+    delivery_notes: null,
+  };
+}
+
+function purgeLegacyOrder(storage: Storage): void {
+  storage.removeItem(LEGACY_LAST_ORDER_KEY);
+}
+
+/**
+ * Garde la confirmation dans l'onglet courant (#81, checklist §8) : la
+ * commande complète reste en mémoire, le sessionStorage ne reçoit que la
+ * version sans nom, téléphone, adresse ni note.
+ */
 export function rememberOrder(order: Order): void {
+  memoryOrder = order;
+
   if (typeof window === "undefined") {
     return;
   }
 
   try {
-    window.sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order));
+    purgeLegacyOrder(window.sessionStorage);
+    window.sessionStorage.setItem(
+      LAST_ORDER_KEY,
+      JSON.stringify(withoutPersonalData(order)),
+    );
   } catch {
     // Mode privé ou quota : la confirmation reste affichable depuis la page.
   }
@@ -147,6 +180,7 @@ export function rememberOrderPaymentStatus(
     return;
   }
 
+  // Après le retour FedaPay (rechargement), `current` n'a plus de PII.
   rememberOrder({
     ...current,
     status: order.status,
@@ -164,13 +198,19 @@ export function rememberOrderPaymentStatus(
   });
 }
 
-/** Relit la confirmation de l'onglet si la référence correspond. */
+/** Relit la confirmation (mémoire, puis version sans PII de l'onglet). */
 export function recallOrder(reference: string): Order | null {
+  if (memoryOrder !== null && memoryOrder.reference === reference) {
+    return memoryOrder;
+  }
+
   if (typeof window === "undefined") {
     return null;
   }
 
   try {
+    purgeLegacyOrder(window.sessionStorage);
+
     const raw = window.sessionStorage.getItem(LAST_ORDER_KEY);
 
     if (raw === null) {

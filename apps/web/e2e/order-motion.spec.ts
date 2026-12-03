@@ -171,6 +171,15 @@ test("retour d'ajout, panier, checkout, confirmation et suivi animés", async ({
     "En attente du restaurant",
   );
 
+  // #81 : aucune PII de commande dans le stockage de l'onglet.
+  const stored = await page.evaluate(() =>
+    JSON.stringify(Object.entries({ ...window.sessionStorage })),
+  );
+  expect(stored).not.toContain("E2E Motion Parcours");
+  expect(stored).not.toContain("Palmiers");
+  expect(stored).not.toContain("nudf.last-order.v1");
+  expect(stored).toContain(reference);
+
   const summary = page.getByTestId("confirmation-summary");
   expect(
     await summary.evaluate((element) => getComputedStyle(element).animationName),
