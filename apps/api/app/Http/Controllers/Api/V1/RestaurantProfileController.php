@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Audit\AuditEventType;
+use App\Audit\AuditRecorder;
 use App\Http\Controllers\Concerns\HandlesPhotoUploads;
 use App\Http\Controllers\Concerns\ResolvesOwnedRestaurant;
 use App\Http\Controllers\Controller;
@@ -17,6 +19,7 @@ use App\Support\Media\PhotoManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Fiche et horaires du restaurateur connecté (ticket #61).
@@ -37,7 +40,10 @@ final class RestaurantProfileController extends Controller
     use HandlesPhotoUploads;
     use ResolvesOwnedRestaurant;
 
-    public function __construct(private readonly PhotoManager $photos) {}
+    public function __construct(
+        private readonly PhotoManager $photos,
+        private readonly AuditRecorder $audit,
+    ) {}
 
     /**
      * @var list<string>
@@ -78,9 +84,66 @@ final class RestaurantProfileController extends Controller
         // unique avec l'avant et l'après de tous les champs modifiés.
         $restaurant->fill($data)->save();
 
+        if ($request->has('lat')) {
+            $this->repositionRestaurant(
+                $restaurant,
+                $request->validated('lat'),
+                $request->validated('lng'),
+            );
+        }
+
         return response()->json([
             'restaurant' => new RestaurantProfileResource($restaurant->fresh()),
         ]);
+    }
+
+    /**
+     * Repositionne le restaurant (ticket #67, ADR-002 : position de la fiche,
+     * donnée publique, jamais celle du visiteur). `null` retire la position.
+     * L'audit ne garde que les coordonnées avant et après, et seulement si
+     * elles changent.
+     */
+    private function repositionRestaurant(Restaurant $restaurant, mixed $lat, mixed $lng): void
+    {
+        DB::transaction(function () use ($restaurant, $lat, $lng): void {
+            $before = $this->coordinates($restaurant, lock: true);
+
+            if ($lat === null || $lng === null) {
+                DB::update('UPDATE restaurants SET location = NULL, updated_at = NOW() WHERE id = ?', [$restaurant->id]);
+            } else {
+                DB::update(
+                    'UPDATE restaurants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, updated_at = NOW() WHERE id = ?',
+                    [(float) $lng, (float) $lat, $restaurant->id],
+                );
+            }
+
+            $after = $this->coordinates($restaurant);
+
+            if ($before !== $after) {
+                $this->audit->record(
+                    AuditEventType::RestaurantUpdated,
+                    $restaurant,
+                    ['location' => $before],
+                    ['location' => $after],
+                );
+            }
+        });
+    }
+
+    /**
+     * @return array{lat: float, lng: float}|null
+     */
+    private function coordinates(Restaurant $restaurant, bool $lock = false): ?array
+    {
+        $row = DB::selectOne(
+            'SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM restaurants WHERE id = ?'
+                .($lock ? ' FOR UPDATE' : ''),
+            [$restaurant->id],
+        );
+
+        return $row === null || $row->lat === null
+            ? null
+            : ['lat' => round((float) $row->lat, 7), 'lng' => round((float) $row->lng, 7)];
     }
 
     public function uploadCover(PhotoUploadRequest $request): JsonResponse

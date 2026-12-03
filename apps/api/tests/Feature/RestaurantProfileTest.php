@@ -397,8 +397,6 @@ class RestaurantProfileTest extends TestCase
             'onboarding_reason' => 'Motif forgé.',
             'onboarding_reviewed_at' => now()->toIso8601String(),
             'onboarding_reviewed_by' => $this->admin->id,
-            'lat' => 6.3654,
-            'lng' => 2.4357,
             'location' => 'SRID=4326;POINT(2.4357 6.3654)',
             'created_at' => now()->toIso8601String(),
             'updated_at' => now()->toIso8601String(),
@@ -420,8 +418,6 @@ class RestaurantProfileTest extends TestCase
                         'onboarding_reason',
                         'onboarding_reviewed_at',
                         'onboarding_reviewed_by',
-                        'lat',
-                        'lng',
                         'location',
                         'created_at',
                         'updated_at',
@@ -510,6 +506,247 @@ class RestaurantProfileTest extends TestCase
             ->assertJsonMissingPath('restaurant.owner')
             ->assertJsonMissingPath('restaurant.onboarding_reviewed_by')
             ->assertJsonMissingPath('restaurant.location');
+    }
+
+    public function test_profile_exposes_lat_and_lng_to_the_owner(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/profile')
+            ->assertOk()
+            ->assertJsonPath('restaurant.lat', 6.3654)
+            ->assertJsonPath('restaurant.lng', 2.4357);
+    }
+
+    public function test_profile_exposes_null_coordinates_without_location(): void
+    {
+        $restaurant = $this->createRestaurant();
+        DB::statement('UPDATE restaurants SET location = NULL WHERE id = ?', [$restaurant->id]);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson('/api/v1/restaurant/profile')
+            ->assertOk()
+            ->assertJsonPath('restaurant.lat', null)
+            ->assertJsonPath('restaurant.lng', null);
+    }
+
+    public function test_profile_update_repositions_the_restaurant(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.5, 'lng' => 2.6])
+            ->assertOk()
+            ->assertJsonPath('restaurant.lat', 6.5)
+            ->assertJsonPath('restaurant.lng', 2.6);
+
+        $this->assertEqualsWithDelta(6.5, $this->coords($restaurant)['lat'], 0.000001);
+        $this->assertEqualsWithDelta(2.6, $this->coords($restaurant)['lng'], 0.000001);
+    }
+
+    public function test_repositioning_is_reflected_by_public_distance_search(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $near = fn () => collect(
+            $this->getJson('/api/v1/restaurants?lat=6.3654&lng=2.4357&radius=500&per_page=100')
+                ->assertOk()
+                ->json('data'),
+        )->pluck('id')->contains($restaurant->id);
+
+        $this->assertTrue($near());
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.9, 'lng' => 2.9])->assertOk();
+
+        $this->assertFalse($near());
+    }
+
+    public function test_repositioning_can_be_combined_with_other_fields(): void
+    {
+        $restaurant = $this->createRestaurant();
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'city' => 'Porto-Novo',
+            'lat' => 6.4969,
+            'lng' => 2.6289,
+        ])->assertOk()->assertJsonPath('restaurant.city', 'Porto-Novo');
+
+        $this->assertEqualsWithDelta(6.4969, $this->coords($restaurant)['lat'], 0.000001);
+    }
+
+    public function test_position_can_be_removed_with_two_nulls(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => null, 'lng' => null])
+            ->assertOk()
+            ->assertJsonPath('restaurant.lat', null)
+            ->assertJsonPath('restaurant.lng', null);
+
+        $this->assertNull($this->coords($restaurant)['lat']);
+    }
+
+    public function test_update_without_coordinates_keeps_the_position(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['name' => 'Nom Sans Position'])->assertOk();
+
+        $this->assertEqualsWithDelta(6.3654, $this->coords($restaurant)['lat'], 0.000001);
+    }
+
+    public function test_lat_without_lng_or_lng_without_lat_is_rejected(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.5])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['lng']]]);
+        $this->putJson('/api/v1/restaurant/profile', ['lng' => 2.5])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['lat']]]);
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => null, 'lng' => 2.5])
+            ->assertStatus(422);
+
+        $this->assertEqualsWithDelta(6.3654, $this->coords($restaurant)['lat'], 0.000001);
+    }
+
+    public function test_out_of_range_or_non_numeric_coordinates_are_rejected(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        foreach ([
+            ['lat' => 90.5, 'lng' => 2.4],
+            ['lat' => -91, 'lng' => 2.4],
+            ['lat' => 6.4, 'lng' => 180.5],
+            ['lat' => 6.4, 'lng' => -181],
+            ['lat' => 'abc', 'lng' => 2.4],
+            ['lat' => 6.4, 'lng' => ['x']],
+        ] as $payload) {
+            $this->putJson('/api/v1/restaurant/profile', $payload)
+                ->assertStatus(422)
+                ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        }
+
+        $this->assertEqualsWithDelta(6.3654, $this->coords($restaurant)['lat'], 0.000001);
+    }
+
+    public function test_repositioning_never_touches_another_restaurant(): void
+    {
+        $mine = $this->createRestaurant();
+        $otherOwner = $this->trackUser(User::factory()->create([
+            'role' => 'restaurant',
+            'email' => 'profile-other-'.Str::uuid().'@example.test',
+        ]));
+        $other = $this->createRestaurant([], $otherOwner);
+        $this->setLocation($other, 6.1, 2.1);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', [
+            'lat' => 6.7,
+            'lng' => 2.7,
+            'restaurant_id' => $other->id,
+        ])->assertStatus(422);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.7, 'lng' => 2.7])->assertOk();
+
+        $this->assertEqualsWithDelta(6.7, $this->coords($mine)['lat'], 0.000001);
+        $this->assertEqualsWithDelta(6.1, $this->coords($other)['lat'], 0.000001);
+    }
+
+    public function test_repositioning_is_audited_with_before_and_after(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.5, 'lng' => 2.6])->assertOk();
+
+        $event = $this->latestEvent('restaurant_updated', $restaurant->id);
+
+        $this->assertEqualsWithDelta(6.3654, $event->before['location']['lat'], 0.000001);
+        $this->assertEqualsWithDelta(2.4357, $event->before['location']['lng'], 0.000001);
+        $this->assertEqualsWithDelta(6.5, $event->after['location']['lat'], 0.000001);
+        $this->assertEqualsWithDelta(2.6, $event->after['location']['lng'], 0.000001);
+        $this->assertSame(['location'], array_keys($event->after));
+    }
+
+    public function test_unchanged_position_is_not_audited(): void
+    {
+        $restaurant = $this->createRestaurant();
+        $this->setLocation($restaurant, 6.3654, 2.4357);
+
+        Sanctum::actingAs($this->owner);
+
+        $this->putJson('/api/v1/restaurant/profile', ['lat' => 6.3654, 'lng' => 2.4357])->assertOk();
+
+        $this->assertSame(
+            0,
+            AuditEvent::where('subject_type', 'restaurant')
+                ->where('subject_id', $restaurant->id)
+                ->where('type', 'restaurant_updated')
+                ->count(),
+        );
+    }
+
+    public function test_repositioning_requires_authentication_and_owner_role(): void
+    {
+        $this->createRestaurant();
+        $payload = ['lat' => 6.5, 'lng' => 2.6];
+
+        $this->putJson('/api/v1/restaurant/profile', $payload)->assertStatus(401);
+
+        Sanctum::actingAs($this->client);
+        $this->putJson('/api/v1/restaurant/profile', $payload)->assertStatus(403);
+    }
+
+    private function setLocation(Restaurant $restaurant, float $lat, float $lng): void
+    {
+        DB::statement(
+            'UPDATE restaurants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?',
+            [$lng, $lat, $restaurant->id],
+        );
+    }
+
+    /**
+     * @return array{lat: float|null, lng: float|null}
+     */
+    private function coords(Restaurant $restaurant): array
+    {
+        $row = DB::selectOne(
+            'SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM restaurants WHERE id = ?',
+            [$restaurant->id],
+        );
+
+        return [
+            'lat' => $row->lat === null ? null : (float) $row->lat,
+            'lng' => $row->lng === null ? null : (float) $row->lng,
+        ];
     }
 
     public function test_profile_policy_allows_only_the_owner(): void
